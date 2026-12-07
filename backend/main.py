@@ -1,0 +1,183 @@
+from datetime import datetime
+import json
+import os
+from pathlib import Path
+import re
+import urllib.error
+import urllib.request
+
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
+
+
+def load_env_file(env_path: Path) -> None:
+    """Load non-empty KEY=VALUE pairs from .env without overriding non-empty env vars."""
+    if not env_path.is_file():
+        return
+    for raw_line in env_path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        key = key.strip()
+        value = value.strip().strip('"').strip("'")
+        if key and value and not os.environ.get(key, "").strip():
+            os.environ[key] = value
+
+
+ENV_PATH = Path(__file__).with_name(".env")
+load_env_file(ENV_PATH)
+
+app = FastAPI()
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://127.0.0.1:5173", "http://localhost:5173"],
+    allow_methods=["POST"],
+    allow_headers=["Content-Type"],
+)
+
+PLANET = {
+    "수성": 1,
+    "금성": 2,
+    "지구": 3,
+    "화성": 4,
+    "목성": 5,
+    "토성": 6,
+    "천왕성": 7,
+    "해왕성": 8
+}
+
+# '지구는 몇번째 행성이야?'와 같은 짧은 질문 형식만 받습니다.
+
+CAPITALS = {
+    "한국": "서울",
+    "대한민국": "서울",
+    "미국": "워싱턴 D.C.",
+    "일본": "도쿄",
+    "중국": "베이징",
+}
+
+PLANET_QUESTION = re.compile(
+    r"^\s*"
+    r"(수성|금성|지구|화성|목성|토성|천왕성|해왕성)"
+    r"(?:\s*(?:는|은))?\s*"
+    r"몇\s*번째"
+    r"(?:\s*행성)?\s*"
+    r"(?:이야|예요|인가요|입니까|인지(?:\s*알려\s*줘)?|알려\s*줘)?"
+    r"\s*[?？]?\s*$"
+)
+
+CAPITAL_QUESTION = re.compile(
+    r"(대한민국|한국|미국|일본|중국)(?:\s*의)?\s*수도"
+    r"(?:\s*[는가])?\s*(?:어디(?:야|예요|인가요|입니까|인지\s*알려\s*줘)?|"
+    r"뭐(?:야|예요|죠)?|알려\s*줘)?\s*[?!.]*"
+)
+
+class Question(BaseModel):
+    question: str
+
+
+class LoginRequest(BaseModel):
+    email: str
+    password: str
+
+
+def verify_supabase_login(email: str, password: str) -> dict:
+    """Verify email and password against Supabase Auth and return user session data."""
+    load_env_file(ENV_PATH)
+    supabase_url = os.getenv("SUPABASE_URL", "").strip().rstrip("/")
+    supabase_key = (
+        os.getenv("SUPABASE_ANON_KEY") or os.getenv("SUPABASE_KEY") or ""
+    ).strip()
+
+    if not supabase_url or not supabase_key:
+        raise HTTPException(
+            status_code=500,
+            detail="Supabase 환경 변수(SUPABASE_URL, SUPABASE_ANON_KEY)가 설정되지 않았습니다.",
+        )
+
+    endpoint = f"{supabase_url}/auth/v1/token?grant_type=password"
+    body = json.dumps({"email": email, "password": password}).encode("utf-8")
+    request = urllib.request.Request(
+        endpoint,
+        data=body,
+        method="POST",
+        headers={
+            "apikey": supabase_key,
+            "Authorization": f"Bearer {supabase_key}",
+            "Content-Type": "application/json",
+        },
+    )
+
+    try:
+        with urllib.request.urlopen(request, timeout=10) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        error_detail = "이메일 또는 비밀번호가 올바르지 않거나 승인되지 않은 계정입니다."
+        try:
+            err_body = json.loads(exc.read().decode("utf-8"))
+            supabase_msg = (
+                err_body.get("error_description")
+                or err_body.get("msg")
+                or err_body.get("message")
+            )
+            if isinstance(supabase_msg, str) and supabase_msg.strip():
+                error_detail = supabase_msg.strip()
+        except Exception:
+            pass
+        raise HTTPException(status_code=401, detail=error_detail)
+    except (urllib.error.URLError, TimeoutError, json.JSONDecodeError):
+        raise HTTPException(
+            status_code=502,
+            detail="Supabase 인증 서버에 연결할 수 없습니다.",
+        )
+
+    access_token = payload.get("access_token")
+    user = payload.get("user")
+    if not isinstance(access_token, str) or not access_token or not isinstance(user, dict):
+        raise HTTPException(
+            status_code=401,
+            detail="Supabase 로그인 승인이 완료되지 않았습니다.",
+        )
+
+    return {
+        "authenticated": True,
+        "access_token": access_token,
+        "user": {
+            "id": user.get("id"),
+            "email": user.get("email"),
+        },
+    }
+
+
+@app.post("/login")
+def login(data: LoginRequest):
+    email = data.email.strip()
+    #프런트에서 넘어온 이메일을 과 진입시간을 작성하는 로그
+    entered_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    print(f"[LOGIN] email={email}, entered_at={entered_at}", flush=True)
+    if not email or not data.password:
+        raise HTTPException(
+            status_code=400,
+            detail="이메일과 비밀번호를 입력해 주세요.",
+        )
+    return verify_supabase_login(email, data.password)
+
+@app.post("/chat")
+def chat(data: Question):
+    text = data.question.strip()
+
+    # 1) 행성 질문
+    match = PLANET_QUESTION.fullmatch(text)
+    if match:
+        planet = match.group(1)
+        return {"answer": f"{PLANET[planet]}번째 행성입니다."}
+
+    # 2) 수도 질문
+    match = CAPITAL_QUESTION.fullmatch(text)
+    if match:
+        country = match.group(1)
+        return {"answer": f"{CAPITALS[country]}입니다."}
+
+    return {"answer": "해당 정보가 없습니다."}
