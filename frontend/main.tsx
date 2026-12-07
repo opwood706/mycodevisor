@@ -120,7 +120,7 @@ function App() {
         </div>
       </header>
 
-      <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col items-center pt-10 pb-4">
+      <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col items-center pt-10 pb-4">
         <section
           aria-label="배너 영역"
           className="relative mb-7 h-44 w-full max-w-md border border-neutral-500 bg-neutral-300"
@@ -140,6 +140,8 @@ function App() {
             aria-label="Mycodevisor 에게 물어보기"
             className="min-w-0 flex-1 bg-transparent px-2 text-sm text-foreground outline-none placeholder:text-muted-foreground"
           />
+
+
           <Button
             type="button"
             variant="outline"
@@ -150,87 +152,117 @@ function App() {
           </Button>
         </div>
 
-        <section
-          aria-label="추천 작업"
-          className="mb-9 flex w-full flex-wrap items-center justify-center gap-4"
-        >
-          <button
-            type="button"
-            className="flex w-64 items-center gap-3 rounded-xl bg-neutral-100 px-4 py-3 text-left transition-colors hover:bg-neutral-200/70"
+        <div className="mb-6 grid w-full grid-cols-1 items-start gap-8 lg:grid-cols-[1fr_auto_1fr]">
+          <section
+            aria-label="좌측 영역"
+            className="min-h-72 w-full border border-neutral-800 bg-background p-4"
           >
-            <span
-              aria-hidden="true"
-              className="size-8 shrink-0 rounded-full bg-blue-100"
-            />
-            <span className="min-w-0">
-              <span className="block text-xs font-semibold text-foreground">
-                AI 모드로 더 많은 작업 수행
-              </span>
-              <span className="block text-[11px] text-muted-foreground">
-                생성, 요약, 계획
-              </span>
-            </span>
-          </button>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+              <h1 style={{ margin: 0 }}>Quiz 01. 타이타닉호에 탄 승객은 총 몇 명인가요?</h1>
 
-          <button
-            type="button"
-            className="flex w-64 items-center gap-3 rounded-xl bg-neutral-100 px-4 py-3 text-left transition-colors hover:bg-neutral-200/70"
-          >
-            <span
-              aria-hidden="true"
-              className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-blue-100 text-blue-600"
+              <button
+                type="button"
+                style={{
+                  background: "transparent",
+                  border: "1px solid currentColor",
+                  color: "inherit",
+                  padding: "4px 8px",
+                  whiteSpace: "nowrap",
+                  cursor: "pointer",
+                }}
+              >
+                정답 확인
+              </button>
+            </div>
+          </section>
+
+
+          <div className="flex flex-col items-center">
+            <section
+              aria-label="추천 작업"
+              className="mb-9 flex w-full flex-wrap items-center justify-center gap-4"
             >
-              <ImageIcon className="size-4" />
-            </span>
-            <span className="min-w-0">
-              <span className="block text-xs font-semibold text-foreground">
-                이미지 만들기
-              </span>
-              <span className="block text-[11px] text-muted-foreground">
-                재구성, 삽화 추가, 수정
-              </span>
-            </span>
-          </button>
-        </section>
+              <button
+                type="button"
+                className="flex w-64 items-center gap-3 rounded-xl bg-neutral-100 px-4 py-3 text-left transition-colors hover:bg-neutral-200/70"
+              >
+                <span
+                  aria-hidden="true"
+                  className="size-8 shrink-0 rounded-full bg-blue-100"
+                />
+                <span className="min-w-0">
+                  <span className="block text-xs font-semibold text-foreground">
+                    AI 모드로 더 많은 작업 수행
+                  </span>
+                  <span className="block text-[11px] text-muted-foreground">
+                    생성, 요약, 계획
+                  </span>
+                </span>
+              </button>
 
-        <nav
-          aria-label="바로가기"
-          className="flex items-start justify-center gap-10"
-        >
-          <button
-            type="button"
-            onClick={() => navigate("login")}
-            className="flex flex-col items-center gap-2 text-xs text-foreground hover:opacity-80"
-          >
-            <span
-              aria-hidden="true"
-              className="size-12 rounded-full bg-blue-100"
-            />
-            <span>로그인</span>
-          </button>
+              <button
+                type="button"
+                className="flex w-64 items-center gap-3 rounded-xl bg-neutral-100 px-4 py-3 text-left transition-colors hover:bg-neutral-200/70"
+              >
+                <span
+                  aria-hidden="true"
+                  className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-blue-100 text-blue-600"
+                >
+                  <ImageIcon className="size-4" />
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-xs font-semibold text-foreground">
+                    이미지 만들기
+                  </span>
+                  <span className="block text-[11px] text-muted-foreground">
+                    재구성, 삽화 추가, 수정
+                  </span>
+                </span>
+              </button>
+            </section>
 
-          <button
-            type="button"
-            className="flex flex-col items-center gap-2 text-xs text-foreground hover:opacity-80"
-          >
-            <span
-              aria-hidden="true"
-              className="size-12 rounded-full bg-amber-100"
-            />
-            <span>웹 스토어</span>
-          </button>
+            <nav
+              aria-label="바로가기"
+              className="flex items-start justify-center gap-10"
+            >
+              <button
+                type="button"
+                onClick={() => navigate("login")}
+                className="flex flex-col items-center gap-2 text-xs text-foreground hover:opacity-80"
+              >
+                <span
+                  aria-hidden="true"
+                  className="size-12 rounded-full bg-blue-100"
+                />
+                <span>로그인</span>
+              </button>
 
-          <button
-            type="button"
-            className="flex flex-col items-center gap-2 text-xs text-foreground hover:opacity-80"
-          >
-            <span
-              aria-hidden="true"
-              className="size-12 rounded-full bg-neutral-100"
-            />
-            <span>바로가기 추가</span>
-          </button>
-        </nav>
+              <button
+                type="button"
+                className="flex flex-col items-center gap-2 text-xs text-foreground hover:opacity-80"
+              >
+                <span
+                  aria-hidden="true"
+                  className="size-12 rounded-full bg-amber-100"
+                />
+                <span>웹 스토어</span>
+              </button>
+
+              <button
+                type="button"
+                className="flex flex-col items-center gap-2 text-xs text-foreground hover:opacity-80"
+              >
+                <span
+                  aria-hidden="true"
+                  className="size-12 rounded-full bg-neutral-100"
+                />
+                <span>바로가기 추가</span>
+              </button>
+            </nav>
+          </div>
+
+          <div className="hidden lg:block" aria-hidden="true" />
+        </div>
 
         <aside className="mt-auto flex w-full max-w-2xl items-center gap-3 rounded-xl border border-blue-200 bg-blue-50/70 px-4 py-3">
           <ChevronRight
