@@ -5,23 +5,33 @@ type Message = { role: string; text: string };
 
 type ChatResponse = { answer: string };
 
-export default function Chat() {
+export default function Chat({ initialQuestion = "" }: { initialQuestion?: string }) {
   const [question, setQuestion] = useState("");
   const [messages, setMessages] = useState<Message[]>([]);
   const [sending, setSending] = useState(false);
 
   const conversation = useRef<HTMLElement>(null);
+  const askedInitial = useRef(false);
 
   useEffect(() => {
     const panel = conversation.current;
     if (panel) panel.scrollTop = panel.scrollHeight;
   }, [messages, sending]);
 
+  useEffect(() => {
+    if (askedInitial.current || !initialQuestion.trim()) return;
+    askedInitial.current = true;
+    void ask(initialQuestion.trim());
+  }, [initialQuestion]);
+
   async function sendQuestion(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const text = question.trim();
     if (!text || sending) return;
+    await ask(text);
+  }
 
+  async function ask(text: string) {
     setMessages((previous) => [...previous, { role: "나", text }]);
     setQuestion("");
     setSending(true);
