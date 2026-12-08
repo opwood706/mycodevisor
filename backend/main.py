@@ -10,6 +10,8 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
+from titanic.controller.titanic_controller import router as titanic_router
+
 
 def load_env_file(env_path: Path) -> None:
     """Load non-empty KEY=VALUE pairs from .env without overriding non-empty env vars."""
@@ -36,6 +38,7 @@ app.add_middleware(
     allow_methods=["POST"],
     allow_headers=["Content-Type"],
 )
+app.include_router(titanic_router)
 
 PLANET = {
     "수성": 1,
