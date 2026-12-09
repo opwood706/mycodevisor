@@ -6,6 +6,7 @@ import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { API_BASE_URL } from "@/lib/api";
 import { useAppStore } from "@/lib/app-store";
 
 type Message = { role: string; text: string };
@@ -14,7 +15,7 @@ type ChatResponse = { answer: string };
 
 async function requestAnswer(text: string): Promise<Message> {
   try {
-    const response = await fetch("http://127.0.0.1:8080/chat", {
+    const response = await fetch(`${API_BASE_URL}/chat`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ question: text }),

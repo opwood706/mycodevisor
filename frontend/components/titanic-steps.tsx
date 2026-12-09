@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { API_BASE_URL } from "@/lib/api";
 
 type Step = { step: string; label: string; value: number };
 
@@ -9,7 +10,7 @@ export function TitanicSteps() {
   const [stepsError, setStepsError] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch("http://127.0.0.1:8080/titanic")
+    fetch(`${API_BASE_URL}/titanic`)
       .then((response) => {
         if (!response.ok) throw new Error("요청 실패");
         return response.json() as Promise<{ steps: Step[] }>;

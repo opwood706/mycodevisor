@@ -31,10 +31,19 @@ def load_env_file(env_path: Path) -> None:
 ENV_PATH = Path(__file__).with_name(".env")
 load_env_file(ENV_PATH)
 
+# 허용할 프론트엔드 주소. 배포 환경에서는 CORS_ORIGINS(쉼표로 구분)로 지정한다.
+CORS_ORIGINS = [
+    origin.strip()
+    for origin in (
+        os.getenv("CORS_ORIGINS") or "http://127.0.0.1:5173,http://localhost:5173"
+    ).split(",")
+    if origin.strip()
+]
+
 app = FastAPI()
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://127.0.0.1:5173", "http://localhost:5173"],
+    allow_origins=CORS_ORIGINS,
     allow_methods=["POST"],
     allow_headers=["Content-Type"],
 )

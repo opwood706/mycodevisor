@@ -16,6 +16,7 @@ import {
   FieldSeparator,
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
+import { API_BASE_URL } from "@/lib/api"
 import { useAppStore } from "@/lib/app-store"
 
 type LoginErrorResponse = { detail?: string }
@@ -39,7 +40,7 @@ export function LoginForm({
     setLoading(true)
 
     try {
-      const response = await fetch("http://127.0.0.1:8080/login", {
+      const response = await fetch(`${API_BASE_URL}/login`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, password }),
