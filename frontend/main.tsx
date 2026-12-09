@@ -20,7 +20,7 @@ import { LoginForm } from "@/components/login-form";
 import Titanic from "./Titanic";
 import Chat from "./Chat";
 
-type Page = "home" | "login" | "titanic" | "chat";
+type Page = "home" | "login" | "titanic" | "saju" | "chat";
 type LoginErrorResponse = { detail?: string };
 type LoginSuccessResponse = { authenticated?: boolean };
 
@@ -71,12 +71,14 @@ const PAGE_PATHS: Record<Page, string> = {
   home: "/",
   login: "/login",
   titanic: "/titanic",
+  saju: "/saju",
   chat: "/chat",
 };
 
 function getPageFromPath(pathname: string): Page {
   if (pathname === "/login") return "login";
   if (pathname === "/titanic") return "titanic";
+  if (pathname === "/saju") return "saju";
   if (pathname === "/chat") return "chat";
   return "home";
 }
@@ -193,6 +195,8 @@ function App() {
         <Titanic />
       </div>
     );
+  } else if (page === "saju") {
+    content = <div className="min-h-svh bg-background" />; // 사주풀이 빈 페이지
   } else {
     content = (
       <div className="flex min-h-svh flex-col bg-background pt-19 pb-5 pl-22 pr-6 text-foreground">
@@ -315,6 +319,20 @@ function App() {
 
               <button
                 type="button"
+                onClick={() => navigate("saju")}
+                aria-label="사주풀이 페이지로 이동"
+                className="flex cursor-pointer flex-col items-center gap-2 text-xs text-foreground hover:opacity-80"
+              >
+                <img
+                  src="/saju.png"
+                  alt="현대사주"
+                  className="size-12 rounded-full border border-border bg-white object-contain p-0.5"
+                />
+                <span>사주풀이</span>
+              </button>
+
+              <button
+                type="button"
                 className="flex flex-col items-center gap-2 text-xs text-foreground hover:opacity-80"
               >
                 <span
@@ -348,6 +366,16 @@ function App() {
     <>
       {page !== "login" && (
       <header className="fixed inset-x-0 top-0 z-40 flex items-center justify-end gap-3 bg-background py-5 pl-22 pr-6">
+        {page !== "home" && (
+          <Button
+            type="button"
+            variant="outline"
+            className="h-9 rounded-md px-4 text-sm font-medium"
+            onClick={() => navigate("home")}
+          >
+            Home
+          </Button>
+        )}
         {!loggedIn && (
           <Button
             type="button"
