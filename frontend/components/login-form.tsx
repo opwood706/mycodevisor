@@ -1,5 +1,9 @@
+"use client";
+
 import { useState } from "react"
 import type { FormEvent } from "react"
+import Image from "next/image"
+import { useRouter } from "next/navigation"
 import { cn } from "cn"
 
 import { Button } from "@/components/ui/button"
@@ -12,30 +16,51 @@ import {
   FieldSeparator,
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
+import { useAppStore } from "@/lib/app-store"
 
-type LoginFormProps = React.ComponentProps<"div"> & {
-  onLogin?: (credentials: {
-    email: string
-    password: string
-  }) => Promise<void> | void
-  error?: string | null
-  loading?: boolean
-}
+type LoginErrorResponse = { detail?: string }
+type LoginSuccessResponse = { authenticated?: boolean }
 
 export function LoginForm({
   className,
-  onLogin,
-  error,
-  loading = false,
   ...props
-}: LoginFormProps) {
+}: React.ComponentProps<"div">) {
+  const router = useRouter()
+  const login = useAppStore((state) => state.login)
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
+  const [error, setError] = useState<string | null>(null)
+  const [loading, setLoading] = useState(false)
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (loading) return
-    await onLogin?.({ email, password })
+    setError(null)
+    setLoading(true)
+
+    try {
+      const response = await fetch("http://127.0.0.1:8080/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password }),
+      })
+
+      const payload: LoginSuccessResponse & LoginErrorResponse = await response
+        .json()
+        .catch(() => ({}))
+
+      if (!response.ok || payload.authenticated !== true) {
+        setError(payload.detail || "로그인에 실패했습니다.")
+        return
+      }
+
+      login()
+      router.push("/")
+    } catch {
+      setError("백엔드 로그인 서버에 연결할 수 없습니다.")
+    } finally {
+      setLoading(false)
+    }
   }
 
   return (
@@ -132,10 +157,12 @@ export function LoginForm({
             </FieldGroup>
           </form>
           <div className="relative hidden bg-muted md:block">
-            <img
+            <Image
               src="/deep-learning.png"
               alt="딥러닝"
-              className="absolute inset-0 h-full w-full object-cover dark:brightness-[0.2] dark:grayscale"
+              fill
+              sizes="(min-width: 768px) 448px, 0px"
+              className="object-cover dark:brightness-[0.2] dark:grayscale"
             />
           </div>
         </CardContent>

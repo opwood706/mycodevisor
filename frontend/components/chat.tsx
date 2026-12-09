@@ -1,0 +1,122 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import type { FormEvent } from "react";
+import { cn } from "cn";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { useAppStore } from "@/lib/app-store";
+
+type Message = { role: string; text: string };
+
+type ChatResponse = { answer: string };
+
+async function requestAnswer(text: string): Promise<Message> {
+  try {
+    const response = await fetch("http://127.0.0.1:8080/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ question: text }),
+    });
+    if (!response.ok) throw new Error("요청 실패");
+
+    const { answer }: ChatResponse = await response.json();
+    return { role: "내비서", text: answer };
+  } catch {
+    return { role: "오류", text: "백엔드에 연결할 수 없습니다." };
+  }
+}
+
+export function Chat() {
+  const chatQuestion = useAppStore((state) => state.chatQuestion);
+  return <ChatSession key={chatQuestion} initialQuestion={chatQuestion.trim()} />;
+}
+
+function ChatSession({ initialQuestion }: { initialQuestion: string }) {
+  const [question, setQuestion] = useState("");
+  const [messages, setMessages] = useState<Message[]>(() =>
+    initialQuestion ? [{ role: "나", text: initialQuestion }] : []
+  );
+  const [sending, setSending] = useState(initialQuestion !== "");
+
+  const conversation = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    const panel = conversation.current;
+    if (panel) panel.scrollTop = panel.scrollHeight;
+  }, [messages, sending]);
+
+  useEffect(() => {
+    if (!initialQuestion) return;
+    let ignore = false;
+    void requestAnswer(initialQuestion).then((reply) => {
+      if (ignore) return;
+      setMessages((previous) => [...previous, reply]);
+      setSending(false);
+    });
+    return () => {
+      ignore = true;
+    };
+  }, [initialQuestion]);
+
+  async function sendQuestion(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const text = question.trim();
+    if (!text || sending) return;
+
+    setMessages((previous) => [...previous, { role: "나", text }]);
+    setQuestion("");
+    setSending(true);
+    const reply = await requestAnswer(text);
+    setMessages((previous) => [...previous, reply]);
+    setSending(false);
+  }
+
+  return (
+    <>
+      <section
+        ref={conversation}
+        role="log"
+        aria-label="대화 기록"
+        className="min-h-0 flex-1 overflow-y-auto wrap-anywhere"
+      >
+        {messages.map((message, index) => {
+          const mine = message.role === "나";
+          return (
+            <article
+              key={index}
+              aria-label={mine ? "내 질문" : message.role}
+              className={cn(
+                "leading-relaxed whitespace-pre-wrap",
+                mine
+                  ? "mt-6 mb-3 ml-auto w-fit max-w-[80%] rounded-xl bg-muted px-3 py-2"
+                  : "mb-6"
+              )}
+            >
+              {!mine && <strong>{message.role}</strong>}
+              <div>{message.text}</div>
+            </article>
+          );
+        })}
+        {sending && (
+          <p className="text-sm text-muted-foreground">내비서가 답변을 준비하고 있습니다.</p>
+        )}
+      </section>
+      <form onSubmit={sendQuestion} className="flex items-center gap-2 py-2">
+        <Label htmlFor="question">질문</Label>
+        <Input
+          id="question"
+          placeholder="지구는 몇번째 행성이야?"
+          value={question}
+          onChange={(event) => setQuestion(event.target.value)}
+          required
+          className="min-w-0 flex-1"
+        />
+        <Button disabled={sending} type="submit">
+          {sending ? "응답 대기 중" : "보내기"}
+        </Button>
+      </form>
+    </>
+  );
+}
