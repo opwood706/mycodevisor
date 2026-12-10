@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field
 CORS_ORIGINS = [
     origin.strip()
     for origin in (
-        os.getenv("CORS_ORIGINS") or "http://127.0.0.1:5173,http://localhost:5173"
+        os.getenv("CORS_ORIGINS") or "http://127.0.0.1:5173,http://localhost:5173,https://www.najomdowa.com,https://najomdowa.com"
     ).split(",")
     if origin.strip()
 ]
