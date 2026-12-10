@@ -1,5 +1,5 @@
 from fastapi import APIRouter #컨트롤러에 살고있는 애들을 라우터
-from titanic.model.titanic_model import TitanicStepsPayload # 모델은 model 폴더에서 가져옴
+from titanic.model.titanic_model import TitanicStepsPayload, TitanicSummary # 모델은 model 폴더에서 가져옴
 from titanic.service.titanic_service import TitanicService # 서비스는 service 폴더에서 가져옴
 
 
@@ -12,17 +12,17 @@ async def get_titanic(): #async는 비동기 함수 #get_titanic 함수는 get �
     train_data = TitanicService().extract_train_data() # 서비스에서 train.csv 데이터를 받아옴
     return {
         "steps": [
-            {"step": "1. 데이터 탐색", "label": "학습 데이터", "value": train_data["길이"]},
-            {"step": "2. 전처리", "label": "테스트 데이터", "value": train_data["테스트_데이터_길이"]},
-            {"step": "3. 모델 학습", "label": "학습 데이터 생존자", "value": train_data["학습_데이터_생존자"]},
-            {"step": "4. 생존 예측", "label": "학습 데이터 생존율", "value": train_data["학습_데이터_생존율"]},
+            {"step": "1. 데이터 탐색", "label": "학습 데이터", "value": train_data["count"]},
+            {"step": "2. 전처리", "label": "테스트 데이터", "value": train_data["test_count"]},
+            {"step": "3. 모델 학습", "label": "학습 데이터 생존자", "value": train_data["survivor_count"]},
+            {"step": "4. 생존 예측", "label": "학습 데이터 생존율", "value": train_data["survival_rate"]},
         ]
     } # json 형태로 반환 # {}는 딕셔너리 형태 딕셔너리는 페이로드를통해 json 형태로 변환됨
 
 
-@router.get("/titanic/train") # 서비스 extract_train_data 결과(길이)를 그대로 내려줌
+@router.get("/titanic/train", response_model=TitanicSummary) # 서비스 extract_train_data 결과(길이)를 그대로 내려줌
 async def get_titanic_train():
-    return TitanicService().extract_train_data() # 길이, 테스트 데이터 길이, 생존자, 생존율 딕셔너리
+    return TitanicService().extract_train_data() # count, test_count, survivor_count, survival_rate 딕셔너리
 
 
 @router.post("/titanic/steps") # post 요청의 페이로드로 STEPS 데이터를 받음

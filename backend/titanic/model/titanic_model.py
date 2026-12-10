@@ -16,3 +16,11 @@ class TitanicStep(BaseModel):
 # 페이로드 전체 형태: {"steps": [ {...}, {...} ]}
 class TitanicStepsPayload(BaseModel):
     steps: list[TitanicStep]
+
+
+# /titanic/train 응답 형태 (프론트 DATA_SUMMARY의 key와 같아야 함)
+class TitanicSummary(BaseModel):
+    count: int  # 학습 데이터 수
+    test_count: int  # 테스트 데이터 수
+    survivor_count: int  # 학습 데이터 생존자 수
+    survival_rate: float  # 학습 데이터 생존율(%)

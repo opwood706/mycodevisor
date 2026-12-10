@@ -3,34 +3,55 @@
 import { useEffect, useState } from "react";
 import { API_BASE_URL } from "@/lib/api";
 
-type Step = { step: string; label: string; value: number };
+const PROJECT_STEPS = ["데이터 탐색", "전처리", "모델 학습", "생존 예측"];
+// key는 백엔드 TitanicService.extract_train_data()의 summary 키와 반드시 같아야 한다.
+const DATA_SUMMARY = [
+  { label: "학습 데이터", key: "count", unit: "명" },
+  { label: "테스트 데이터", key: "test_count", unit: "명" },
+  { label: "학습 데이터 생존자", key: "survivor_count", unit: "명" },
+  { label: "학습 데이터 생존율", key: "survival_rate", unit: "%" },
+] as const;
+type TitanicSummary = Record<(typeof DATA_SUMMARY)[number]["key"], number>;
 
 export function TitanicSteps() {
-  const [steps, setSteps] = useState<Step[]>([]);
+  const [summary, setSummary] = useState<TitanicSummary | null>(null);
   const [stepsError, setStepsError] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch(`${API_BASE_URL}/titanic`)
+    fetch(`${API_BASE_URL}/titanic/train`)
       .then((response) => {
         if (!response.ok) throw new Error("요청 실패");
-        return response.json() as Promise<{ steps: Step[] }>;
+        return response.json() as Promise<TitanicSummary>;
       })
-      .then((data) => setSteps(data.steps))
+      .then((data) => {
+        const missing = DATA_SUMMARY.filter(({ key }) => typeof data[key] !== "number");
+        if (missing.length > 0) {
+          setStepsError(`백엔드 응답에 없는 키: ${missing.map(({ key }) => key).join(", ")}`);
+          return;
+        }
+        setSummary(data);
+      })
       .catch(() => setStepsError("백엔드에서 데이터를 불러올 수 없습니다."));
   }, []);
 
   return (
     <section className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
       {stepsError && <p className="col-span-full text-xs text-red-500">{stepsError}</p>}
-      {steps.map(({ step, label, value }) => (
-        <div key={step} className="rounded-md border border-neutral-200 bg-neutral-50 p-2.5">
-          <p className="mb-2 text-xs font-semibold text-neutral-700">{step}</p>
-          <div className="rounded-md border border-neutral-200 bg-white px-3 py-2.5">
-            <p className="text-[11px] text-neutral-500">{label}</p>
-            <p className="mt-0.5 text-lg font-bold">{value}</p>
+      {summary &&
+        DATA_SUMMARY.map(({ label, key, unit }, index) => (
+          <div key={key} className="rounded-md border border-neutral-200 bg-neutral-50 p-2.5">
+            <p className="mb-2 text-xs font-semibold text-neutral-700">
+              {index + 1}. {PROJECT_STEPS[index]}
+            </p>
+            <div className="rounded-md border border-neutral-200 bg-white px-3 py-2.5">
+              <p className="text-[11px] text-neutral-500">{label}</p>
+              <p className="mt-0.5 text-lg font-bold">
+                {summary[key]}
+                <span className="ml-0.5 text-xs font-normal text-neutral-500">{unit}</span>
+              </p>
+            </div>
           </div>
-        </div>
-      ))}
+        ))}
     </section>
   );
 }

@@ -17,18 +17,18 @@ class TitanicService:
    test_path = train_path.parent / "test.csv" # titanic/data/test.csv
    with open(test_path, encoding="utf-8", newline="") as file:
      test_data = list(csv.DictReader(file))
-   survivors = sum(1 for row in train_data if row["Survived"] == "1") # Survived가 1인 승객 수
-   survival_rate = round(survivors / len(train_data) * 100, 2) # 생존율(%)
-   print(f"[TITANIC] 테스트 데이터 길이: {len(test_data)}", flush=True)
-   print(f"[TITANIC] 학습 데이터 생존자: {survivors}", flush=True)
-   print(f"[TITANIC] 학습 데이터 생존율: {survival_rate}%", flush=True)
+   test_count = len(test_data)
 
-   return {
-     "길이": len(train_data),
-     "테스트_데이터_길이": len(test_data),
-     "학습_데이터_생존자": survivors,
-     "학습_데이터_생존율": survival_rate,
+   count = len(train_data)
+   survivor_count = sum(row["Survived"] == "1" for row in train_data) # Survived가 1인 승객 수
+   summary = {
+     "count": count,
+     "test_count": test_count,
+     "survivor_count": survivor_count,
+     "survival_rate": round(survivor_count / count * 100, 2), # 생존율(%)
    }
+   print(f"[TITANIC] Titanic data summary: {summary}", flush=True)
+   return summary
 
 if __name__ == "__main__":
   data = TitanicService().extract_train_data()
