@@ -7,7 +7,7 @@ from titanic.service.titanic_service import TitanicService # 서비스는 servic
 router = APIRouter() # 라우터 객체 생성 
 
 @router.get("/titanic") # get 요청이 들어오면 이 함수가 실행됨
-async def get_titanic(): #async는 비동기 함수 #get_titanic 함수는 get 요청이 들어오면 실행됨
+def get_titanic(): #async는 비동기 함수 #get_titanic 함수는 get 요청이 들어오면 실행됨
     # Titanic.tsx의 STEPS 데이터를 내려줌 (value는 모두 서비스 결과)
     train_data = TitanicService().extract_train_data() # 서비스에서 train.csv 데이터를 받아옴
     return {
@@ -19,14 +19,21 @@ async def get_titanic(): #async는 비동기 함수 #get_titanic 함수는 get �
         ]
     } # json 형태로 반환 # {}는 딕셔너리 형태 딕셔너리는 페이로드를통해 json 형태로 변환됨
 
-
+#return은 페이로드를 통해 json 형태로 변환됨
 @router.get("/titanic/train", response_model=TitanicSummary) # 서비스 extract_train_data 결과(길이)를 그대로 내려줌
-async def get_titanic_train():
+def get_titanic_train(): #얘는 self 임 
     return TitanicService().extract_train_data() # count, test_count, survivor_count, survival_rate 딕셔너리
 
+@router.get("/titanic/test", response_model=TitanicSummary) # 서비스 extract_train_data 결과(길이)를 그대로 내려줌
+def get_titanic_test():
+    return TitanicService().extract_train_data()
+
+@router.get("/titanic/survivors", response_model=TitanicSummary) # 서비스 extract_train_data 결과(길이)를 그대로 내려줌
+def get_titanic_survivors():
+    return TitanicService().extract_train_data()
 
 @router.post("/titanic/steps") # post 요청의 페이로드로 STEPS 데이터를 받음
-async def receive_titanic_steps(payload: TitanicStepsPayload):
+def receive_titanic_steps(payload: TitanicStepsPayload):
     for item in payload.steps:
         print(f"[TITANIC] {item.step} | {item.label} = {item.value}", flush=True)
     return {"received": len(payload.steps), "steps": payload.steps}
