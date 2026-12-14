@@ -81,12 +81,17 @@ class Passenger:
         return 5
 
     def encode_title(self):
-        # 이름의 쉼표와 마침표 사이 타이틀(예: "Braund, Mr. Owen Harris" -> "Mr")을 그룹으로 합치지 않고 하나씩 인코딩한다.
-        # 번호는 train.csv 인원이 많은 순서이고, test.csv에만 있는 Dona는 마지막 18번이다.
+        # 이름의 쉼표와 마침표 사이 타이틀(예: "Braund, Mr. Owen Harris" -> "Mr")을 뽑아 1~12번으로 인코딩한다.
+        # 일반 남성 1, 미혼 여성 2, 기혼 여성 3, 남자아이 4, 의사·박사·군인 5, 성직자 6, 귀족은 묶지 않고 타이틀별로 7~12.
+        # 의사·박사와 군인은 train.csv 생존율이 40% 안팎으로 비슷해 하나로 묶는다. Dona는 test.csv에만 있다.
         title_codes = {
-            "Mr": 1, "Miss": 2, "Mrs": 3, "Master": 4, "Dr": 5, "Rev": 6,
-            "Major": 7, "Mlle": 8, "Col": 9, "Don": 10, "Mme": 11, "Ms": 12,
-            "Lady": 13, "Sir": 14, "Capt": 15, "the Countess": 16, "Jonkheer": 17, "Dona": 18,
+            "Mr": 1,
+            "Miss": 2, "Mlle": 2, "Ms": 2,
+            "Mrs": 3, "Mme": 3,
+            "Master": 4,
+            "Dr": 5, "Major": 5, "Col": 5, "Capt": 5,
+            "Rev": 6,
+            "Sir": 7, "Lady": 8, "the Countess": 9, "Don": 10, "Jonkheer": 11, "Dona": 12,
         }
         match = re.search(r",\s*([^.]+)\.", self._Name)
         title = match.group(1) if match else None
