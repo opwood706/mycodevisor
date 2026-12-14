@@ -10,7 +10,7 @@ const SHORTCUT_IMAGE_CLASS =
 
 export default function HomePage() {
   return (
-    <div className="flex min-h-svh flex-col bg-background pt-19 pb-5 pl-22 pr-6 text-foreground">
+    <div className="flex min-h-svh flex-col bg-background pt-19 pb-5 px-6 text-foreground">
       <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col items-center pt-10 pb-4">
         <section
           aria-label="배너 영역"

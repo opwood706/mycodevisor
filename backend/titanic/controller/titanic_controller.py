@@ -1,5 +1,5 @@
 from fastapi import APIRouter #컨트롤러에 살고있는 애들을 라우터
-from titanic.model.titanic_model import TitanicStepsPayload, TitanicSummary # 모델은 model 폴더에서 가져옴
+from titanic.model.titanic_model import TitanicFeatures, TitanicStepsPayload, TitanicSummary # 모델은 model 폴더에서 가져옴
 from titanic.service.titanic_service import TitanicService # 서비스는 service 폴더에서 가져옴
 
 
@@ -31,6 +31,10 @@ def get_titanic_test():
 @router.get("/titanic/survivors", response_model=TitanicSummary) # 서비스 extract_train_data 결과(길이)를 그대로 내려줌
 def get_titanic_survivors():
     return TitanicService().extract_train_data()
+
+@router.get("/titanic/features", response_model=TitanicFeatures) # 피처별 타입, 척도, 결측치, 이상치, 처리 방법 후보
+def get_titanic_features():
+    return TitanicService().extract_features()
 
 @router.post("/titanic/steps") # post 요청의 페이로드로 STEPS 데이터를 받음
 def receive_titanic_steps(payload: TitanicStepsPayload):

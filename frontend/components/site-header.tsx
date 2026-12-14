@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { AppLauncher } from "@/components/app-launcher";
 import { Button } from "@/components/ui/button";
 import { useAppStore } from "@/lib/app-store";
 
@@ -19,7 +20,7 @@ export function SiteHeader() {
   }
 
   return (
-    <header className="fixed inset-x-0 top-0 z-40 flex items-center justify-end gap-3 bg-background py-5 pl-22 pr-6">
+    <header className="fixed inset-x-0 top-0 z-40 flex items-center justify-end gap-3 bg-background py-5 px-6">
       {pathname !== "/" && (
         <Button asChild variant="outline" className="h-9 rounded-md px-4 text-sm font-medium">
           <Link href="/">Home</Link>
@@ -42,6 +43,7 @@ export function SiteHeader() {
           <Link href="/login">log-in</Link>
         </Button>
       )}
+      <AppLauncher />
       <div
         aria-label="사용자 프로필"
         className="flex size-9 items-center justify-center rounded-full bg-emerald-700 text-sm font-semibold text-white select-none"

@@ -5,7 +5,7 @@ import { Chat } from "@/components/chat";
 
 export default function ChatPage() {
   return (
-    <main className="mx-auto box-border flex h-dvh max-w-[760px] flex-col pt-19 pr-3 pb-2 pl-21">
+    <main className="mx-auto box-border flex h-dvh max-w-[760px] flex-col px-3 pt-19 pb-2">
       <div>
         <Button asChild variant="ghost" size="sm">
           <Link href="/">

@@ -66,6 +66,12 @@ export function TitanicSteps() {
             )}
           </div>
         ))}
+      <Link
+        href="/titanic/features"
+        className="col-span-full rounded-md border border-neutral-200 bg-white px-3 py-2.5 text-center text-xs font-semibold transition-colors hover:border-emerald-400"
+      >
+        피처 엔지니어링 →
+      </Link>
     </section>
   );
 }

@@ -19,7 +19,7 @@ const FIELD_CLASS = "h-10 w-full bg-neutral-50 focus-visible:border-emerald-400"
 
 export default function TitanicPage() {
   return (
-    <div className="min-h-svh bg-background pt-19 pb-5 pl-22 pr-6">
+    <div className="min-h-svh bg-background pt-19 pb-5 px-6">
       <div className="mx-auto w-full max-w-[830px] overflow-hidden border border-neutral-200 bg-white text-neutral-900">
         <div className="relative aspect-[15/4] w-full">
           <Image

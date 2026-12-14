@@ -10,6 +10,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
+from launcher.feature.controller.feature_controller import router as feature_router
 from titanic.controller.titanic_controller import router as titanic_router
 
 
@@ -48,6 +49,7 @@ app.add_middleware(
     allow_headers=["Content-Type"],
 )
 app.include_router(titanic_router)
+app.include_router(feature_router)
 
 PLANET = {
     "수성": 1,

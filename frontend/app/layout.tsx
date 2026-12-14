@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Geist } from "next/font/google";
 import "./globals.css";
-import { RemoteNav } from "@/components/remote-nav";
+import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 
 const geist = Geist({ subsets: ["latin"], variable: "--font-geist-sans" });
@@ -15,8 +15,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="ko" className={geist.variable}>
       <body>
         <SiteHeader />
-        <RemoteNav />
         {children}
+        <SiteFooter />
       </body>
     </html>
   );
