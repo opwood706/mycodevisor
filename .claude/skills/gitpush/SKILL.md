@@ -3,7 +3,6 @@ name: gitpush
 description: "변경 내용을 커밋하고 원격 저장소에 푸시합니다."
 disable-model-invocation:   true
 ---
-
 ```
 git add .
 git commit -m "$message"
@@ -15,11 +14,13 @@ git push
 ## 필수 규칙 (MUST)
 
 ### 1. 변경 내용 확인
+
 - MUST: 커밋 전에 `git status`로 변경된 파일 목록을 확인한다.
 - MUST: 변경 사항이 하나도 없으면 커밋·푸시하지 않고 "커밋할 변경 사항이 없습니다"라고 보고한 뒤 멈춘다.
 - MUST: `git add .` 실행 후 `git diff --staged`로 실제 변경 내용을 읽는다. diff가 너무 길면 `git diff --staged --stat`으로 전체 규모를 먼저 보고, 핵심 파일만 골라 읽는다.
 
 ### 2. 커밋 메시지 자동 생성 ($message)
+
 - MUST: `$message`는 방금 읽은 diff 내용을 근거로 Claude가 직접 작성한다. 리터럴 `$message`, `update`, `commit`, `수정`, `wip` 같은 의미 없는 고정 문구를 쓰지 않는다.
 - MUST: 매 실행마다 그때의 변경 내용에 맞춰 새 메시지를 만든다. `git log -1 --pretty=%s`로 직전 커밋 메시지를 확인하고, 그것과 똑같은 메시지를 다시 쓰지 않는다.
 - MUST: 사용자가 `/gitpush` 뒤에 인자($ARGUMENTS)를 주면 그 문장을 커밋 메시지로 그대로 쓴다. 인자가 없을 때만 자동 생성한다.
@@ -43,17 +44,20 @@ EOF
 ```
 
 ### 3. 안전 장치
+
 - MUST: 스테이징된 파일에 `.env`, `*.pem`, `*.key`, `credentials*.json`, `id_rsa*`, `.claude/settings.local.json` 등 비밀 정보로 보이는 파일이 있으면 커밋하지 않고 해당 파일 목록을 보여준 뒤 사용자에게 확인을 받는다.
 - MUST: diff 안에 API 키·토큰·비밀번호로 보이는 문자열(`sk-`, `ghp_`, `AKIA`, `password=` 등)이 있으면 커밋 전에 멈추고 알린다.
 - MUST: 100MB 이상 파일이 스테이징되면 멈추고 알린다(깃허브 업로드 한도).
 - MUST: 커밋 훅이 실패해도 `--no-verify`로 우회하지 않는다. 실패 내용을 그대로 보고한다.
 
 ### 4. 푸시
+
 - MUST: `git push` 실패 원인이 upstream 미설정이면 `git push -u origin <현재 브랜치>`로 한 번만 다시 시도한다.
 - MUST: 원격이 앞서 있어 거부되면(`rejected`, `non-fast-forward`) 멈추고 보고한다. `--force`, `--force-with-lease`는 절대 쓰지 않는다.
 - MUST: 인증 실패 시 토큰이나 비밀번호를 요구하지 않고, 사용자가 직접 인증하도록 안내만 한다.
 
 ### 5. 결과 보고
+
 - MUST: 끝나면 아래 3가지를 짧게 보고한다.
   - 브랜치 이름과 커밋 해시(`git log -1 --pretty=%h`)
   - 사용한 커밋 메시지 전문
