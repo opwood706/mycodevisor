@@ -1,53 +1,139 @@
-from typing import Literal
+from dataclasses import dataclass
+from typing import Mapping
+import pandas as pd
 
-from pydantic import BaseModel # 페이로드(JSON) 형태를 정의하는 모델
+def _is_missing(value) -> bool:
 
+    """Detect scalar CSV and pandas missing values."""
+
+    if isinstance(value, str):
+        return not value.strip()
+    return bool(pd.isna(value))
+
+@dataclass
 
 class TitanicModel:
 
-    pass
+    """One passenger and the encoding rules shared by all learning strategies."""
+
+    passenger_id: int
+    survived: int | None
+    pclass: int
+    name: str
+    gender: str
+    age: float | str | None
+    sib_sp: int
+    parch: int
+    ticket: str
+    fare: float | str | None
+    cabin: str | None
+    embarked: str | None
+
+    @classmethod
+
+    def from_row(cls, row: Mapping) -> "TitanicModel":
+
+        """Convert a CSV row to a passenger. Test rows have no Survived."""
+
+        survived = row.get("Survived")
+
+        return cls(
+            passenger_id=int(row["PassengerId"]),
+            survived=None if _is_missing(survived) else int(survived),
+            pclass=int(row["Pclass"]),
+            name=row["Name"],
+            gender=row["Sex"],
+            age=row["Age"],
+            sib_sp=int(row["SibSp"]),
+            parch=int(row["Parch"]),
+            ticket=row["Ticket"],
+            fare=row["Fare"],
+            cabin=row["Cabin"],
+            embarked=row["Embarked"],
+        )
+        
+    def encode_gender(self) -> int:
+        """Nominal: male 1, female 2."""
+        return {"male": 1, "female": 2}[self.gender]
 
 
-# Titanic.tsx의 STEPS 항목 하나의 형태
-class TitanicStep(BaseModel):
-    step: str  # 예: "1. 데이터 탐색"
-    label: str  # 예: "학습 데이터"
-    value: str  # 예: "891명"  속성 OOP와 FP에 차이는 속성의유무
+    def encode_embarked(self) -> int:
+        """Nominal: missing values are assigned to S."""
+        if _is_missing(self.embarked):
+
+            return 1
+
+        return {"S": 1, "C": 2, "Q": 3}[self.embarked]
+
+    def encode_title(self) -> int:
+
+        """Nominal: extract the title between comma and period."""
+
+        mapping = {
+            "Mr": 1,
+            "Miss": 2, "Mlle": 2, "Ms": 2,
+            "Mrs": 3, "Mme": 3,
+            "Master": 4,
+            "Rev": 5,
+            "Dr": 6, "Col": 6, "Major": 6, "Capt": 6,
+            "Sir": 7, "Lady": 7, "the Countess": 7, "Countess": 7,
+            "Don": 7, "Dona": 7, "Jonkheer": 7,
+        }
+
+        if _is_missing(self.name) or "," not in self.name:
+
+            return 0
+
+        _, remainder = self.name.split(",", 1)
+
+        title, separator, _ = remainder.partition(".")
+        return mapping.get(title.strip(), 0) if separator else 0
+
+    def encode_age(self) -> int:
+
+        """Ordinal age groups; unknown age is coded separately as 0."""
+
+        if _is_missing(self.age):
+            return 0
+        age = float(self.age)
+
+        if age < 13:
+            return 1
+        if age < 19:
+            return 2
+        if age < 40:
+            return 3
+        if age < 60:
+            return 4
+        
+        return 5
 
 
-# 페이로드 전체 형태: {"steps": [ {...}, {...} ]}
-class TitanicStepsPayload(BaseModel):
-    steps: list[TitanicStep]
+
+    def encode_fare(self) -> int:
+
+        """Ordinal fare bands: high 1, middle 2, low 3."""
+
+        if _is_missing(self.fare):
+            return 3
 
 
-# /titanic/train 응답 형태 (프론트 DATA_SUMMARY의 key와 같아야 함)
-class TitanicSummary(BaseModel):
-    count: int  # 학습 데이터 수
-    test_count: int  # 테스트 데이터 수
-    survivor_count: int  # 학습 데이터 생존자 수
-    survival_rate: float  # 학습 데이터 생존율(%)
 
+        fare = float(self.fare)
 
-# 피처 엔지니어링 화면의 테이블 한 줄 (피처 하나)
-class TitanicFeature(BaseModel):
-    name: str  # 영문 피처명 (예: "Age")
-    data_type: Literal["int", "float", "string"]
-    scale: Literal["nominal", "ordinal", "ratio"]  # 명목, 순서, 비율 척도
-    train_missing_count: int
-    test_missing_count: int
-    train_outlier_count: int | None  # IQR 1.5배 기준. 수량이 아닌 피처는 None
-    treatments: list[str]  # 사람이 고를 수 있는 처리 방법 코드
-
-
-# 기존 피처를 가공해 새로 만드는 파생 피처 하나
-class TitanicDerivedFeature(BaseModel):
-    name: str  # 영문 피처명 (예: "AgeBand")
-    data_type: Literal["int", "float", "string"]
-    scale: Literal["nominal", "ordinal", "ratio"]
-    treatments: list[str]
-
-
-# /titanic/features 응답 형태
-class TitanicFeatures(BaseModel):
-    features: list[TitanicFeature]
-    derived_features: list[TitanicDerivedFeature]
+        if fare > 26.0:
+            return 1
+        if fare > 8.6625:
+            return 2
+        return 3
+    
+    def to_features(self) -> dict[str, int]:
+        """Return the six features expected by TitanicService."""
+        return {
+            "Pclass": self.pclass,
+            "Gender": self.encode_gender(),
+            "Title": self.encode_title(),
+            "AgeGroup": self.encode_age(),
+            "FareBand": self.encode_fare(),
+            "Embarked": self.encode_embarked(),
+        }

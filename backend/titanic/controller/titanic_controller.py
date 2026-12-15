@@ -1,15 +1,25 @@
-from fastapi import APIRouter #컨트롤러에 살고있는 애들을 라우터
-from titanic.model.titanic_model import TitanicFeatures, TitanicStepsPayload, TitanicSummary # 모델은 model 폴더에서 가져옴
-from titanic.service.titanic_service import TitanicService # 서비스는 service 폴더에서 가져옴
+from fastapi import APIRouter, HTTPException #컨트롤러에 살고있는 애들을 라우터
+from titanic.model.processing_model import TitanicFeatures, TitanicStepsPayload, TitanicSummary # 모델은 model 폴더에서 가져옴
+from titanic.service.extract_service import TitanicService # 서비스는 service 폴더에서 가져옴
 
 
 
-router = APIRouter() # 라우터 객체 생성 
+router = APIRouter() # 라우터 객체 생성
+
+
+def run_service(method):
+    # 서비스가 데이터 파일 문제로 실패하면 500 에러로 바꿔 프론트가 실패로 처리하게 한다.
+    try:
+        return method()
+    except ValueError as error:
+        raise HTTPException(status_code=500, detail=str(error))
+    except OSError:
+        raise HTTPException(status_code=500, detail="타이타닉 데이터 파일을 읽지 못했습니다.")
 
 @router.get("/titanic") # get 요청이 들어오면 이 함수가 실행됨
 def get_titanic(): #async는 비동기 함수 #get_titanic 함수는 get 요청이 들어오면 실행됨
     # Titanic.tsx의 STEPS 데이터를 내려줌 (value는 모두 서비스 결과)
-    train_data = TitanicService().extract_train_data() # 서비스에서 train.csv 데이터를 받아옴
+    train_data = run_service(TitanicService().extract_train_data) # 서비스에서 train.csv 데이터를 받아옴
     return {
         "steps": [
             {"step": "1. 데이터 탐색", "label": "학습 데이터", "value": train_data["count"]},
@@ -22,19 +32,19 @@ def get_titanic(): #async는 비동기 함수 #get_titanic 함수는 get 요청�
 #return은 페이로드를 통해 json 형태로 변환됨
 @router.get("/titanic/train", response_model=TitanicSummary) # 서비스 extract_train_data 결과(길이)를 그대로 내려줌
 def get_titanic_train(): #얘는 self 임 
-    return TitanicService().extract_train_data() # count, test_count, survivor_count, survival_rate 딕셔너리
+    return run_service(TitanicService().extract_train_data) # count, test_count, survivor_count, survival_rate 딕셔너리
 
 @router.get("/titanic/test", response_model=TitanicSummary) # 서비스 extract_train_data 결과(길이)를 그대로 내려줌
 def get_titanic_test():
-    return TitanicService().extract_train_data()
+    return run_service(TitanicService().extract_train_data)
 
 @router.get("/titanic/survivors", response_model=TitanicSummary) # 서비스 extract_train_data 결과(길이)를 그대로 내려줌
 def get_titanic_survivors():
-    return TitanicService().extract_train_data()
+    return run_service(TitanicService().extract_train_data)
 
 @router.get("/titanic/features", response_model=TitanicFeatures) # 피처별 타입, 척도, 결측치, 이상치, 처리 방법 후보
 def get_titanic_features():
-    return TitanicService().extract_features()
+    return run_service(TitanicService().extract_features)
 
 @router.post("/titanic/steps") # post 요청의 페이로드로 STEPS 데이터를 받음
 def receive_titanic_steps(payload: TitanicStepsPayload):

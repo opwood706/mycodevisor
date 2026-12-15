@@ -3,3 +3,4 @@ class SurvivalStrategy:
     
     def __init__(self):
         pass
+    
