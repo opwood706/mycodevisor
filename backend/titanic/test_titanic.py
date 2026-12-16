@@ -1,6 +1,10 @@
 import pytest
+from pydantic import ValidationError
+from sklearn.model_selection import StratifiedKFold, cross_val_score
 
+from titanic.model.processing_model import TitanicPredictRequest
 from titanic.service.extract_service import TitanicService
+from titanic.service.predict_service import PredictService
 
 STRATEGIES = TitanicService().strategies
 
@@ -82,3 +86,40 @@ class TestTrainPassengers:
         assert all("Braund" in passenger.name for passenger in by_name.passengers)
         assert missing_age.total_count == 177
         assert (empty.total_count, empty.page_count, empty.passengers) == (0, 1, [])
+
+
+class TestPredict:
+    """성별, 나이, 객실 등급만으로 하는 생존 예측을 검증한다."""
+
+    def test_score_beats_baseline(self):
+        service = TitanicService()
+        service.preprocess()
+        columns = PredictService.NOMINAL_COLUMNS + PredictService.ORDINAL_COLUMNS
+        cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
+        scores = cross_val_score(
+            PredictService.create_pipeline(), service.train[columns], service.label, cv=cv
+        )
+        print(f"[TITANIC] predict accuracy: {scores.mean():.4f} ± {scores.std():.4f}")
+        assert scores.mean() > 1 - service.label.mean()
+
+    @pytest.mark.parametrize(
+        "gender, age, pclass, survived",
+        [("female", 25, 1, True), ("male", 25, 3, False)],
+    )
+    def test_predict(self, gender, age, pclass, survived):
+        request = TitanicPredictRequest(gender=gender, age=age, pclass=pclass)
+        assert PredictService().predict(request).survived is survived
+
+    @pytest.mark.parametrize(
+        "values",
+        [
+            {"gender": "other", "age": 25, "pclass": 1},
+            {"gender": "male", "age": -1, "pclass": 1},
+            {"gender": "male", "age": 101, "pclass": 1},
+            {"gender": "male", "age": 25, "pclass": 4},
+            {"gender": "male", "pclass": 1},
+        ],
+    )
+    def test_invalid_request(self, values):
+        with pytest.raises(ValidationError):
+            TitanicPredictRequest(**values)

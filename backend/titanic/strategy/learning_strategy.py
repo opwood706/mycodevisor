@@ -6,6 +6,9 @@ from sklearn.model_selection import StratifiedKFold, cross_val_score
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
+NOMINAL_COLUMNS = ("Gender", "Title", "Embarked")
+ORDINAL_COLUMNS = ("Pclass", "AgeGroup", "FareBand")
+
 class LearningStrategy(ABC):
     name: str
 
@@ -13,13 +16,13 @@ class LearningStrategy(ABC):
     def create_model(self):
         """Return a new scikit-learn estimator."""
 
-    def create_pipeline(self) -> Pipeline:
+    def create_pipeline(self, nominal=NOMINAL_COLUMNS, ordinal=ORDINAL_COLUMNS) -> Pipeline:
         preprocessing = ColumnTransformer(
             [
                 ("nominal", OneHotEncoder(handle_unknown="ignore"),
-                 ["Gender", "Title", "Embarked"]),
+                 list(nominal)),
                 ("ordinal", StandardScaler(),
-                 ["Pclass", "AgeGroup", "FareBand"]),
+                 list(ordinal)),
             ],
             sparse_threshold=0.0,  # GaussianNB needs dense input.
         )

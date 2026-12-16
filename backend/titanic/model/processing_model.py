@@ -1,6 +1,6 @@
 from typing import Literal
 
-from pydantic import BaseModel # 페이로드(JSON) 형태를 정의하는 모델
+from pydantic import BaseModel, Field # 페이로드(JSON) 형태를 정의하는 모델
 
 
 class TitanicModel:
@@ -69,6 +69,18 @@ class TitanicScore(BaseModel):
 # /titanic/scores 응답 형태
 class TitanicScores(BaseModel):
     scores: list[TitanicScore]
+
+
+# POST /predict 요청 형태: 화면에서 입력한 성별, 나이, 객실 등급
+class TitanicPredictRequest(BaseModel):
+    gender: Literal["male", "female"]
+    age: float = Field(ge=0, le=100)
+    pclass: Literal[1, 2, 3]
+
+
+# POST /predict 응답 형태
+class TitanicPrediction(BaseModel):
+    survived: bool
 
 
 # 피처 엔지니어링 화면의 테이블 한 줄 (피처 하나)

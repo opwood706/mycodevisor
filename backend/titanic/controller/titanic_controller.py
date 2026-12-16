@@ -1,8 +1,9 @@
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query #컨트롤러에 살고있는 애들을 라우터
-from titanic.model.processing_model import PassengerColumn, TitanicFeatures, TitanicPassengerPage, TitanicScores, TitanicStepsPayload, TitanicSummary # 모델은 model 폴더에서 가져옴
+from titanic.model.processing_model import PassengerColumn, TitanicFeatures, TitanicPassengerPage, TitanicPrediction, TitanicPredictRequest, TitanicScores, TitanicStepsPayload, TitanicSummary # 모델은 model 폴더에서 가져옴
 from titanic.service.extract_service import TitanicService # 서비스는 service 폴더에서 가져옴
+from titanic.service.predict_service import PredictService
 
 
 
@@ -66,6 +67,11 @@ def receive_titanic_steps(payload: TitanicStepsPayload):
     for item in payload.steps:
         print(f"[TITANIC] {item.step} | {item.label} = {item.value}", flush=True)
     return {"received": len(payload.steps), "steps": payload.steps}
+
+@router.post("/predict", response_model=TitanicPrediction) # 화면에서 입력한 성별, 나이, 객실 등급으로 생존 여부를 예측함
+def predict(request: TitanicPredictRequest):
+    return run_service(lambda: PredictService().predict(request))
+
 
 
 if __name__ == "__main__": # 이 파일만 단독으로 띄울 때 (python -m titanic.controller.titanic_controller)
