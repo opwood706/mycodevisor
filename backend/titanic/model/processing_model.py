@@ -28,6 +28,49 @@ class TitanicSummary(BaseModel):
     survival_rate: float  # 학습 데이터 생존율(%)
 
 
+# 원본 승객 한 명. 결측치는 None
+class TitanicPassenger(BaseModel):
+    passenger_id: int
+    survived: int
+    pclass: int
+    name: str
+    gender: str
+    age: float | None
+    sib_sp: int
+    parch: int
+    ticket: str
+    fare: float | None
+    cabin: str | None
+    embarked: str | None
+
+
+# 검색할 열. all은 전체 열, 나머지는 TitanicPassenger의 필드명
+PassengerColumn = Literal[
+    "all", "passenger_id", "survived", "pclass", "name", "gender", "age",
+    "sib_sp", "parch", "ticket", "fare", "cabin", "embarked",
+]
+
+
+# /titanic/train/passengers 응답 형태
+class TitanicPassengerPage(BaseModel):
+    total_count: int  # 조건에 맞는 전체 승객 수
+    page: int
+    page_count: int
+    passengers: list[TitanicPassenger]
+
+
+# 모델 하나의 교차검증 점수
+class TitanicScore(BaseModel):
+    rank: int  # 정확도가 높은 순서
+    name: str  # 학습 전략 이름 (예: "SVM")
+    accuracy: float  # 5겹 교차검증 평균 정확도 (0~1)
+
+
+# /titanic/scores 응답 형태
+class TitanicScores(BaseModel):
+    scores: list[TitanicScore]
+
+
 # 피처 엔지니어링 화면의 테이블 한 줄 (피처 하나)
 class TitanicFeature(BaseModel):
     name: str  # 영문 피처명 (예: "Age")

@@ -1,5 +1,7 @@
-from fastapi import APIRouter, HTTPException #컨트롤러에 살고있는 애들을 라우터
-from titanic.model.processing_model import TitanicFeatures, TitanicStepsPayload, TitanicSummary # 모델은 model 폴더에서 가져옴
+from typing import Annotated
+
+from fastapi import APIRouter, HTTPException, Query #컨트롤러에 살고있는 애들을 라우터
+from titanic.model.processing_model import PassengerColumn, TitanicFeatures, TitanicPassengerPage, TitanicScores, TitanicStepsPayload, TitanicSummary # 모델은 model 폴더에서 가져옴
 from titanic.service.extract_service import TitanicService # 서비스는 service 폴더에서 가져옴
 
 
@@ -34,6 +36,15 @@ def get_titanic(): #async는 비동기 함수 #get_titanic 함수는 get 요청�
 def get_titanic_train(): #얘는 self 임 
     return run_service(TitanicService().extract_train_data) # count, test_count, survivor_count, survival_rate 딕셔너리
 
+@router.get("/titanic/train/passengers", response_model=TitanicPassengerPage) # train.csv 원본을 검색 조건에 맞춰 한 페이지씩 내려줌
+def get_titanic_train_passengers(
+    page: Annotated[int, Query(ge=1)] = 1,
+    column: PassengerColumn = "all",
+    search: Annotated[str, Query(max_length=100)] = "",
+    missing_only: bool = False,
+):
+    return run_service(lambda: TitanicService().extract_train_passengers(page, column, search, missing_only))
+
 @router.get("/titanic/test", response_model=TitanicSummary) # 서비스 extract_train_data 결과(길이)를 그대로 내려줌
 def get_titanic_test():
     return run_service(TitanicService().extract_train_data)
@@ -45,6 +56,10 @@ def get_titanic_survivors():
 @router.get("/titanic/features", response_model=TitanicFeatures) # 피처별 타입, 척도, 결측치, 이상치, 처리 방법 후보
 def get_titanic_features():
     return run_service(TitanicService().extract_features)
+
+@router.get("/titanic/scores", response_model=TitanicScores) # 모델별 교차검증 정확도를 높은 순서로 내려줌
+def get_titanic_scores():
+    return run_service(TitanicService.extract_scores)
 
 @router.post("/titanic/steps") # post 요청의 페이로드로 STEPS 데이터를 받음
 def receive_titanic_steps(payload: TitanicStepsPayload):

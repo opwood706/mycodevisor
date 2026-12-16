@@ -1,0 +1,6 @@
+from pydantic import BaseModel
+
+
+# GET /{{snake_name}} 응답 형태. 필드명은 snake_case 영어로 쓴다.
+class {{PascalName}}Response(BaseModel):
+    message: str

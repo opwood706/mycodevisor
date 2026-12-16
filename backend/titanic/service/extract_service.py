@@ -1,8 +1,11 @@
 from pathlib import Path
 import csv
+import math
+from functools import lru_cache
 
 import pandas as pd
 
+from titanic.model.processing_model import PassengerColumn, TitanicPassenger, TitanicPassengerPage, TitanicScore, TitanicScores
 from titanic.model.titanic_model import TitanicModel
 
 from titanic.strategy.learning_strategy import LearningStrategy
@@ -36,6 +39,24 @@ DERIVED_FEATURES = [
     {"name": "AgeBand", "data_type": "string", "scale": "ordinal", "treatments": ["label_encode", "one_hot"]},
     {"name": "FareBand", "data_type": "string", "scale": "ordinal", "treatments": ["label_encode", "one_hot"]},
 ]
+
+
+# 응답 필드명 -> train.csv 컬럼명
+PASSENGER_COLUMNS = {
+    "passenger_id": "PassengerId",
+    "survived": "Survived",
+    "pclass": "Pclass",
+    "name": "Name",
+    "gender": "Sex",
+    "age": "Age",
+    "sib_sp": "SibSp",
+    "parch": "Parch",
+    "ticket": "Ticket",
+    "fare": "Fare",
+    "cabin": "Cabin",
+    "embarked": "Embarked",
+}
+PASSENGER_PAGE_SIZE = 20
 
 
 def read_csv(file_name: str) -> list[dict[str, str]]:
@@ -93,6 +114,41 @@ class TitanicService:
         }
         print(f"[TITANIC] Titanic data summary: {summary}", flush=True)
         return summary
+
+    def extract_train_passengers(
+        self, page: int, column: PassengerColumn, search: str, missing_only: bool
+    ) -> TitanicPassengerPage:
+        """Return one page of train.csv passengers matching the filters."""
+        columns = list(PASSENGER_COLUMNS.values()) if column == "all" else [PASSENGER_COLUMNS[column]]
+        keyword = search.strip().lower()
+
+        rows = [
+            row for row in read_train()
+            if (not keyword or any(keyword in row[name].lower() for name in columns))
+            and (not missing_only or any(not row[name] for name in columns))
+        ]
+        start = (page - 1) * PASSENGER_PAGE_SIZE
+        return TitanicPassengerPage(
+            total_count=len(rows),
+            page=page,
+            page_count=max(1, math.ceil(len(rows) / PASSENGER_PAGE_SIZE)),
+            passengers=[
+                TitanicPassenger(**{field: row[name] or None for field, name in PASSENGER_COLUMNS.items()})
+                for row in rows[start:start + PASSENGER_PAGE_SIZE]
+            ],
+        )
+
+    @staticmethod
+    @lru_cache(maxsize=1) # 같은 데이터와 시드라 결과가 같으므로 서버가 켜진 동안 한 번만 학습한다.
+    def extract_scores() -> TitanicScores:
+        """Rank every registered strategy by cross-validated accuracy."""
+        service = TitanicService()
+        service.preprocess()
+        ranked = sorted(service.learning().items(), key=lambda item: item[1], reverse=True)
+        return TitanicScores(scores=[
+            TitanicScore(rank=rank, name=name, accuracy=accuracy)
+            for rank, (name, accuracy) in enumerate(ranked, start=1)
+        ])
 
     def extract_features(self) -> dict[str, list[dict]]:
         train = pd.read_csv(DATA_DIR / "train.csv")
