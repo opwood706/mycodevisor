@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Body, HTTPException #컨트롤러에 살고있는 애들을 라우터
-from launcher.feature.model.feature_model import FeatureFile
+from launcher.feature.model.feature_model import FeatureFile, FeatureFilePreview
 from launcher.feature.service.feature_service import FeatureService
 
 
@@ -8,6 +8,13 @@ router = APIRouter(prefix="/features") # 라우터 객체 생성
 @router.get("/features") # get 요청이 들어오면 이 함수가 실행됨
 def features():
     return {"message": "Features engineering point"}
+
+@router.post("/files/preview", response_model=FeatureFilePreview) # 파일을 저장하지 않고 앞부분만 읽어서 돌려줌
+def preview_feature_file(file_name: str, content: bytes = Body(b"", media_type="application/octet-stream")):
+    try:
+        return FeatureService().preview_file(file_name, content)
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
 
 @router.post("/files", response_model=FeatureFile) # 프론트에서 드롭한 csv 파일 하나를 받아 저장함
 def upload_feature_file(file_name: str, content: bytes = Body(b"", media_type="text/csv")):
