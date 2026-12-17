@@ -17,13 +17,13 @@ export default function HomePage() {
           className="mb-7 w-full max-w-2xl overflow-hidden rounded-2xl"
         >
           <Image
-            src="/najomdowa-banner.png"
-            alt="Najomdowa - 나의 AI 비서"
-            width={1920}
-            height={480}
+            src="/najomdowa-chat-banner.png"
+            alt="Najomdowa.com - Dowadream Agent, 나의 AI 비서"
+            width={2575}
+            height={636}
             priority
             sizes="(min-width: 672px) 672px, 100vw"
-            className="block aspect-[4/1] w-full object-cover"
+            className="block h-auto w-full"
           />
         </section>
 

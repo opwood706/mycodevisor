@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { Globe, NotebookPen, Sparkles } from "lucide-react";
+import { NotebookPen, Sparkles } from "lucide-react";
 import logo from "@/app/apple-icon.png";
 import {
   AwsIcon,
@@ -11,6 +11,7 @@ import {
   GithubIcon,
   GrokIcon,
   HuggingfaceIcon,
+  InstagramIcon,
   KubernetesIcon,
   NeonIcon,
   OllamaIcon,
@@ -28,9 +29,9 @@ const SOCIAL_LINKS = [
     Icon: YoutubeIcon,
   },
   {
-    label: "나좀도와 사이트",
-    href: "https://www.najomdowa.com/",
-    Icon: Globe,
+    label: "Instagram",
+    href: "https://www.instagram.com/opwood98/",
+    Icon: InstagramIcon,
   },
   {
     label: "X",
