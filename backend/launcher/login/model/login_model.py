@@ -25,5 +25,4 @@ class GoogleLoginUser(BaseModel):
 # 로그인 승인 결과 (프론트 GoogleLoginResult 타입과 같아야 함)
 class GoogleLoginResult(BaseModel):
     authenticated: bool
-    access_token: str
     user: GoogleLoginUser

@@ -7,7 +7,6 @@ type ErrorResponse = { detail?: string };
 type GoogleLoginStart = { authorization_url: string; state: string };
 type GoogleLoginResult = {
   authenticated: boolean;
-  access_token: string;
   user: { id: string; email: string };
 };
 
@@ -41,6 +40,7 @@ export async function finishGoogleLogin(params: URLSearchParams): Promise<string
   try {
     const response = await fetch(`${API_BASE_URL}/login/google`, {
       method: "POST",
+      credentials: "include",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ code }),
     });

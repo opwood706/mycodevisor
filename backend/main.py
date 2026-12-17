@@ -6,11 +6,12 @@ import re
 import urllib.error
 import urllib.request
 
-from fastapi import FastAPI, HTTPException
+from fastapi import Cookie, FastAPI, HTTPException, Response
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from launcher.feature.controller.feature_controller import router as feature_router
+from launcher.login.controller.login_controller import SESSION_COOKIE, SESSION_COOKIE_OPTIONS, set_session_cookie
 from launcher.login.controller.login_controller import callback_router as google_callback_router, router as login_router
 from titanic.controller.titanic_controller import router as titanic_router
 
@@ -47,6 +48,7 @@ app.state.cors_origins = CORS_ORIGINS
 app.add_middleware(
     CORSMiddleware,
     allow_origins=CORS_ORIGINS,
+    allow_credentials=True,
     allow_methods=["POST"],
     allow_headers=["Content-Type"],
 )
@@ -101,8 +103,24 @@ class LoginRequest(BaseModel):
     password: str
 
 
-def verify_supabase_login(email: str, password: str) -> dict:
-    """Verify email and password against Supabase Auth and return user session data."""
+class SessionUser(BaseModel):
+    id: str
+    email: str | None
+
+
+class SessionResponse(BaseModel):
+    authenticated: bool
+    user: SessionUser | None
+
+
+LOGIN_ERROR_MESSAGES = {
+    "invalid_credentials": "이메일 또는 비밀번호가 올바르지 않습니다.",
+    "email_not_confirmed": "이메일 인증이 완료되지 않은 계정입니다.",
+    "over_request_rate_limit": "로그인 시도가 너무 많습니다. 잠시 후 다시 시도해 주세요.",
+}
+
+
+def get_supabase_config() -> tuple[str, str]:
     load_env_file(ENV_PATH)
     supabase_url = os.getenv("SUPABASE_URL", "").strip().rstrip("/")
     supabase_key = (
@@ -115,6 +133,12 @@ def verify_supabase_login(email: str, password: str) -> dict:
             detail="Supabase 환경 변수(SUPABASE_URL, SUPABASE_ANON_KEY)가 설정되지 않았습니다.",
         )
 
+    return supabase_url, supabase_key
+
+
+def verify_supabase_login(email: str, password: str) -> dict:
+    """Verify email and password against Supabase Auth and return user session data."""
+    supabase_url, supabase_key = get_supabase_config()
     endpoint = f"{supabase_url}/auth/v1/token?grant_type=password"
     body = json.dumps({"email": email, "password": password}).encode("utf-8")
     request = urllib.request.Request(
@@ -135,13 +159,10 @@ def verify_supabase_login(email: str, password: str) -> dict:
         error_detail = "이메일 또는 비밀번호가 올바르지 않거나 승인되지 않은 계정입니다."
         try:
             err_body = json.loads(exc.read().decode("utf-8"))
-            supabase_msg = (
-                err_body.get("error_description")
-                or err_body.get("msg")
-                or err_body.get("message")
-            )
-            if isinstance(supabase_msg, str) and supabase_msg.strip():
-                error_detail = supabase_msg.strip()
+            error_code = err_body.get("error_code")
+            error_detail = LOGIN_ERROR_MESSAGES.get(error_code, error_detail)
+            supabase_msg = err_body.get("msg") or err_body.get("message")
+            print(f"[LOGIN] supabase_status={exc.code}, error_code={error_code}, message={supabase_msg}", flush=True)
         except Exception:
             pass
         raise HTTPException(status_code=401, detail=error_detail)
@@ -160,8 +181,8 @@ def verify_supabase_login(email: str, password: str) -> dict:
         )
 
     return {
-        "authenticated": True,
         "access_token": access_token,
+        "expires_in": int(payload.get("expires_in") or 3600),
         "user": {
             "id": user.get("id"),
             "email": user.get("email"),
@@ -169,8 +190,51 @@ def verify_supabase_login(email: str, password: str) -> dict:
     }
 
 
-@app.post("/login")
-def login(data: LoginRequest):
+def verify_supabase_session(access_token: str) -> dict:
+    """Verify an access token against Supabase Auth and return the user."""
+    supabase_url, supabase_key = get_supabase_config()
+    request = urllib.request.Request(
+        f"{supabase_url}/auth/v1/user",
+        headers={
+            "apikey": supabase_key,
+            "Authorization": f"Bearer {access_token}",
+        },
+    )
+
+    try:
+        with urllib.request.urlopen(request, timeout=10) as response:
+            user = json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        if exc.code in (401, 403):
+            raise HTTPException(
+                status_code=401,
+                detail="로그인이 만료되었습니다. 다시 로그인해 주세요.",
+            )
+        raise HTTPException(status_code=502, detail="Supabase에서 로그인 상태를 확인하지 못했습니다.")
+    except (urllib.error.URLError, TimeoutError, json.JSONDecodeError):
+        raise HTTPException(
+            status_code=502,
+            detail="Supabase 인증 서버에 연결할 수 없습니다.",
+        )
+
+    return {"id": user.get("id"), "email": user.get("email")}
+
+
+@app.get("/session", response_model=SessionResponse)
+def session(access_token: str | None = Cookie(default=None, alias=SESSION_COOKIE)):
+    if not access_token:
+        raise HTTPException(status_code=401, detail="로그인이 필요합니다.")
+    return {"authenticated": True, "user": verify_supabase_session(access_token)}
+
+
+@app.post("/logout", response_model=SessionResponse)
+def logout(response: Response):
+    response.delete_cookie(SESSION_COOKIE, **SESSION_COOKIE_OPTIONS)
+    return {"authenticated": False, "user": None}
+
+
+@app.post("/login", response_model=SessionResponse)
+def login(data: LoginRequest, response: Response):
     email = data.email.strip()
     #프런트에서 넘어온 이메일을 과 진입시간을 작성하는 로그
     entered_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
@@ -180,7 +244,9 @@ def login(data: LoginRequest):
             status_code=400,
             detail="이메일과 비밀번호를 입력해 주세요.",
         )
-    return verify_supabase_login(email, data.password)
+    login_result = verify_supabase_login(email, data.password)
+    set_session_cookie(response, login_result["access_token"], login_result["expires_in"])
+    return {"authenticated": True, "user": login_result["user"]}
 
 @app.post("/chat")
 def chat(data: Question):

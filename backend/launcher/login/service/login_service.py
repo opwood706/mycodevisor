@@ -91,8 +91,8 @@ class LoginService:
         if not payload.get("access_token") or not user.get("id") or not user.get("email"):
             raise LoginError(401, "Supabase 로그인 승인이 완료되지 않았습니다.")
         return {
-            "authenticated": True,
             "access_token": payload["access_token"],
+            "expires_in": int(payload.get("expires_in") or 3600),
             "user": {"id": user["id"], "email": user["email"]},
         }
 
