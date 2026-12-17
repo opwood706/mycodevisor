@@ -54,7 +54,7 @@ export function TitanicSteps() {
                 type="button"
                 aria-expanded={trainOpen}
                 onClick={() => setTrainOpen(!trainOpen)}
-                className="relative block w-full cursor-pointer rounded-md border border-neutral-200 bg-white px-3 py-2.5 text-left transition-colors hover:border-emerald-400 aria-expanded:border-neutral-900"
+                className="relative block w-full cursor-pointer rounded-md border border-neutral-200 bg-card px-3 py-2.5 text-left transition-colors hover:border-emerald-400 aria-expanded:border-neutral-900"
               >
                 <span className="block text-[11px] text-neutral-500">{label}</span>
                 <span className="mt-0.5 block text-lg font-bold">
@@ -66,7 +66,7 @@ export function TitanicSteps() {
             ) : href ? (
               <Link
                 href={href}
-                className="block rounded-md border border-neutral-200 bg-white px-3 py-2.5 transition-colors hover:border-emerald-400"
+                className="block rounded-md border border-neutral-200 bg-card px-3 py-2.5 transition-colors hover:border-emerald-400"
               >
                 <p className="text-[11px] text-neutral-500">{label}</p>
                 <p className="mt-0.5 text-lg font-bold">
@@ -75,7 +75,7 @@ export function TitanicSteps() {
                 </p>
               </Link>
             ) : (
-              <div className="rounded-md border border-neutral-200 bg-white px-3 py-2.5">
+              <div className="rounded-md border border-neutral-200 bg-card px-3 py-2.5">
                 <p className="text-[11px] text-neutral-500">{label}</p>
                 <p className="mt-0.5 text-lg font-bold">
                   {summary[key]}
@@ -92,7 +92,7 @@ export function TitanicSteps() {
       )}
       <Link
         href="/titanic/features"
-        className="col-span-full rounded-md border border-neutral-200 bg-white px-3 py-2.5 text-center text-xs font-semibold transition-colors hover:border-emerald-400"
+        className="col-span-full rounded-md border border-neutral-200 bg-card px-3 py-2.5 text-center text-xs font-semibold transition-colors hover:border-emerald-400"
       >
         피처 엔지니어링 →
       </Link>

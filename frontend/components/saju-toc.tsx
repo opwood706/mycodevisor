@@ -53,7 +53,7 @@ export function SajuToc({ open, activeId, onOpenChange, onSelect }: SajuTocProps
         id="saju-toc"
         aria-label="사주 목차"
         hidden={!open}
-        className="mt-3 rounded-2xl border border-neutral-200 bg-white p-4 text-neutral-900"
+        className="mt-3 rounded-2xl border border-neutral-200 bg-card p-4 text-neutral-900"
       >
         <div className="grid gap-4 sm:grid-cols-2">
           {SAJU_GROUPS.map((group) => (

@@ -225,7 +225,7 @@ export function TitanicFeatureTable() {
         </TableBody>
       </Table>
       <div className="mt-4 flex justify-end">
-        <Button type="button" className="h-10 bg-emerald-400 px-5 font-bold text-neutral-900 shadow-sm hover:bg-emerald-500">
+        <Button type="button" className="h-10 bg-emerald-400 px-5 font-bold text-neutral-900 shadow-sm dark:text-black hover:bg-emerald-500">
           전처리 적용
         </Button>
       </div>

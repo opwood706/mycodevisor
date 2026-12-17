@@ -44,7 +44,7 @@ function Class101Icon({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true" className={className}>
       <rect width="24" height="24" rx="3" fill="currentColor" />
-      <text x="12" y="15.5" textAnchor="middle" fontSize="10" fontWeight="800" fill="white">
+      <text x="12" y="15.5" textAnchor="middle" fontSize="10" fontWeight="800" className="fill-card">
         101
       </text>
     </svg>
@@ -55,27 +55,27 @@ const LEARNING_LINKS = [
   { label: "VS Code", href: "https://code.visualstudio.com/", Icon: VscodeIcon, color: "text-[#007ACC]" },
   { label: "Evernote", href: "https://evernote.com/", Icon: EvernoteIcon, color: "text-[#00A82D]" },
   { label: "Notion", href: "https://www.notion.com/", Icon: NotebookPen, color: "text-neutral-600" },
-  { label: "CLASS101", href: "https://class101.net/", Icon: Class101Icon, color: "text-black" },
+  { label: "CLASS101", href: "https://class101.net/", Icon: Class101Icon, color: "text-black dark:text-white" },
 ] as const;
 
 const AI_TOOL_LINKS = [
-  { label: "ChatGPT", href: "https://chatgpt.com/", Icon: OpenaiIcon, color: "text-black" },
+  { label: "ChatGPT", href: "https://chatgpt.com/", Icon: OpenaiIcon, color: "text-black dark:text-white" },
   { label: "Claude", href: "https://claude.ai/", Icon: ClaudeIcon, color: "text-[#D97757]" },
   { label: "Gemini", href: "https://gemini.google.com/", Icon: GeminiIcon, color: "text-[#4285F4]" },
-  { label: "Grok", href: "https://grok.com/", Icon: GrokIcon, color: "text-black" },
+  { label: "Grok", href: "https://grok.com/", Icon: GrokIcon, color: "text-black dark:text-white" },
   { label: "Hugging Face", href: "https://huggingface.co/", Icon: HuggingfaceIcon, color: "text-[#FFB000]" },
   { label: "Higgsfield", href: "https://higgsfield.ai/", Icon: Sparkles, color: "text-lime-500" },
-  { label: "Ollama", href: "https://ollama.com/", Icon: OllamaIcon, color: "text-black" },
+  { label: "Ollama", href: "https://ollama.com/", Icon: OllamaIcon, color: "text-black dark:text-white" },
 ] as const;
 
 const DEV_TOOL_LINKS = [
-  { label: "GitHub", href: "https://github.com/", Icon: GithubIcon, color: "text-black" },
+  { label: "GitHub", href: "https://github.com/", Icon: GithubIcon, color: "text-black dark:text-white" },
   { label: "Cloudflare", href: "https://www.cloudflare.com/", Icon: CloudflareIcon, color: "text-[#F38020]" },
-  { label: "Vercel", href: "https://vercel.com/", Icon: VercelIcon, color: "text-black" },
+  { label: "Vercel", href: "https://vercel.com/", Icon: VercelIcon, color: "text-black dark:text-white" },
   { label: "Neon", href: "https://neon.com/", Icon: NeonIcon, color: "text-[#00E599]" },
   { label: "Docker", href: "https://www.docker.com/", Icon: DockerIcon, color: "text-[#2496ED]" },
   { label: "Kubernetes", href: "https://kubernetes.io/", Icon: KubernetesIcon, color: "text-[#326CE5]" },
-  { label: "AWS", href: "https://aws.amazon.com/", Icon: AwsIcon, color: "text-black" },
+  { label: "AWS", href: "https://aws.amazon.com/", Icon: AwsIcon, color: "text-black dark:text-white" },
 ] as const;
 
 const FOOTER_SECTIONS = [
@@ -86,7 +86,7 @@ const FOOTER_SECTIONS = [
 
 export function SiteFooter() {
   return (
-    <footer className="border-t border-neutral-200 bg-white px-6 py-12 text-neutral-900">
+    <footer className="border-t border-neutral-200 bg-card px-6 py-12 text-neutral-900">
       <div className="mx-auto grid w-full max-w-6xl grid-cols-2 gap-x-8 gap-y-10 md:grid-cols-[2fr_1fr_1fr_1fr]">
         <div className="col-span-2 md:col-span-1">
           <div className="flex items-center gap-3">

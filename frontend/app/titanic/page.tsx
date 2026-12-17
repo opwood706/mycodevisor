@@ -9,7 +9,7 @@ import { TitanicView } from "@/components/titanic-view";
 export default function TitanicPage() {
   return (
     <div className="min-h-svh bg-background pt-19 pb-5 px-6">
-      <div className="mx-auto w-full max-w-[830px] overflow-hidden border border-neutral-200 bg-white text-neutral-900">
+      <div className="mx-auto w-full max-w-[830px] overflow-hidden border border-neutral-200 bg-card text-neutral-900">
         <div className="relative aspect-[15/4] w-full">
           <Image
             src="/titanic-banner.png"

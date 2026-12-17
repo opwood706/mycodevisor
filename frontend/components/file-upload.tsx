@@ -139,7 +139,7 @@ export function FileUpload() {
         onDrop={handleDrop}
         className={cn(
           "flex cursor-pointer flex-col items-center gap-2 rounded-md border-2 border-dashed border-neutral-300 bg-neutral-50 px-4 py-12 text-center transition-colors hover:border-emerald-400 has-focus-visible:border-emerald-400 has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
-          dragging && "border-emerald-400 bg-emerald-50"
+          dragging && "border-emerald-400 bg-emerald-50 dark:bg-emerald-950"
         )}
       >
         <Upload className="size-8 text-neutral-400" aria-hidden="true" />
@@ -159,7 +159,7 @@ export function FileUpload() {
           type="button"
           disabled={uploading || uploadable.length === 0}
           onClick={() => uploadable.forEach(({ file }) => void uploadFile(file))}
-          className="h-10 bg-emerald-400 px-5 font-bold text-neutral-900 shadow-sm hover:bg-emerald-500"
+          className="h-10 bg-emerald-400 px-5 font-bold text-neutral-900 shadow-sm dark:text-black hover:bg-emerald-500"
         >
           {uploading ? "업로드 중..." : "업로드"}
         </Button>

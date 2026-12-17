@@ -4,11 +4,17 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { AppLauncher } from "@/components/app-launcher";
+import { AssistantIcon } from "@/components/brand-icons";
 import { Button } from "@/components/ui/button";
 import { API_BASE_URL } from "@/lib/api";
 import { useAppStore } from "@/lib/app-store";
 
 type SessionResponse = { authenticated: boolean };
+
+function toggleTheme() {
+  const isDark = document.documentElement.classList.toggle("dark");
+  localStorage.setItem("theme", isDark ? "dark" : "light");
+}
 
 export function SiteHeader() {
   const pathname = usePathname();
@@ -81,12 +87,16 @@ export function SiteHeader() {
         </Button>
       )}
       <AppLauncher />
-      <div
-        aria-label="사용자 프로필"
-        className="flex size-9 items-center justify-center rounded-full bg-emerald-700 text-sm font-semibold text-white select-none"
+      <Button
+        type="button"
+        variant="ghost"
+        aria-label="라이트/다크 모드 전환"
+        title="라이트/다크 모드 전환"
+        className="size-9 p-0 text-[#3F6BF2] hover:bg-transparent hover:text-[#3F6BF2] hover:opacity-80 dark:text-[#FBBF24] dark:hover:bg-transparent dark:hover:text-[#FBBF24]"
+        onClick={toggleTheme}
       >
-        N
-      </div>
+        <AssistantIcon className="size-9" aria-hidden="true" />
+      </Button>
     </header>
   );
 }

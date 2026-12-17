@@ -83,23 +83,23 @@
 }
 
 .dark {
-    --background: oklch(0.145 0 0);
-    --foreground: oklch(0.985 0 0);
-    --card: oklch(0.205 0 0);
-    --card-foreground: oklch(0.985 0 0);
-    --popover: oklch(0.205 0 0);
-    --popover-foreground: oklch(0.985 0 0);
-    --primary: oklch(0.922 0 0);
-    --primary-foreground: oklch(0.205 0 0);
-    --secondary: oklch(0.269 0 0);
-    --secondary-foreground: oklch(0.985 0 0);
-    --muted: oklch(0.269 0 0);
-    --muted-foreground: oklch(0.708 0 0);
-    --accent: oklch(0.269 0 0);
-    --accent-foreground: oklch(0.985 0 0);
+    --background: #22242a;
+    --foreground: #e8eaf2;
+    --card: #2a2c33;
+    --card-foreground: #e8eaf2;
+    --popover: #2d3037;
+    --popover-foreground: #e8eaf2;
+    --primary: #e8eaf2;
+    --primary-foreground: #22242a;
+    --secondary: #363840;
+    --secondary-foreground: #e8eaf2;
+    --muted: #363840;
+    --muted-foreground: #a7a9b2;
+    --accent: #363840;
+    --accent-foreground: #e8eaf2;
     --destructive: oklch(0.704 0.191 22.216);
-    --border: oklch(1 0 0 / 10%);
-    --input: oklch(1 0 0 / 15%);
+    --border: #444750;
+    --input: #4d5156;
     --ring: oklch(0.556 0 0);
     --chart-1: oklch(0.87 0 0);
     --chart-2: oklch(0.556 0 0);
@@ -114,6 +114,17 @@
     --sidebar-accent-foreground: oklch(0.985 0 0);
     --sidebar-border: oklch(1 0 0 / 10%);
     --sidebar-ring: oklch(0.556 0 0);
+    /* 화면에 직접 쓴 회색(neutral-*)도 다크 모드에서는 어두운 배경에 맞게 바꾼다. */
+    --color-neutral-50: #30323a;
+    --color-neutral-100: #363840;
+    --color-neutral-200: #444750;
+    --color-neutral-300: #5a5e66;
+    --color-neutral-400: #8b8e97;
+    --color-neutral-500: #a7a9b2;
+    --color-neutral-600: #bcbec7;
+    --color-neutral-700: #d3d5dd;
+    --color-neutral-900: #e8eaf2;
+    color-scheme: dark;
 }
 
 @layer base {

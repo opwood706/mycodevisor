@@ -103,7 +103,7 @@ export function SajuForm({ header }: { header: ReactNode }) {
     <div className="mx-auto w-full max-w-[830px]">
       <SajuToc open={tocOpen} activeId={activeId} onOpenChange={setTocOpen} onSelect={setActiveId} />
 
-      <div className="border border-neutral-200 bg-white p-4 text-neutral-900">
+      <div className="border border-neutral-200 bg-card p-4 text-neutral-900">
         {header}
 
         <Card className="mt-4 rounded-md py-0">

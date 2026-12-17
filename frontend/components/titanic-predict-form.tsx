@@ -81,7 +81,7 @@ export function TitanicPredictForm() {
           </div>
           <Button
             type="submit"
-            className="mt-1 h-10 bg-emerald-400 font-bold text-neutral-900 shadow-sm hover:bg-emerald-500"
+            className="mt-1 h-10 bg-emerald-400 font-bold text-neutral-900 shadow-sm dark:text-black hover:bg-emerald-500"
           >
             {loading ? "예측 중..." : "생존 예측하기"}
           </Button>
