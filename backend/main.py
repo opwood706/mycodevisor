@@ -11,6 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from launcher.feature.controller.feature_controller import router as feature_router
+from launcher.login.controller.login_controller import callback_router as google_callback_router, router as login_router
 from titanic.controller.titanic_controller import router as titanic_router
 
 
@@ -42,6 +43,7 @@ CORS_ORIGINS = [
 ]
 
 app = FastAPI()
+app.state.cors_origins = CORS_ORIGINS
 app.add_middleware(
     CORSMiddleware,
     allow_origins=CORS_ORIGINS,
@@ -50,6 +52,8 @@ app.add_middleware(
 )
 app.include_router(titanic_router)
 app.include_router(feature_router)
+app.include_router(login_router)
+app.include_router(google_callback_router)
 
 PLANET = {
     "수성": 1,
