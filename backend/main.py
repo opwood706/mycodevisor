@@ -10,6 +10,7 @@ from fastapi import Cookie, FastAPI, HTTPException, Response
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
+from launcher.contact.controller.contact_controller import router as contact_router
 from launcher.feature.controller.feature_controller import router as feature_router
 from launcher.login.controller.login_controller import SESSION_COOKIE, SESSION_COOKIE_OPTIONS, set_session_cookie
 from launcher.login.controller.login_controller import callback_router as google_callback_router, router as login_router
@@ -60,6 +61,7 @@ app.include_router(login_router)
 app.include_router(google_callback_router)
 app.include_router(shortcut_router)
 app.include_router(seoul_router)
+app.include_router(contact_router)
 
 PLANET = {
     "수성": 1,

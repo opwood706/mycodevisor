@@ -1445,6 +1445,11 @@ body #legend{display:none}
   };
   var targetOrigin = window.location.origin;
   var selectedName = null;
+  // 페이지에서 받은 신규 CCTV 배분 {구 이름: 대수}. 받은 뒤에는 "신규 배분" 지표로 지도를 칠한다.
+  var ALLOCATION_LABEL = "신규 배분";
+  var ALLOCATION_COLORS = ["#fee5d9", "#fcae91", "#fb6a4a", "#de2d26", "#a50f15"];
+  var allocationCounts = null;
+  var allocationActive = false;
 
   function toNumber(text) {
     return parseFloat(String(text).replace(/[^0-9.]/g, "")) || 0;
@@ -1462,6 +1467,19 @@ body #legend{display:none}
     return Object.keys(baseLayers).filter(function (label) { return seoulMap.hasLayer(baseLayers[label]); })[0];
   }
 
+  function allocationRange() {
+    var values = Object.keys(allocationCounts).map(function (name) { return allocationCounts[name]; });
+    return { min: Math.min.apply(null, values), max: Math.max.apply(null, values) };
+  }
+
+  // 최솟값~최댓값을 5구간으로 나눠 색을 정한다.
+  function allocationColor(count) {
+    var range = allocationRange();
+    if (range.max === range.min) return ALLOCATION_COLORS[0];
+    var index = Math.floor(((count - range.min) / (range.max - range.min)) * ALLOCATION_COLORS.length);
+    return ALLOCATION_COLORS[Math.min(index, ALLOCATION_COLORS.length - 1)];
+  }
+
   function topDistrictName() {
     var key = metricInfo[currentLabel()].key;
     return features.slice().sort(function (a, b) { return toNumber(b.properties[key]) - toNumber(a.properties[key]); })[0].properties.name;
@@ -1471,6 +1489,9 @@ body #legend{display:none}
     var layer = baseLayers[currentLabel()];
     layer.resetStyle();
     layer.eachLayer(function (districtLayer) {
+      if (allocationActive && districtLayer.feature) {
+        districtLayer.setStyle({ fillColor: allocationColor(allocationCounts[districtLayer.feature.properties.name] || 0) });
+      }
       if (districtLayer.feature && districtLayer.feature.properties.name === selectedName) {
         districtLayer.setStyle({ color: "#333333", weight: 3 });
         districtLayer.bringToFront();
@@ -1490,10 +1511,26 @@ body #legend{display:none}
     if (window.parent === window) return;
     var active = currentLabel();
     var district = features.filter(function (feature) { return feature.properties.name === selectedName; })[0];
+    var allocationMetrics = [];
+    if (allocationCounts) {
+      var count = allocationCounts[selectedName] || 0;
+      var range = allocationRange();
+      allocationMetrics.push({
+        label: ALLOCATION_LABEL,
+        name: ALLOCATION_LABEL,
+        field: "new_cctv_count",
+        text: count.toLocaleString("ko-KR") + "대",
+        value: count,
+        max: range.max,
+        unit: "대",
+        ratio: range.max ? count / range.max : 0,
+        active: allocationActive
+      });
+    }
     window.parent.postMessage({
       type: "seoul-map-state",
       districtName: selectedName,
-      metrics: Object.keys(metricInfo).map(function (label) {
+      metrics: allocationMetrics.concat(Object.keys(metricInfo).map(function (label) {
         var key = metricInfo[label].key;
         var text = district ? String(district.properties[key]) : "";
         return {
@@ -1505,9 +1542,9 @@ body #legend{display:none}
           max: maxValues[key],
           unit: text.replace(/[0-9.,\s]/g, ""),
           ratio: maxValues[key] ? toNumber(text) / maxValues[key] : 0,
-          active: label === active
+          active: !allocationActive && label === active
         };
-      }),
+      })),
       policeVisible: seoulMap.hasLayer(policeLayer)
     }, targetOrigin);
   }
@@ -1550,11 +1587,22 @@ body #legend{display:none}
     if (event.origin !== targetOrigin || event.source !== window.parent) return;
     var data = event.data;
     if (!data) return;
+    if (data.type === "seoul-map-allocation") {
+      allocationCounts = data.counts;
+      allocationActive = allocationCounts !== null;
+      applyHighlight();
+    }
     if (data.type === "seoul-map-click") {
+      if (data.label === ALLOCATION_LABEL) {
+        allocationActive = allocationCounts !== null;
+      } else if (metricInfo[data.label]) {
+        allocationActive = false;
+      }
       var input = controlInput(data.label);
       if (input) input.click();
+      applyHighlight();
     }
-    if (data.type === "seoul-map-click" || data.type === "seoul-map-request") postState();
+    if (data.type === "seoul-map-click" || data.type === "seoul-map-request" || data.type === "seoul-map-allocation") postState();
   });
 
   selectedName = topDistrictName();

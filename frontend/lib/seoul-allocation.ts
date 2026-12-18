@@ -5,6 +5,7 @@ export const STRATEGIES = [
   { value: "weighted", label: "가중치 배분" },
   { value: "greedy", label: "탐욕 알고리즘" },
   { value: "integer_programming", label: "정수 계획법" },
+  { value: "arrest_rate", label: "검거율 극대화" },
 ] as const;
 
 export function strategyLabel(value: string): string {
@@ -21,23 +22,36 @@ export type SimulationConditions = {
 };
 
 // 백엔드 AllocationSession, AllocationResult와 필드명이 같아야 한다.
+// district와 네 지표는 한 구의 값을 바꿔 배분할 때만 함께 보낸다.
 export type AllocationSession = {
   year: number;
   total_count: number;
   min_per_district: number;
   max_per_district: number;
   strategy: string;
+  district?: string;
+  crime_count?: number;
+  arrest_count?: number;
+  cctv_count?: number;
+  population?: number;
+};
+
+export type DistrictAllocation = {
   district: string;
-  crime_count: number;
-  arrest_count: number;
-  cctv_count: number;
-  population: number;
+  current_cctv_count: number;
+  new_cctv_count: number;
+  current_arrest_rate: number;
+  expected_arrest_rate: number;
 };
 
 export type AllocationResult = {
   year: number;
   total_count: number;
   strategy: string;
+  min_per_district: number;
+  max_per_district: number;
+  current_arrest_rate: number;
+  expected_arrest_rate: number;
   edited_district: {
     district: string;
     crime_count: number;
@@ -45,6 +59,6 @@ export type AllocationResult = {
     cctv_count: number;
     population: number;
     crime_per_10k_people: number;
-  };
-  allocations: { district: string; new_cctv_count: number }[];
+  } | null;
+  allocations: DistrictAllocation[];
 };

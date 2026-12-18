@@ -1,26 +1,11 @@
 "use client";
 
-import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
-import { Undo2 } from "lucide-react";
-import { API_BASE_URL } from "@/lib/api";
-import {
-  strategyLabel,
-  type AllocationResult,
-  type AllocationSession,
-  type SimulationConditions,
-} from "@/lib/seoul-allocation";
+import { useEffect, useRef, useState } from "react";
+import type { DistrictAllocation } from "@/lib/seoul-allocation";
 
 const MAP_SRC = "/seoul-folium-map.html";
 const POLICE_LABEL = "경찰서 위치";
 const LEGEND_COLORS = ["#fee5d9", "#fcae91", "#fb6a4a", "#de2d26", "#a50f15"] as const;
-
-// 프로그래스 바로 값을 바꿀 수 있는 지표와 최솟값 (인구 1만 명당 범죄는 범죄·인구로 계산되므로 제외)
-const EDITABLE_MINIMUMS = { crime_count: 1, arrest_count: 0, cctv_count: 1, population: 1 } as const;
-type EditableField = keyof typeof EDITABLE_MINIMUMS;
-
-function isEditableField(field: string): field is EditableField {
-  return field in EDITABLE_MINIMUMS;
-}
 
 type MapMetric = {
   label: string;
@@ -41,34 +26,29 @@ type MapState = {
   policeVisible: boolean;
 };
 
-type MapMessage = { type: "seoul-map-click"; label: string } | { type: "seoul-map-request" };
-
-type DistrictEdits = { district: string; values: Partial<Record<EditableField, number>> };
+type MapMessage =
+  | { type: "seoul-map-click"; label: string }
+  | { type: "seoul-map-request" }
+  | { type: "seoul-map-allocation"; counts: Record<string, number> | null };
 
 function isMapState(value: unknown): value is MapState {
   return typeof value === "object" && value !== null && "type" in value && value.type === "seoul-map-state";
 }
 
-function errorDetail(body: unknown): string | null {
-  return typeof body === "object" && body !== null && "detail" in body && typeof body.detail === "string" ? body.detail : null;
+function toCounts(allocations: DistrictAllocation[] | null): Record<string, number> | null {
+  return allocations === null
+    ? null
+    : Object.fromEntries(allocations.map((allocation) => [allocation.district, allocation.new_cctv_count]));
 }
 
-// 설정 카드의 전송 버튼이 지도에서 고른 구의 값과 조건을 함께 보낼 때 쓴다.
-export type SeoulFoliumMapHandle = {
-  send: (conditions: SimulationConditions) => Promise<boolean>;
-};
-
 type SeoulFoliumMapProps = {
-  ref?: Ref<SeoulFoliumMapHandle>;
+  // 전송 결과. 있으면 지도를 신규 배분 대수로 칠하고 패널 맨 위에 신규 배분을 보여 준다.
+  allocations: DistrictAllocation[] | null;
 };
 
-export function SeoulFoliumMap({ ref }: SeoulFoliumMapProps) {
+export function SeoulFoliumMap({ allocations }: SeoulFoliumMapProps) {
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const [mapState, setMapState] = useState<MapState | null>(null);
-  const [edits, setEdits] = useState<DistrictEdits | null>(null);
-  const [result, setResult] = useState<AllocationResult | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [sending, setSending] = useState(false);
 
   useEffect(() => {
     function handleMessage(event: MessageEvent<unknown>) {
@@ -85,73 +65,13 @@ export function SeoulFoliumMap({ ref }: SeoulFoliumMapProps) {
     iframeRef.current?.contentWindow?.postMessage(message, window.location.origin);
   }
 
-  const districtName = mapState?.districtName ?? null;
-  // 다른 구를 고르면 이전 구에서 바꾼 값은 쓰지 않는다.
-  const currentEdits = edits !== null && edits.district === districtName ? edits.values : {};
-  const edited = Object.keys(currentEdits).length > 0;
-
-  function valueOf(metric: MapMetric): number {
-    return isEditableField(metric.field) ? (currentEdits[metric.field] ?? metric.value) : metric.value;
-  }
-
-  function changeValue(field: EditableField, value: number) {
-    if (districtName === null) return;
-    setEdits({ district: districtName, values: { ...currentEdits, [field]: value } });
-    setError(null);
-  }
-
-  async function sendSession(conditions: SimulationConditions): Promise<boolean> {
-    if (mapState === null || districtName === null || sending) {
-      setError("지도에서 자치구를 불러온 뒤 전송해 주세요.");
-      return false;
-    }
-    const metricValue = (field: EditableField) => {
-      const metric = mapState.metrics.find((item) => item.field === field);
-      return metric ? valueOf(metric) : 0;
-    };
-    const session: AllocationSession = {
-      year: Number(conditions.year),
-      total_count: Number(conditions.target),
-      min_per_district: Number(conditions.minimum),
-      max_per_district: Number(conditions.maximum),
-      strategy: conditions.strategy,
-      district: districtName,
-      crime_count: metricValue("crime_count"),
-      arrest_count: metricValue("arrest_count"),
-      cctv_count: metricValue("cctv_count"),
-      population: metricValue("population"),
-    };
-
-    setSending(true);
-    setError(null);
-    try {
-      const response = await fetch(`${API_BASE_URL}/seoul/allocation`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(session),
-      });
-      if (!response.ok) {
-        const detail = errorDetail(await response.json().catch(() => null));
-        setResult(null);
-        setError(
-          response.status === 422
-            ? `입력값을 확인해 주세요.${detail ? ` (${detail})` : ""}`
-            : "배분을 계산하지 못했습니다.",
-        );
-        return false;
-      }
-      setResult((await response.json()) as AllocationResult);
-      return true;
-    } catch {
-      setResult(null);
-      setError("백엔드 서버에 연결할 수 없습니다.");
-      return false;
-    } finally {
-      setSending(false);
-    }
-  }
-
-  useImperativeHandle(ref, () => ({ send: sendSession }));
+  // 배분 결과가 바뀌면 지도에도 알린다. (지도를 처음 불러올 때는 onLoad에서 보낸다.)
+  useEffect(() => {
+    iframeRef.current?.contentWindow?.postMessage(
+      { type: "seoul-map-allocation", counts: toCounts(allocations) } satisfies MapMessage,
+      window.location.origin,
+    );
+  }, [allocations]);
 
   return (
     <div>
@@ -161,73 +81,46 @@ export function SeoulFoliumMap({ ref }: SeoulFoliumMapProps) {
             ref={iframeRef}
             src={MAP_SRC}
             title="서울시 자치구별 지표 지도"
-            onLoad={() => sendToMap({ type: "seoul-map-request" })}
+            onLoad={() => {
+              sendToMap({ type: "seoul-map-allocation", counts: toCounts(allocations) });
+              sendToMap({ type: "seoul-map-request" });
+            }}
             className="block h-[32rem] w-full"
           />
         </div>
 
-        {/* 지도 밖 오른쪽 패널: 누른 자치구의 지표 5개. 막대를 움직여 값을 바꾸고 설정 카드에서 전송한다. */}
+        {/* 지도 밖 오른쪽 패널: 누른 자치구의 지표. 지표 이름을 누르면 지도 색이 그 지표로 바뀐다. */}
         <aside className="flex flex-col rounded-xl border p-3">
           {mapState === null ? (
             <p className="text-xs text-muted-foreground">지도를 불러오는 중입니다.</p>
           ) : (
             <>
-              <div className="flex items-center justify-between gap-2">
-                <h4 className="text-sm font-bold">{districtName}</h4>
-                {edited && (
-                  <button
-                    type="button"
-                    onClick={() => setEdits(null)}
-                    className="flex cursor-pointer items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground"
-                  >
-                    <Undo2 className="size-3" aria-hidden="true" />
-                    되돌리기
-                  </button>
-                )}
-              </div>
+              <h4 className="text-sm font-bold">{mapState.districtName}</h4>
               <ul className="mt-2 flex flex-col gap-1">
-                {mapState.metrics.map((metric) => {
-                  const value = valueOf(metric);
-                  const editable = isEditableField(metric.field);
-                  const changed = editable && currentEdits[metric.field as EditableField] !== undefined;
-                  return (
-                    <li key={metric.label} className="rounded-lg px-1.5 py-1.5">
-                      <button
-                        type="button"
-                        aria-pressed={metric.active}
-                        onClick={() => sendToMap({ type: "seoul-map-click", label: metric.label })}
-                        className="flex w-full cursor-pointer justify-between gap-2 text-left text-xs hover:opacity-70"
-                      >
+                {mapState.metrics.map((metric) => (
+                  <li key={metric.label}>
+                    <button
+                      type="button"
+                      aria-pressed={metric.active}
+                      onClick={() => sendToMap({ type: "seoul-map-click", label: metric.label })}
+                      className="block w-full cursor-pointer rounded-lg px-1.5 py-1.5 text-left text-xs hover:bg-muted"
+                    >
+                      <span className="flex justify-between gap-2">
                         <span className={metric.active ? "font-bold" : ""}>{metric.name}</span>
-                        <span className={`whitespace-nowrap ${metric.active ? "font-bold" : ""} ${changed ? "text-blue-700" : ""}`}>
-                          {changed ? `${value.toLocaleString("ko-KR")}${metric.unit}` : metric.text}
-                        </span>
-                      </button>
-                      {editable ? (
-                        <input
-                          type="range"
-                          aria-label={`${districtName} ${metric.name}`}
-                          min={EDITABLE_MINIMUMS[metric.field as EditableField]}
-                          max={Math.max(metric.max, value)}
-                          step={1}
-                          value={value}
-                          onChange={(event) => changeValue(metric.field as EditableField, Number(event.target.value))}
-                          className={`mt-1.5 block h-1.5 w-full cursor-pointer ${metric.active ? "accent-red-600" : "accent-slate-500"}`}
+                        <span className={`whitespace-nowrap ${metric.active ? "font-bold" : ""}`}>{metric.text}</span>
+                      </span>
+                      <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
+                        <span
+                          className={`block h-full rounded-full ${metric.active ? "bg-red-600" : "bg-slate-500"}`}
+                          style={{ width: `${metric.ratio * 100}%` }}
                         />
-                      ) : (
-                        <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-slate-200">
-                          <span
-                            className={`block h-full rounded-full ${metric.active ? "bg-red-600" : "bg-slate-500"}`}
-                            style={{ width: `${metric.ratio * 100}%` }}
-                          />
-                        </span>
-                      )}
-                    </li>
-                  );
-                })}
+                      </span>
+                    </button>
+                  </li>
+                ))}
               </ul>
               <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
-                막대 길이는 25개 구 중 최댓값 대비 비율입니다. 막대를 움직여 값을 바꾼 뒤 위에서 전송하세요.
+                막대 길이는 25개 구 중 최댓값 대비 비율입니다.
               </p>
             </>
           )}
@@ -253,37 +146,6 @@ export function SeoulFoliumMap({ ref }: SeoulFoliumMapProps) {
           <span aria-hidden="true" className="size-2 rounded-full bg-neutral-950 dark:bg-white" />
           {POLICE_LABEL}
         </button>
-      </div>
-
-      <div aria-live="polite">
-        {error && <p className="mt-3 rounded-lg bg-red-50 p-3 text-xs text-red-700">{error}</p>}
-        {result && (
-          <section className="mt-3 rounded-xl border p-3">
-            <h4 className="text-sm font-bold">
-              배분 결과 · {result.year}년 · {result.total_count.toLocaleString("ko-KR")}대 · {strategyLabel(result.strategy)}
-            </h4>
-            <p className="mt-1 text-[11px] text-muted-foreground">
-              {result.edited_district.district} 값: 범죄 {result.edited_district.crime_count.toLocaleString("ko-KR")}건 · 검거{" "}
-              {result.edited_district.arrest_count.toLocaleString("ko-KR")}건 · CCTV{" "}
-              {result.edited_district.cctv_count.toLocaleString("ko-KR")}대 · 인구{" "}
-              {result.edited_district.population.toLocaleString("ko-KR")}명 · 인구 1만 명당 범죄{" "}
-              {result.edited_district.crime_per_10k_people.toLocaleString("ko-KR")}건
-            </p>
-            <ol className="mt-3 grid grid-cols-2 gap-1.5 text-xs sm:grid-cols-5">
-              {result.allocations.map((allocation) => (
-                <li
-                  key={allocation.district}
-                  className={`flex justify-between gap-1 rounded-md px-2 py-1 ${
-                    allocation.district === result.edited_district.district ? "bg-blue-100 font-bold dark:bg-blue-950" : "bg-muted"
-                  }`}
-                >
-                  <span>{allocation.district}</span>
-                  <span>+{allocation.new_cctv_count}</span>
-                </li>
-              ))}
-            </ol>
-          </section>
-        )}
       </div>
     </div>
   );

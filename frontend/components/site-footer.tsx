@@ -21,6 +21,10 @@ import {
   XIcon,
   YoutubeIcon,
 } from "@/components/brand-icons";
+import { FooterEmail } from "@/components/footer-email";
+
+const SOCIAL_ICON_CLASS =
+  "flex size-10 items-center justify-center rounded-xl text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-foreground";
 
 const SOCIAL_LINKS = [
   {
@@ -104,11 +108,12 @@ export function SiteFooter() {
                 rel="noopener noreferrer"
                 aria-label={label}
                 title={label}
-                className="flex size-10 items-center justify-center rounded-xl text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-foreground"
+                className={SOCIAL_ICON_CLASS}
               >
                 <Icon className="size-5" aria-hidden="true" />
               </a>
             ))}
+            <FooterEmail className={SOCIAL_ICON_CLASS} />
           </nav>
           <p className="mt-6 text-xs text-neutral-500">© Najomdowa</p>
         </div>

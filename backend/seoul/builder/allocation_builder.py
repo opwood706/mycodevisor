@@ -4,7 +4,7 @@ from seoul.model.allocation_request import AllocationRequest
 from seoul.model.seoul_model import SeoulModel
 
 # seoul/strategy/ 아래 전략 파일 이름과 같다.
-STRATEGY_NAMES = ("equal", "proportional", "weighted", "greedy", "integer_programming")
+STRATEGY_NAMES = ("equal", "proportional", "weighted", "greedy", "integer_programming", "arrest_rate")
 
 
 class AllocationBuilder:
