@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Image from "next/image";
-import { ArrowDown, ArrowLeftRight, Bot, ChartNoAxesColumn, RotateCcw, SlidersHorizontal } from "lucide-react";
-import { SeoulFoliumMap } from "@/components/seoul-folium-map";
+import { ArrowDown, Bot, RotateCcw, Send, SlidersHorizontal } from "lucide-react";
+import { SeoulFoliumMap, type SeoulFoliumMapHandle } from "@/components/seoul-folium-map";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,14 +19,26 @@ const DEFAULT_CONDITIONS: SimulationConditions = {
   strategy: "integer_programming",
 };
 
-const FIELDS = [
-  { key: "year", label: "배분 연도" },
-  { key: "target", label: "신규 설치 목표(대)" },
-  { key: "minimum", label: "자치구별 최소(대)" },
-  { key: "maximum", label: "자치구별 최대(대)" },
+// 프로그래스 바로 고르는 조건과 범위
+const SLIDER_FIELDS = [
+  { key: "target", label: "신규 설치 목표(대)", min: 100, max: 3000, step: 50 },
+  { key: "minimum", label: "자치구별 최소(대)", min: 0, max: 100, step: 1 },
+  { key: "maximum", label: "자치구별 최대(대)", min: 1, max: 300, step: 1 },
 ] as const;
 
-const DARK_CARD_CLASS = "rounded-lg border border-white/10 bg-black p-3";
+const TABS = [
+  { id: "map", label: "자치구 지도" },
+  { id: "correlation", label: "범죄 상관관계" },
+  { id: "heatmap", label: "유형별 히트맵" },
+] as const;
+
+type TabId = (typeof TABS)[number]["id"];
+
+type SendStatus =
+  | { kind: "idle" }
+  | { kind: "sending" }
+  | { kind: "done"; conditions: SimulationConditions }
+  | { kind: "error" };
 
 function formatCount(value: string) {
   return Number(value).toLocaleString("ko-KR");
@@ -39,10 +51,20 @@ type SeoulFoliumSectionProps = {
 };
 
 export function SeoulFoliumSection({ id, number, label }: SeoulFoliumSectionProps) {
+  const mapRef = useRef<SeoulFoliumMapHandle>(null);
   const [draft, setDraft] = useState<SimulationConditions>(DEFAULT_CONDITIONS);
-  const [applied, setApplied] = useState<SimulationConditions>(DEFAULT_CONDITIONS);
+  const [status, setStatus] = useState<SendStatus>({ kind: "idle" });
+  const [tab, setTab] = useState<TabId>("map");
 
   const rangeInvalid = Number(draft.minimum) > Number(draft.maximum);
+
+  async function send() {
+    if (rangeInvalid || mapRef.current === null) return;
+    const conditions = draft;
+    setStatus({ kind: "sending" });
+    const ok = await mapRef.current.send(conditions);
+    setStatus(ok ? { kind: "done", conditions } : { kind: "error" });
+  }
 
   return (
     <section id={id} aria-labelledby={`${id}-title`} className="mt-4 scroll-mt-20 rounded-xl border p-4">
@@ -50,128 +72,136 @@ export function SeoulFoliumSection({ id, number, label }: SeoulFoliumSectionProp
         {number} {label}
       </h2>
 
-      <div className="mx-auto mt-4 max-w-xl rounded-xl border p-4">
-        <div className="flex items-center justify-between gap-2">
-          <h3 className="flex items-center gap-2 text-sm font-bold">
-            <SlidersHorizontal className="size-4" aria-hidden="true" />
-            시뮬레이션 설정
-          </h3>
-          <Badge variant="secondary">입력 예시</Badge>
+      <form
+        className="mt-4 rounded-xl border bg-muted/40 p-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void send();
+        }}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <h3 className="flex items-center gap-2 text-sm font-bold">
+              <SlidersHorizontal className="size-4" aria-hidden="true" />
+              시뮬레이션 설정
+            </h3>
+            <Badge variant="secondary">입력 예시</Badge>
+          </div>
+          <div className="flex gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setDraft(DEFAULT_CONDITIONS);
+                setStatus({ kind: "idle" });
+              }}
+            >
+              <RotateCcw aria-hidden="true" />
+              초기화
+            </Button>
+            <Button
+              type="submit"
+              size="sm"
+              disabled={rangeInvalid || status.kind === "sending" || tab !== "map"}
+              className="bg-emerald-700 text-white hover:bg-emerald-800"
+            >
+              <Send aria-hidden="true" />
+              {status.kind === "sending" ? "계산 중…" : "전송"}
+            </Button>
+          </div>
         </div>
 
-        <form
-          className="mt-3"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (!rangeInvalid) {
-              setApplied(draft);
-            }
-          }}
-        >
-          <div className="grid gap-3 sm:grid-cols-3">
-            {FIELDS.map(({ key, label: fieldLabel }) => (
-              <div key={key} className="grid gap-1.5">
-                <Label htmlFor={`seoul-${key}`} className="text-xs">{fieldLabel}</Label>
-                <Input
-                  id={`seoul-${key}`}
-                  type="number"
-                  min={0}
-                  required
-                  value={draft[key]}
-                  onChange={(event) => setDraft({ ...draft, [key]: event.target.value })}
-                />
+        <div className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-[5.5rem_1fr_1fr_1fr_10rem] lg:items-end">
+          <div className="grid gap-1.5">
+            <Label htmlFor="seoul-year" className="text-xs">배분 연도</Label>
+            <Input
+              id="seoul-year"
+              type="number"
+              min={2000}
+              max={2100}
+              required
+              value={draft.year}
+              onChange={(event) => setDraft({ ...draft, year: event.target.value })}
+              className="h-8 bg-background"
+            />
+          </div>
+          {SLIDER_FIELDS.map((field) => (
+            <div key={field.key} className="grid gap-2">
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <Label htmlFor={`seoul-${field.key}`} className="text-xs">{field.label}</Label>
+                <span className="font-semibold">{formatCount(draft[field.key])}</span>
               </div>
-            ))}
-            <div className="grid gap-1.5 sm:col-span-2">
-              <Label htmlFor="seoul-strategy" className="text-xs">배분 전략</Label>
-              <NativeSelect
-                id="seoul-strategy"
-                className="w-full"
-                value={draft.strategy}
-                onChange={(event) => setDraft({ ...draft, strategy: event.target.value })}
-              >
-                {STRATEGIES.map((strategy) => (
-                  <NativeSelectOption key={strategy.value} value={strategy.value}>{strategy.label}</NativeSelectOption>
-                ))}
-              </NativeSelect>
+              <input
+                id={`seoul-${field.key}`}
+                type="range"
+                min={field.min}
+                max={field.max}
+                step={field.step}
+                value={draft[field.key]}
+                onChange={(event) => setDraft({ ...draft, [field.key]: event.target.value })}
+                className="block h-1.5 w-full cursor-pointer accent-emerald-700"
+              />
             </div>
+          ))}
+          <div className="grid gap-1.5">
+            <Label htmlFor="seoul-strategy" className="text-xs">배분 전략</Label>
+            <NativeSelect
+              id="seoul-strategy"
+              size="sm"
+              className="w-full bg-background"
+              value={draft.strategy}
+              onChange={(event) => setDraft({ ...draft, strategy: event.target.value })}
+            >
+              {STRATEGIES.map((strategy) => (
+                <NativeSelectOption key={strategy.value} value={strategy.value}>{strategy.label}</NativeSelectOption>
+              ))}
+            </NativeSelect>
           </div>
+        </div>
 
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t pt-3">
-            <p className="text-[11px] text-muted-foreground">
-              {rangeInvalid
-                ? "자치구별 최소 대수가 최대 대수보다 클 수 없습니다."
-                : "서울 25개 구 · 입력값만 확인하며 아직 지도는 바뀌지 않습니다."}
-            </p>
-            <div className="flex gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  setDraft(DEFAULT_CONDITIONS);
-                  setApplied(DEFAULT_CONDITIONS);
-                }}
-              >
-                <RotateCcw aria-hidden="true" />
-                초기화
-              </Button>
-              <Button type="submit" size="sm" disabled={rangeInvalid} className="bg-emerald-700 text-white hover:bg-emerald-800">
-                조건 확인
-              </Button>
-            </div>
-          </div>
-        </form>
-
-        <p className="mt-3 text-xs text-muted-foreground" aria-live="polite">
-          입력 조건 · {applied.year}년 · {formatCount(applied.target)}대 · 구별 {formatCount(applied.minimum)}~
-          {formatCount(applied.maximum)}대 · {strategyLabel(applied.strategy)}
+        <p className="mt-3 text-[11px] text-muted-foreground">
+          {rangeInvalid
+            ? "자치구별 최소 대수가 최대 대수보다 클 수 없습니다."
+            : "서울 25개 구 · 조건을 고른 뒤 전송하면 지도에서 고른 구의 값으로 배분을 계산합니다."}
         </p>
+        <p className="mt-2 text-xs font-medium" aria-live="polite">
+          {status.kind === "done" &&
+            `전송 완료 · ${status.conditions.year}년 · ${formatCount(status.conditions.target)}대 · 구별 ${formatCount(
+              status.conditions.minimum,
+            )}~${formatCount(status.conditions.maximum)}대 · ${strategyLabel(status.conditions.strategy)}`}
+          {status.kind === "error" && <span className="text-red-600">전송 실패 · 아래 안내를 확인해 주세요.</span>}
+        </p>
+      </form>
+
+      <div role="tablist" aria-label="시각화 종류" className="mt-4 flex gap-4 border-b text-sm">
+        {TABS.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            role="tab"
+            id={`${id}-tab-${item.id}`}
+            aria-selected={tab === item.id}
+            aria-controls={`${id}-panel`}
+            onClick={() => setTab(item.id)}
+            className="-mb-px cursor-pointer border-b-2 border-transparent px-1 py-2 text-muted-foreground hover:text-foreground aria-selected:border-foreground aria-selected:font-bold aria-selected:text-foreground"
+          >
+            {item.label}
+          </button>
+        ))}
       </div>
 
-      {/* 시안처럼 다크 모드와 관계없이 시뮬레이션 카드는 어두운 배경으로 둔다. */}
-      <div className="mt-4 rounded-xl bg-neutral-900 p-3 text-white">
-        <h3 className="font-bold">2027 서울시 CCTV 배분 시뮬레이션</h3>
-        <dl className="mt-3 grid grid-cols-3 gap-2">
-          <div className={DARK_CARD_CLASS}>
-            <dt className="text-xs text-white/70">분석 대상</dt>
-            <dd className="text-lg font-bold">25개 구</dd>
-          </div>
-          <div className={DARK_CARD_CLASS}>
-            <dt className="text-xs text-white/70">신규 설치 목표</dt>
-            <dd className="text-lg font-bold">{formatCount(applied.target)}대</dd>
-          </div>
-          <div className={DARK_CARD_CLASS}>
-            <dt className="text-xs text-white/70">배분 전략</dt>
-            <dd className="text-lg font-bold">{STRATEGIES.length}종</dd>
-          </div>
-        </dl>
-
-        <div className="mt-2">
-          <SeoulFoliumMap conditions={applied} />
+      <div role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-tab-${tab}`} className="mt-3">
+        {/* 지도 탭을 떠나도 고른 구와 바꾼 값이 남도록 숨기기만 한다. */}
+        <div hidden={tab !== "map"}>
+          <SeoulFoliumMap ref={mapRef} />
         </div>
-
-        <div className="mt-2 grid gap-2 sm:grid-cols-2">
-          <div className={DARK_CARD_CLASS}>
-            <ChartNoAxesColumn className="size-4 text-sky-400" aria-hidden="true" />
-            <p className="mt-2 text-sm font-bold">자치구별 배분 결과</p>
-            <p className="text-xs text-white/70">기존 설치 대수와 신규 설치 대수 비교</p>
+        {tab !== "map" && (
+          <div className="flex h-60 items-center justify-center rounded-xl border border-dashed text-sm text-muted-foreground">
+            준비 중입니다.
           </div>
-          <div className={DARK_CARD_CLASS}>
-            <ArrowLeftRight className="size-4 text-sky-400" aria-hidden="true" />
-            <p className="mt-2 text-sm font-bold">정책별 비교</p>
-            <p className="text-xs text-white/70">{STRATEGIES.length}가지 배분 전략 및 형평성 분석</p>
-          </div>
-        </div>
-        <p className="mt-2 text-xs text-white/70">최종 화면 구성 예시이며 실제 배분 결과가 아닙니다.</p>
+        )}
       </div>
-      <p className="mt-2 text-xs text-muted-foreground">
-        2027년 배분안의 화면 예시입니다. 지도는{" "}
-        <a href="/seoul-folium-map.html" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
-          새 탭에서 크게 볼 수 있습니다
-        </a>
-        .
-      </p>
 
       <h3 className="mt-6 font-bold">서울 CCTV 배분에서 AI 의사결정 에이전트까지</h3>
       <div className="mt-3 rounded-xl border p-4">
