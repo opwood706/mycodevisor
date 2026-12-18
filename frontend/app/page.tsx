@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { Cctv, ChevronRight, Image as ImageIcon } from "lucide-react";
+import { ChevronRight, Image as ImageIcon } from "lucide-react";
 import { HomeSearch } from "@/components/home-search";
 import { HomeShortcuts } from "@/components/home-shortcuts";
 
@@ -84,12 +84,7 @@ export default function HomePage() {
             </Link>
 
             <Link href="/seoul" aria-label="서울 CCTV 페이지로 이동" className={SHORTCUT_CLASS}>
-              <span
-                aria-hidden="true"
-                className="flex size-14 items-center justify-center rounded-2xl border border-border bg-white text-blue-600"
-              >
-                <Cctv className="size-8" strokeWidth={1.5} />
-              </span>
+              <Image src="/seoul-cctv-icon.png" alt="CCTV가 비추는 순찰차" width={56} height={56} className="size-14 rounded-2xl border border-border object-cover" />
               <span>서울 CCTV</span>
             </Link>
 

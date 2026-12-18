@@ -14,6 +14,7 @@ from launcher.feature.controller.feature_controller import router as feature_rou
 from launcher.login.controller.login_controller import SESSION_COOKIE, SESSION_COOKIE_OPTIONS, set_session_cookie
 from launcher.login.controller.login_controller import callback_router as google_callback_router, router as login_router
 from launcher.shortcut.controller.shortcut_controller import router as shortcut_router
+from seoul.controller.seoul_controller import router as seoul_router
 from titanic.controller.titanic_controller import router as titanic_router
 
 
@@ -58,6 +59,7 @@ app.include_router(feature_router)
 app.include_router(login_router)
 app.include_router(google_callback_router)
 app.include_router(shortcut_router)
+app.include_router(seoul_router)
 
 PLANET = {
     "수성": 1,
