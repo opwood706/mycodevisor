@@ -1,9 +1,9 @@
 import base64
 import binascii
 import os
-import smtplib
-from email.message import EmailMessage
 from pathlib import PurePath
+
+import resend
 
 from launcher.contact.model.contact_model import ContactModel, ContactResult
 
@@ -24,7 +24,6 @@ ALLOWED_TYPES = {
 }
 # Vercel 함수의 요청 본문 한도(4.5MB)를 넘지 않도록 base64로 늘어나기 전 기준 3MB로 제한한다.
 MAX_TOTAL_BYTES = 3 * 1024 * 1024
-SMTP_TIMEOUT_SECONDS = 20
 
 
 class ContactError(Exception):
@@ -40,24 +39,13 @@ class ContactService:
         pass
 
     def send(self, contact: ContactModel) -> ContactResult:
-        """Send the form to RECIPIENT through SMTP. Raise ContactError on bad input or a failed send."""
-        host = os.getenv("SMTP_HOST", "").strip()
-        username = os.getenv("SMTP_USERNAME", "").strip()
-        password = os.getenv("SMTP_PASSWORD", "").strip()
-        if not host or not username or not password:
-            raise ContactError(503, "Mail sending is not configured (SMTP_HOST, SMTP_USERNAME, SMTP_PASSWORD).")
-        try:
-            port = int(os.getenv("SMTP_PORT", "587"))
-        except ValueError:
-            raise ContactError(503, "SMTP_PORT must be a number.")
+        """Send the form to RECIPIENT through Resend. Raise ContactError on bad input or a failed send."""
+        api_key = os.getenv("RESEND_API_KEY", "").strip()
+        sender = os.getenv("RESEND_FROM", "").strip()
+        if not api_key or not sender:
+            raise ContactError(503, "Mail sending is not configured (RESEND_API_KEY, RESEND_FROM).")
 
-        mail = EmailMessage()
-        mail["Subject"] = f"[Najomdowa] 웹사이트 문의 - {contact.reply_email}"
-        mail["From"] = os.getenv("SMTP_FROM", "").strip() or username
-        mail["To"] = RECIPIENT
-        mail["Reply-To"] = contact.reply_email
-        mail.set_content(f"회신받을 이메일: {contact.reply_email}\n\n{contact.message}")
-
+        attachments = []
         total_bytes = 0
         for attachment in contact.attachments:
             file_name = PurePath(attachment.file_name).name  # 경로가 붙어 와도 파일 이름만 쓴다
@@ -71,21 +59,22 @@ class ContactService:
             total_bytes += len(data)
             if total_bytes > MAX_TOTAL_BYTES:
                 raise ContactError(413, "Attachments must be 3MB or less in total.")
-            maintype, subtype = ALLOWED_TYPES[extension].split("/", 1)
-            mail.add_attachment(data, maintype=maintype, subtype=subtype, filename=file_name)
+            attachments.append(
+                {"filename": file_name, "content": base64.b64encode(data).decode(), "content_type": ALLOWED_TYPES[extension]}
+            )
 
+        resend.api_key = api_key
         try:
-            if port == 465:
-                with smtplib.SMTP_SSL(host, port, timeout=SMTP_TIMEOUT_SECONDS) as server:
-                    server.login(username, password)
-                    server.send_message(mail)
-            else:
-                with smtplib.SMTP(host, port, timeout=SMTP_TIMEOUT_SECONDS) as server:
-                    server.starttls()
-                    server.login(username, password)
-                    server.send_message(mail)
-        except smtplib.SMTPAuthenticationError:
-            raise ContactError(502, "The mail server rejected the SMTP login.")
-        except (smtplib.SMTPException, OSError):
+            resend.Emails.send(
+                {
+                    "from": sender,
+                    "to": [RECIPIENT],
+                    "reply_to": contact.reply_email,
+                    "subject": f"[Najomdowa] 웹사이트 문의 - {contact.reply_email}",
+                    "text": f"회신받을 이메일: {contact.reply_email}\n\n{contact.message}",
+                    "attachments": attachments,
+                }
+            )
+        except Exception:
             raise ContactError(502, "The mail could not be sent.")
         return ContactResult(sent=True)

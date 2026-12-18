@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Grip, House, MessageCircle, Sparkles } from "lucide-react";
+import { Grip, House, MessageCircle, ShieldCheck, Sparkles } from "lucide-react";
 import { FeatureWorkIcon } from "@/components/brand-icons";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverClose, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -11,6 +11,7 @@ const APPS = [
   { label: "채팅", href: "/chat", Icon: MessageCircle, color: "text-emerald-600" },
   { label: "사주풀이", href: "/saju", Icon: Sparkles, color: "text-violet-600" },
   { label: "피처작업", href: "/feature-work", Icon: FeatureWorkIcon, color: "" },
+  { label: "관리자모드", href: "/admin", Icon: ShieldCheck, color: "text-amber-600" },
 ] as const;
 
 export function AppLauncher() {

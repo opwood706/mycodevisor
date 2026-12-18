@@ -5,10 +5,11 @@ from pathlib import Path
 import re
 import urllib.error
 import urllib.request
+import resend
 
 from fastapi import Cookie, FastAPI, HTTPException, Response
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from launcher.contact.controller.contact_controller import router as contact_router
 from launcher.feature.controller.feature_controller import router as feature_router
@@ -63,42 +64,7 @@ app.include_router(shortcut_router)
 app.include_router(seoul_router)
 app.include_router(contact_router)
 
-PLANET = {
-    "수성": 1,
-    "금성": 2,
-    "지구": 3,
-    "화성": 4,
-    "목성": 5,
-    "토성": 6,
-    "천왕성": 7,
-    "해왕성": 8
-}
 
-# '지구는 몇번째 행성이야?'와 같은 짧은 질문 형식만 받습니다.
-
-CAPITALS = {
-    "한국": "서울",
-    "대한민국": "서울",
-    "미국": "워싱턴 D.C.",
-    "일본": "도쿄",
-    "중국": "베이징",
-}
-
-PLANET_QUESTION = re.compile(
-    r"^\s*"
-    r"(수성|금성|지구|화성|목성|토성|천왕성|해왕성)"
-    r"(?:\s*(?:는|은))?\s*"
-    r"몇\s*번째"
-    r"(?:\s*행성)?\s*"
-    r"(?:이야|예요|인가요|입니까|인지(?:\s*알려\s*줘)?|알려\s*줘)?"
-    r"\s*[?？]?\s*$"
-)
-
-CAPITAL_QUESTION = re.compile(
-    r"(대한민국|한국|미국|일본|중국)(?:\s*의)?\s*수도"
-    r"(?:\s*[는가])?\s*(?:어디(?:야|예요|인가요|입니까|인지\s*알려\s*줘)?|"
-    r"뭐(?:야|예요|죠)?|알려\s*줘)?\s*[?!.]*"
-)
 
 class Question(BaseModel):
     question: str
@@ -254,20 +220,41 @@ def login(data: LoginRequest, response: Response):
     set_session_cookie(response, login_result["access_token"], login_result["expires_in"])
     return {"authenticated": True, "user": login_result["user"]}
 
-@app.post("/chat")
-def chat(data: Question):
-    text = data.question.strip()
+resend.api_key = os.getenv("RESEND_API_KEY")
 
-    # 1) 행성 질문
-    match = PLANET_QUESTION.fullmatch(text)
-    if match:
-        planet = match.group(1)
-        return {"answer": f"{PLANET[planet]}번째 행성입니다."}
+# 받는 사람 주소에 줄바꿈 등이 들어가 메일 헤더를 바꾸지 못하도록 단순한 형식만 허용한다.
+EMAIL_ADDRESS_PATTERN = r"^[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}$"
 
-    # 2) 수도 질문
-    match = CAPITAL_QUESTION.fullmatch(text)
-    if match:
-        country = match.group(1)
-        return {"answer": f"{CAPITALS[country]}입니다."}
 
-    return {"answer": "해당 정보가 없습니다."}
+class SendEmailRequest(BaseModel):
+    """메일관리 페이지에서 작성한 메일. 필드명은 프론트 SendEmailRequest 타입과 같다."""
+
+    to: str = Field(max_length=254, pattern=EMAIL_ADDRESS_PATTERN)
+    subject: str = Field(min_length=1, max_length=200)
+    message: str = Field(min_length=1, max_length=10000)
+
+
+class SendEmailResponse(BaseModel):
+    sent: bool
+    email_id: str | None
+
+
+@app.post("/send-email", response_model=SendEmailResponse) # 메일관리 페이지의 메일을 Resend로 보냄
+def send_email(data: SendEmailRequest, access_token: str | None = Cookie(default=None, alias=SESSION_COOKIE)):
+    # 우리 도메인 주소로 아무에게나 메일을 보낼 수 있으므로 로그인한 사용자만 허용한다.
+    if not access_token:
+        raise HTTPException(status_code=401, detail="로그인이 필요합니다.")
+    verify_supabase_session(access_token)
+
+    api_key = os.getenv("RESEND_API_KEY", "").strip()
+    sender = os.getenv("RESEND_FROM", "").strip()
+    if not api_key or not sender:
+        raise HTTPException(status_code=503, detail="메일 발송 설정(RESEND_API_KEY, RESEND_FROM)이 없습니다.")
+    resend.api_key = api_key
+
+    try:
+        # html 대신 text로 보내 입력한 내용이 HTML로 해석되지 않게 한다.
+        result = resend.Emails.send({"from": sender, "to": [data.to], "subject": data.subject, "text": data.message})
+    except Exception:
+        raise HTTPException(status_code=502, detail="메일을 보내지 못했습니다.")
+    return {"sent": True, "email_id": result.get("id") if isinstance(result, dict) else None}

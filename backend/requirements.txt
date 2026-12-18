@@ -9,3 +9,4 @@ seaborn
 xlrd
 openpyxl
 xgboost-cpu
+resend

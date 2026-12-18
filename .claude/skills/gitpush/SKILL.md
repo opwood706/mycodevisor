@@ -1,12 +1,14 @@
 ---
 name: gitpush
-description: "변경 내용을 커밋하고 원격 저장소에 푸시합니다."
+description: "변경 내용을 커밋하고 현재 브랜치와 main에 푸시합니다."
 disable-model-invocation:   true
 ---
 ```
 git add .
 git commit -m "$message"
 git push
+git fetch origin
+git push origin HEAD:main
 ```
 
 `$message`는 고정 문자열이 아니다. 아래 규칙에 따라 Claude가 실행할 때마다 현재 변경 내용을 보고 새로 만든다.
@@ -56,9 +58,19 @@ EOF
 - MUST: 원격이 앞서 있어 거부되면(`rejected`, `non-fast-forward`) 멈추고 보고한다. `--force`, `--force-with-lease`는 절대 쓰지 않는다.
 - MUST: 인증 실패 시 토큰이나 비밀번호를 요구하지 않고, 사용자가 직접 인증하도록 안내만 한다.
 
-### 5. 결과 보고
+### 5. main에 푸시
 
-- MUST: 끝나면 아래 3가지를 짧게 보고한다.
+- MUST: 현재 브랜치 푸시가 성공한 뒤에 `main`에도 푸시한다. 현재 브랜치가 `main`이면 위의 `git push`로 끝난 것이므로 이 단계를 건너뛴다.
+- MUST: `git fetch origin` 후 `git merge-base --is-ancestor origin/main HEAD`로 원격 `main`이 현재 커밋의 조상인지(앞으로만 이동하면 되는지) 확인한다.
+  - 조상이면 `git push origin HEAD:main`으로 푸시한다. 병합 커밋을 만들지 않는다.
+  - 조상이 아니면(`main`에 현재 브랜치에 없는 커밋이 있으면) `main` 푸시를 하지 않고 멈춘 뒤, `git log --oneline HEAD..origin/main`으로 그 커밋 목록을 보여 주고 사용자에게 어떻게 할지 묻는다.
+- MUST: `main` 푸시에도 `--force`, `--force-with-lease`는 절대 쓰지 않는다.
+- MUST: 푸시 후 `git branch -f main origin/main`으로 로컬 `main`도 같은 커밋으로 맞춘다. 현재 브랜치가 `main`이 아닐 때만 실행한다.
+
+### 6. 결과 보고
+
+- MUST: 끝나면 아래 4가지를 짧게 보고한다.
   - 브랜치 이름과 커밋 해시(`git log -1 --pretty=%h`)
   - 사용한 커밋 메시지 전문
-  - 푸시 성공 여부
+  - 현재 브랜치 푸시 성공 여부
+  - `main` 푸시 성공 여부(건너뛰었거나 멈췄다면 그 이유)
