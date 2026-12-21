@@ -54,23 +54,17 @@ export function AdminOffice() {
   }, []);
 
   return (
-    <div className="min-h-svh px-6 pt-24 pb-12">
-      <div className="mx-auto max-w-7xl">
-        <h1 className="text-xl font-bold">관리자모드</h1>
-        <p className="text-xs text-muted-foreground">멀티 에이전트 사무실 · 드래그로 이동, 휠로 확대하고 캐릭터를 누르면 업무를 알려 줍니다.</p>
-
-        <div className="mt-4 overflow-x-auto rounded-2xl border border-slate-300 bg-white">
-          <div className="relative aspect-[16/9] min-w-[1024px] overflow-hidden bg-[radial-gradient(ellipse_at_center,#f1f5f9,#fff_70%)]">
-            {viewMode === "2d" ? <Office2D /> : <Office3D />}
-            <TopLeftHud />
-            <TopRightHud />
-            {panels.skillTree && <SkillTreePanel />}
-            {panels.agents && <AgentsPanel />}
-            {panels.console && <ConsolePanel />}
-            {panels.sprites && <SpritesPanel />}
-            <Dock />
-          </div>
-        </div>
+    // 고정 헤더(76px) 아래를 화면 전체로 채운다. 좁은 화면에서는 HUD가 겹치지 않게 가로 스크롤한다.
+    <div className="h-svh overflow-x-auto pt-[76px]">
+      <div className="relative h-full min-w-[1024px] overflow-hidden bg-[radial-gradient(ellipse_at_center,#f1f5f9,#fff_70%)]">
+        {viewMode === "2d" ? <Office2D /> : <Office3D />}
+        <TopLeftHud />
+        <TopRightHud />
+        {panels.skillTree && <SkillTreePanel />}
+        {panels.agents && <AgentsPanel />}
+        {panels.console && <ConsolePanel />}
+        {panels.sprites && <SpritesPanel />}
+        <Dock />
       </div>
     </div>
   );
