@@ -1,0 +1,6 @@
+{
+  "secretary": { "model": "secretary.glb", "yaw": 180 },
+  "marketing": { "model": "marketing.glb", "yaw": 180 },
+  "eng_qa": { "model": "eng_qa.glb", "yaw": 180 },
+  "hr": { "model": "hr.glb", "yaw": 180 }
+}

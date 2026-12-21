@@ -4,10 +4,10 @@ import { memo, useEffect, useRef, useState, type PointerEvent } from "react";
 import Link from "next/link";
 import {
   AGENTS,
+  BANNER,
   COLORS,
   FLOOR_SIZE,
   FURNITURE,
-  HOLO_CORE,
   PATCHES,
   SKY,
   STATUS_COLORS,
@@ -16,11 +16,13 @@ import {
   WALLS,
   ZONES,
   agentById,
-  agentPath,
   agentSpot,
   cameraRect,
   fromIso,
   iso,
+  LIFT,
+  TILE_H,
+  TILE_W,
   teamOf,
   type Agent,
   type Box,
@@ -30,10 +32,42 @@ import {
 } from "@/lib/office-layout";
 import type { OfficeAgentState } from "@/lib/office";
 import { useOfficeStore, type OfficeCamera } from "@/lib/office-store";
+import {
+  CELL_INSET,
+  FRAME_MS,
+  SHEET_COLS,
+  SHEET_ROWS,
+  spriteCell,
+  spriteStateOf,
+  useSpriteClock,
+  useSpriteStore,
+  type SpriteSheet,
+  type StatusChange,
+} from "@/lib/office-sprites";
+import { useMotion, type AgentPose } from "@/lib/office-motion";
+
+const TILE_HALF_W = TILE_W / 2;
+const TILE_HALF_H = TILE_H / 2;
+const LIFT_PX = LIFT;
+
+// 직원이 가구보다 앞(카메라 쪽)에 있는지: 가구 바닥 면의 앞쪽 끝(x+w 또는 y+d)을 넘어서 있으면 앞이다.
+const EDGE = 0.02;
+function inFrontOf(point: Point3, box: Box) {
+  return point.x >= box.x + box.w - EDGE || point.y >= box.y + box.d - EDGE;
+}
+
+// 직원을 끼워 그릴 위치: 직원보다 뒤에 있는 가구 중 가장 나중에 그리는 것의 번호(-1이면 맨 앞)
+function drawSlot(point: Point3) {
+  let slot = -1;
+  FURNITURE.forEach((box, index) => {
+    if (inFrontOf(point, box)) slot = index;
+  });
+  return slot;
+}
 
 const MIN_ZOOM = 0.6;
 const MAX_ZOOM = 3;
-const MOVE_TRANSITION = "transform 1.4s ease-in-out";
+const CLICK_SLOP = 4; // 이보다 적게 움직이면 드래그가 아니라 클릭으로 본다(px)
 
 function points(corners: [number, number, number][]): string {
   return corners.map(([x, y, z]) => iso(x, y, z).join(",")).join(" ");
@@ -70,11 +104,11 @@ function IsoCylinder({ x, y, z = 0, w, h, color }: Box) {
 }
 
 function IsoBox(box: Box) {
-  const { x, y, z = 0, w, d, h, color, opacity = 1, decals = [], leaves = false, round = false } = box;
+  const { x, y, z = 0, w, d, h, color, opacity = 1, decals = [], leaves = false, leafScale = 1, round = false } = box;
   const leftFace = points([[x, y + d, z], [x + w, y + d, z], [x + w, y + d, z + h], [x, y + d, z + h]]);
   const rightFace = points([[x + w, y, z], [x + w, y + d, z], [x + w, y + d, z + h], [x + w, y, z + h]]);
   const top = points([[x, y, z + h], [x + w, y, z + h], [x + w, y + d, z + h], [x, y + d, z + h]]);
-  const [leafX, leafY] = iso(x + w / 2, y + d / 2, z + h + 0.7);
+  const [leafX, leafY] = iso(x + w / 2, y + d / 2, z + h + 0.7 * leafScale);
   return (
     <g opacity={opacity}>
       {round ? (
@@ -88,16 +122,37 @@ function IsoBox(box: Box) {
           <polygon points={top} fill={color} />
         </g>
       )}
-      {decals.map((decal, index) => (
-        <DecalShape key={index} {...decal} />
-      ))}
+      {decals.map((decal, index) => (decal.back ? null : <DecalShape key={index} {...decal} />))}
       {leaves && (
-        <g fill={COLORS.plant} stroke="#2f5d38" strokeWidth={1.2}>
-          <circle cx={leafX - 9} cy={leafY + 6} r={11} />
-          <circle cx={leafX + 9} cy={leafY + 6} r={11} />
-          <circle cx={leafX} cy={leafY - 4} r={13} />
+        <g fill={COLORS.plant} stroke="#2f5d38" strokeWidth={1.2} transform={`translate(${leafX} ${leafY}) scale(${leafScale})`}>
+          <circle cx={-9} cy={6} r={11} />
+          <circle cx={9} cy={6} r={11} />
+          <circle cx={0} cy={-4} r={13} />
+          <circle cx={-4} cy={-8} r={4} fill="#7cc08a" stroke="none" />
         </g>
       )}
+    </g>
+  );
+}
+
+// 직원과 섞어 그리므로 위치가 바뀌지 않는 가구는 다시 그리지 않게 memo로 감싼다.
+const FurnitureBox = memo(IsoBox);
+
+// 벽에 걸린 현수막: 벽면(x=at 또는 y=at)에 맞춰 기울인 사각형과 글자
+function WallBanner() {
+  const { plane, at, from, to, z1, z2, color, text, textColor } = BANNER;
+  const width = to - from;
+  const height = z2 - z1;
+  // 방 안에서 보면 x=at 벽은 y가 줄어드는 쪽으로, y=at 벽은 x가 늘어나는 쪽으로 글을 읽는다.
+  const [ox, oy] = plane === "x" ? iso(at, to, z2) : iso(from, at, z2);
+  const [ux, uy] = plane === "x" ? [TILE_HALF_W, -TILE_HALF_H] : [TILE_HALF_W, TILE_HALF_H];
+  return (
+    <g transform={`matrix(${ux} ${uy} 0 ${LIFT_PX} ${ox} ${oy})`}>
+      <rect x={0} y={0} width={width} height={height} rx={0.06} fill={color} stroke={COLORS.outline} strokeWidth={0.03} />
+      <rect x={0.12} y={0.1} width={width - 0.24} height={height - 0.2} fill="none" stroke="#e4d6b8" strokeWidth={0.03} />
+      <text x={width / 2} y={height * 0.74} textAnchor="middle" fontSize={height * 0.66} fontWeight={800} fill={textColor} style={{ fontFamily: "'Pretendard', 'Noto Sans KR', 'Malgun Gothic', sans-serif" }}>
+        {text}
+      </text>
     </g>
   );
 }
@@ -106,9 +161,9 @@ function FloorPatch({ x, y, w, d, color }: Patch) {
   return <polygon points={points([[x, y, 0], [x + w, y, 0], [x + w, y + d, 0], [x, y + d, 0]])} fill={color} />;
 }
 
+// 벽·바닥·벽 장식만 정적으로 그린다. 가구는 직원과 앞뒤를 맞춰 Office2D에서 섞어 그린다.
 const OfficeScene = memo(function OfficeScene() {
-  const lines = Array.from({ length: FLOOR_SIZE * 2 + 1 }, (_, i) => i / 2);
-  const [holoX, holoY] = iso(HOLO_CORE.x, HOLO_CORE.y, HOLO_CORE.z);
+  const lines = Array.from({ length: FLOOR_SIZE + 1 }, (_, i) => i);
   return (
     <g>
       {WALLS.map((wall) => (
@@ -118,25 +173,19 @@ const OfficeScene = memo(function OfficeScene() {
       {PATCHES.map((patch) => (
         <FloorPatch key={`${patch.x}-${patch.y}`} {...patch} />
       ))}
-      {lines.map((i) => (
-        <polygon key={i} points={points([[0, i, 0], [FLOOR_SIZE, i, 0]])} stroke="#94a3b8" strokeOpacity={0.08} />
-      ))}
+      {/* 카펫 타일 줄눈 */}
+      <g stroke={COLORS.carpetLine} strokeOpacity={0.45} strokeWidth={0.8}>
+        {lines.map((i) => (
+          <polygon key={`x${i}`} points={points([[0, i, 0], [FLOOR_SIZE, i, 0]])} />
+        ))}
+        {lines.map((i) => (
+          <polygon key={`y${i}`} points={points([[i, 0, 0], [i, FLOOR_SIZE, 0]])} />
+        ))}
+      </g>
       {WALL_DECALS.map((decal, index) => (
         <DecalShape key={index} {...decal} />
       ))}
-      {FURNITURE.map((box, index) => (
-        <IsoBox key={index} {...box} />
-      ))}
-      {/* 데이터 랩 발광 코어와 회전 링 */}
-      <g transform={`translate(${holoX} ${holoY})`}>
-        <circle r={34} fill="url(#office-holo)">
-          <animate attributeName="r" values="30;38;30" dur="2.4s" repeatCount="indefinite" />
-        </circle>
-        <ellipse rx={22} ry={9} fill="none" stroke={COLORS.core} strokeWidth={2} strokeDasharray="10 6">
-          <animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="6s" repeatCount="indefinite" />
-        </ellipse>
-        <circle r={6} fill="#0891b2" />
-      </g>
+      <WallBanner />
     </g>
   );
 });
@@ -234,24 +283,83 @@ function AgentSprite({ agent, robot }: { agent: Agent; robot: boolean }) {
   );
 }
 
+// 시트 캐릭터 높이(viewBox 단위). 폭은 셀 비율로 정한다.
+const SHEET_DRAW_H = 56;
+
+// 스프라이트 시트에서 셀 하나만 잘라 그린다. 중첩 svg의 viewBox가 셀 영역이고, 바깥은 잘린다.
+function SheetSprite({ sheet, col, row }: { sheet: SpriteSheet; col: number; row: number }) {
+  const cellW = sheet.width / SHEET_COLS;
+  const cellH = sheet.height / SHEET_ROWS;
+  const insetX = cellW * CELL_INSET;
+  const insetY = cellH * CELL_INSET;
+  const drawW = (SHEET_DRAW_H * cellW) / cellH;
+  return (
+    <svg
+      x={-drawW / 2}
+      y={-SHEET_DRAW_H}
+      width={drawW}
+      height={SHEET_DRAW_H}
+      viewBox={`${col * cellW + insetX} ${row * cellH + insetY} ${cellW - insetX * 2} ${cellH - insetY * 2}`}
+      preserveAspectRatio="xMidYMax meet"
+      overflow="hidden"
+    >
+      <image href={sheet.url} width={sheet.width} height={sheet.height} />
+    </svg>
+  );
+}
+
+// 역할별 시트가 준비되면 상태에 맞는 프레임을, 아니면 기존 도형 캐릭터를 그린다.
+function AgentFigure({ agent, state, change, pose }: { agent: Agent; state: OfficeAgentState | undefined; change: StatusChange | undefined; pose: AgentPose }) {
+  const sheet = useSpriteStore((store) => store.sheets[agent.sprite]);
+  const now = useSpriteClock();
+  const robot = agent.robot ?? false;
+  // 걷기 프레임은 오른쪽을 본다. 화면 왼쪽(바닥 x - y가 줄어드는 쪽)으로 걸을 때만 좌우를 뒤집는다.
+  const flip = pose.moving && pose.heading.x - pose.heading.y < 0 ? "scale(-1 1)" : undefined;
+  if (!sheet) {
+    return (
+      <>
+        <g transform={flip}>
+          <AgentSprite agent={agent} robot={robot} />
+        </g>
+        {state && <circle cx={robot ? 13 : 10} cy={robot ? -38 : -35} r={3.5} fill={STATUS_COLORS[state.status]} stroke="#fff" strokeWidth={1.2} />}
+      </>
+    );
+  }
+  const atDesk = Math.hypot(pose.position.x - agent.home.x, pose.position.y - agent.home.y) < 0.05;
+  const spriteState = spriteStateOf(state?.status, change, now, pose.moving, atDesk);
+  // 에이전트마다 프레임 위상을 어긋나게 해서 모두 같은 박자로 움직이지 않게 한다.
+  const { col, row } = spriteCell(spriteState, Math.floor(now / FRAME_MS) + AGENTS.indexOf(agent));
+  return (
+    <>
+      <g transform={flip}>
+        <SheetSprite sheet={sheet} col={col} row={row} />
+      </g>
+      {state && <circle cx={13} cy={-SHEET_DRAW_H + 4} r={3.5} fill={STATUS_COLORS[state.status]} stroke="#fff" strokeWidth={1.2} />}
+    </>
+  );
+}
+
 function AgentNode({
   agent,
   state,
+  change,
+  pose,
   selected,
   onSelect,
   onHover,
 }: {
   agent: Agent;
   state: OfficeAgentState | undefined;
+  change: StatusChange | undefined;
+  pose: AgentPose;
   selected: boolean;
   onSelect: (agentId: string) => void;
   onHover: (agentId: string | null) => void;
 }) {
-  const spot = agentSpot(agent, state?.status);
-  const [sx, sy] = iso(spot.x, spot.y, spot.z);
+  const [sx, sy] = iso(pose.position.x, pose.position.y, pose.position.z);
   const busy = state?.status === "working" || state?.status === "connected";
   return (
-    <g style={{ transform: `translate(${sx}px, ${sy}px)`, transition: MOVE_TRANSITION }}>
+    <g transform={`translate(${sx} ${sy})`}>
       <g
         role="button"
         tabIndex={0}
@@ -274,21 +382,31 @@ function AgentNode({
         )}
         <g>
           {busy && <animateTransform attributeName="transform" type="translate" values="0 0;0 -3;0 0" dur="0.9s" repeatCount="indefinite" />}
-          <AgentSprite agent={agent} robot={agent.robot ?? false} />
-          {state && <circle cx={agent.robot ? 13 : 10} cy={agent.robot ? -38 : -35} r={3.5} fill={STATUS_COLORS[state.status]} stroke="#fff" strokeWidth={1.2} />}
+          <AgentFigure agent={agent} state={state} change={change} pose={pose} />
         </g>
-        <rect x={-14} y={-44} width={28} height={48} fill="transparent" />
+        <rect x={-16} y={-SHEET_DRAW_H} width={32} height={SHEET_DRAW_H + 4} fill="transparent" />
       </g>
     </g>
   );
 }
 
-function AgentBubble({ agent, state, selected, zoom }: { agent: Agent; state: OfficeAgentState | undefined; selected: boolean; zoom: number }) {
-  const spot = agentSpot(agent, state?.status);
-  const [sx, sy] = iso(spot.x, spot.y, spot.z);
+function AgentBubble({
+  agent,
+  state,
+  pose,
+  selected,
+  zoom,
+}: {
+  agent: Agent;
+  state: OfficeAgentState | undefined;
+  pose: AgentPose;
+  selected: boolean;
+  zoom: number;
+}) {
+  const [sx, sy] = iso(pose.position.x, pose.position.y, pose.position.z);
   const team = teamOf(agent.team);
   return (
-    <g style={{ transform: `translate(${sx}px, ${sy}px)`, transition: MOVE_TRANSITION }}>
+    <g transform={`translate(${sx} ${sy})`}>
       <g transform={`scale(${1 / zoom}) translate(0 ${-44 * zoom})`}>
         <foreignObject x={-120} y={-130} width={240} height={130} className={selected ? "" : "pointer-events-none"}>
           <div className="flex h-full flex-col items-center justify-end">
@@ -368,7 +486,11 @@ export function Office2D() {
   const setCamera = useOfficeStore((state) => state.setCamera);
   const selectedAgentId = useOfficeStore((state) => state.selectedAgentId);
   const selectAgent = useOfficeStore((state) => state.selectAgent);
+  const bubbleOpen = useOfficeStore((state) => state.bubbleOpen);
+  const closeBubble = useOfficeStore((state) => state.closeBubble);
   const agentStates = useOfficeStore((state) => state.agentStates);
+  const statusChanges = useOfficeStore((state) => state.statusChanges);
+  const poses = useMotion();
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const dragRef = useRef<{ x: number; y: number; camera: OfficeCamera } | null>(null);
@@ -400,16 +522,37 @@ export function Office2D() {
     const delta = fromIso((event.clientX - drag.x) * scale, (event.clientY - drag.y) * scale);
     setCamera({ ...drag.camera, x: drag.camera.x - delta.x, y: drag.camera.y - delta.y });
   };
-  const onPointerUp = () => {
+  // 직원·말풍선은 pointerdown을 막으므로 여기까지 오면 빈 곳이다. 끌지 않고 누르기만 했으면 말풍선을 닫는다.
+  const onPointerUp = (event: PointerEvent<SVGSVGElement>) => {
+    const drag = dragRef.current;
+    if (drag && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < CLICK_SLOP) closeBubble();
     dragRef.current = null;
   };
 
-  const ordered = [...AGENTS].sort((a, b) => {
-    const spotA = agentSpot(a, agentStates[a.id]?.status);
-    const spotB = agentSpot(b, agentStates[b.id]?.status);
-    return spotA.x + spotA.y + spotA.z - (spotB.x + spotB.y + spotB.z);
-  });
-  const bubbleIds = [...new Set([selectedAgentId, hoveredId].filter((id): id is string => id !== null))];
+  // 화가 알고리즘: 직원은 자기보다 뒤에 있는 마지막 가구 바로 다음에 그린다.
+  // 그래서 책상 뒤에 앉은 직원은 책상·모니터에 하체가 가려지고, 통로를 걷는 직원은 앞쪽 가구 뒤로 지나간다.
+  const depth = (agent: Agent) => {
+    const { x, y, z } = poses[agent.id].position;
+    return x + y + z;
+  };
+  const slots = new Map<number, Agent[]>();
+  for (const agent of [...AGENTS].sort((a, b) => depth(a) - depth(b))) {
+    const slot = drawSlot(poses[agent.id].position);
+    slots.set(slot, [...(slots.get(slot) ?? []), agent]);
+  }
+  const renderAgent = (agent: Agent) => (
+    <AgentNode
+      key={agent.id}
+      agent={agent}
+      state={agentStates[agent.id]}
+      change={statusChanges[agent.id]}
+      pose={poses[agent.id]}
+      selected={agent.id === selectedAgentId}
+      onSelect={selectAgent}
+      onHover={setHoveredId}
+    />
+  );
+  const bubbleIds = [...new Set([bubbleOpen ? selectedAgentId : null, hoveredId].filter((id): id is string => id !== null))];
 
   return (
     <svg
@@ -419,7 +562,9 @@ export function Office2D() {
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
-      onPointerCancel={onPointerUp}
+      onPointerCancel={() => {
+        dragRef.current = null;
+      }}
       aria-label="관리자 사무실 2D 뷰 (드래그로 이동, 휠로 확대)"
     >
       <defs>
@@ -427,15 +572,12 @@ export function Office2D() {
           <stop offset="0" stopColor="#a5c8e4" />
           <stop offset="1" stopColor="#eef6fc" />
         </linearGradient>
-        <radialGradient id="office-holo">
-          <stop offset="0" stopColor="#a5f3fc" stopOpacity={0.95} />
-          <stop offset="1" stopColor={COLORS.core} stopOpacity={0} />
-        </radialGradient>
       </defs>
       <OfficeScene />
       {AGENTS.map((agent) => {
-        const path = agentPath(agent, agentStates[agent.id]?.status);
-        return path.length > 0 ? <MovePath key={agent.id} path={path} color={teamOf(agent.team).color} /> : null;
+        // 업무 상태 때문에 이동할 때만 남은 경로를 표시한다(산책은 표시하지 않음).
+        const pose = poses[agent.id];
+        return pose.moving && !pose.errand ? <MovePath key={agent.id} path={[pose.position, ...pose.path]} color={teamOf(agent.team).color} /> : null;
       })}
       {ZONES.map((zone) => (
         <ZoneLabel key={zone.id} {...zone} zoom={camera.zoom} />
@@ -446,19 +588,16 @@ export function Office2D() {
         if (!target) return null;
         return <PipelineLine key={agent.id} from={agentSpot(agent, state?.status)} to={agentSpot(target, agentStates[target.id]?.status)} />;
       })}
-      {ordered.map((agent) => (
-        <AgentNode
-          key={agent.id}
-          agent={agent}
-          state={agentStates[agent.id]}
-          selected={agent.id === selectedAgentId}
-          onSelect={selectAgent}
-          onHover={setHoveredId}
-        />
+      {(slots.get(-1) ?? []).map(renderAgent)}
+      {FURNITURE.map((box, index) => (
+        <g key={index}>
+          <FurnitureBox {...box} />
+          {(slots.get(index) ?? []).map(renderAgent)}
+        </g>
       ))}
       {bubbleIds.map((id) => {
         const agent = agentById(id);
-        return agent ? <AgentBubble key={id} agent={agent} state={agentStates[id]} selected={id === selectedAgentId} zoom={camera.zoom} /> : null;
+        return agent ? <AgentBubble key={id} agent={agent} state={agentStates[id]} pose={poses[id]} selected={id === selectedAgentId} zoom={camera.zoom} /> : null;
       })}
     </svg>
   );

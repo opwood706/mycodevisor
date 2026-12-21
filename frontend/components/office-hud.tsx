@@ -14,12 +14,14 @@ import {
   Clapperboard,
   Cpu,
   Database,
+  Images,
   Layers,
   Mail,
   Map as MapIcon,
   MapPinned,
   MousePointerClick,
   Radio,
+  RefreshCw,
   SquareTerminal,
   UserRound,
   Users,
@@ -31,13 +33,13 @@ import {
   AGENTS,
   COLORS,
   FLOOR_SIZE,
+  FURNITURE,
   PATCHES,
   SKILL_TRACKS,
   STATUS_COLORS,
   STATUS_LABELS,
   TEAMS,
   agentById,
-  agentSpot,
   cameraRect,
   fromIso,
   iso,
@@ -46,6 +48,8 @@ import {
 } from "@/lib/office-layout";
 import type { OfficeStreamStatus } from "@/lib/office";
 import { useOfficeStore, type OfficePanel } from "@/lib/office-store";
+import { useMotion } from "@/lib/office-motion";
+import { SPRITE_ROLES, useSpriteStore, type SpriteLoadStatus } from "@/lib/office-sprites";
 
 const PANEL_CLASS = "rounded-lg border border-slate-300 bg-white/95 text-slate-800 shadow-sm";
 const TOOL_CLASS =
@@ -119,8 +123,8 @@ export function TopLeftHud() {
 function MiniMap() {
   const camera = useOfficeStore((state) => state.camera);
   const focusOn = useOfficeStore((state) => state.focusOn);
-  const agentStates = useOfficeStore((state) => state.agentStates);
   const selectedAgentId = useOfficeStore((state) => state.selectedAgentId);
+  const poses = useMotion();
   const frustum = cameraRect(camera);
 
   // 클릭한 바닥 위치로 카메라를 옮긴다.
@@ -149,10 +153,18 @@ function MiniMap() {
           fill={patch.color}
         />
       ))}
-      <polygon points={[iso(0, 0), iso(5, 0), iso(5, 7), iso(0, 7)].map((p) => p.join(",")).join(" ")} fill={COLORS.deck} stroke={COLORS.outline} strokeWidth={3} />
+      {/* 책상·책장 등 바닥을 차지하는 가구의 윤곽 */}
+      {FURNITURE.filter((box) => (box.z ?? 0) === 0 && !box.walkable && !box.round).map((box, index) => (
+        <polygon
+          key={index}
+          points={[iso(box.x, box.y), iso(box.x + box.w, box.y), iso(box.x + box.w, box.y + box.d), iso(box.x, box.y + box.d)].map((p) => p.join(",")).join(" ")}
+          fill={COLORS.woodDark}
+          fillOpacity={0.55}
+        />
+      ))}
       {AGENTS.map((agent) => {
-        const spot = agentSpot(agent, agentStates[agent.id]?.status);
-        const [cx, cy] = iso(spot.x, spot.y);
+        const { x, y } = poses[agent.id].position;
+        const [cx, cy] = iso(x, y);
         const selected = agent.id === selectedAgentId;
         return <circle key={agent.id} cx={cx} cy={cy} r={selected ? 20 : 12} fill={selected ? "#facc15" : teamOf(agent.team).color} stroke="#fff" strokeWidth={4} />;
       })}
@@ -366,11 +378,53 @@ export function ConsolePanel() {
   );
 }
 
+const SPRITE_STATUS_LABELS: Record<SpriteLoadStatus, { text: string; color: string }> = {
+  idle: { text: "대기", color: "text-slate-500" },
+  loading: { text: "로딩 중", color: "text-amber-600" },
+  ready: { text: "로드됨", color: "text-emerald-600" },
+  error: { text: "폴백", color: "text-red-600" },
+};
+
+// 스프라이트 시트 상태 확인(로드됨/폴백)과 캐시 버스팅 재로드
+export function SpritesPanel() {
+  const togglePanel = useOfficeStore((state) => state.togglePanel);
+  const status = useSpriteStore((state) => state.status);
+  const loadSprites = useSpriteStore((state) => state.loadSprites);
+  return (
+    <section aria-label="스프라이트 시트 상태" className={`${PANEL_CLASS} absolute bottom-24 left-1/2 z-[1000] w-96 -translate-x-1/2`}>
+      <PanelHeader title="스프라이트 시트 상태" onClose={() => togglePanel("sprites")} />
+      <ul className="grid gap-1.5 px-3 py-2 text-[11px]">
+        {SPRITE_ROLES.map(({ role, label, path }) => {
+          const badge = SPRITE_STATUS_LABELS[status[role]];
+          const members = AGENTS.filter((agent) => agent.sprite === role).map((agent) => agent.role);
+          return (
+            <li key={role} className="flex items-start justify-between gap-2">
+              <span className="leading-tight">
+                <span className="block font-bold">{label}</span>
+                <span className="block font-mono text-[10px] text-slate-500">{path}</span>
+                <span className="block text-[10px] text-slate-500">{members.join(", ")}</span>
+              </span>
+              <span className={`shrink-0 font-bold ${badge.color}`}>{badge.text}</span>
+            </li>
+          );
+        })}
+      </ul>
+      <div className="border-t border-slate-200 px-3 py-2">
+        <button type="button" onClick={() => loadSprites(true)} className={TOOL_CLASS}>
+          <RefreshCw className="size-4" aria-hidden="true" />
+          에셋 경로 새로고침
+        </button>
+      </div>
+    </section>
+  );
+}
+
 const PANEL_TOOLS: { panel: OfficePanel; label: string; Icon: LucideIcon }[] = [
   { panel: "skillTree", label: "스킬 트리", Icon: Layers },
   { panel: "agents", label: "에이전트", Icon: Users },
   { panel: "minimap", label: "미니맵", Icon: MapIcon },
   { panel: "console", label: "콘솔", Icon: SquareTerminal },
+  { panel: "sprites", label: "스프라이트", Icon: Images },
 ];
 
 export function Dock() {
