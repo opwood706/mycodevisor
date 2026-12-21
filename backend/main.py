@@ -11,13 +11,14 @@ from fastapi import Cookie, FastAPI, HTTPException, Response
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
-from launcher.contact.controller.contact_controller import router as contact_router
-from launcher.feature.controller.feature_controller import router as feature_router
-from launcher.login.controller.login_controller import SESSION_COOKIE, SESSION_COOKIE_OPTIONS, set_session_cookie
-from launcher.login.controller.login_controller import callback_router as google_callback_router, router as login_router
-from launcher.shortcut.controller.shortcut_controller import router as shortcut_router
-from seoul.controller.seoul_controller import router as seoul_router
-from titanic.controller.titanic_controller import router as titanic_router
+from backend.spokes.launcher.contact.controller.contact_controller import router as contact_router
+from backend.spokes.launcher.feature.controller.feature_controller import router as feature_router
+from backend.spokes.launcher.login.controller.login_controller import SESSION_COOKIE, SESSION_COOKIE_OPTIONS, set_session_cookie
+from backend.spokes.launcher.login.controller.login_controller import callback_router as google_callback_router, router as login_router
+from backend.spokes.launcher.shortcut.controller.shortcut_controller import router as shortcut_router
+from backend.spokes.office.controller.office_controller import router as office_router
+from backend.spokes.seoul.controller.seoul_controller import router as seoul_router
+from backend.spokes.titanic.adapter.inbound.api.v1.router.titanic_router import router as titanic_router
 
 
 def load_env_file(env_path: Path) -> None:
@@ -63,6 +64,7 @@ app.include_router(google_callback_router)
 app.include_router(shortcut_router)
 app.include_router(seoul_router)
 app.include_router(contact_router)
+app.include_router(office_router)
 
 
 
