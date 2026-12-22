@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
-import { Send } from "lucide-react";
+import { BookUser, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -67,7 +67,15 @@ export function AdminMailForm() {
 
   return (
     <form onSubmit={send} className="mt-6 grid max-w-2xl gap-4 rounded-xl border p-5">
-      <h2 className="font-bold">메일 쓰기</h2>
+      <div className="flex items-center gap-2">
+        <h2 className="font-bold">메일 쓰기</h2>
+        <Button asChild variant="outline" size="sm" className="h-7 gap-1 px-2.5 text-xs">
+          <Link href="/admin/mail/address-book">
+            <BookUser className="size-3.5" aria-hidden="true" />
+            주소록
+          </Link>
+        </Button>
+      </div>
       <div className="grid gap-1.5">
         <Label htmlFor="admin-mail-to">받는 사람</Label>
         <Input

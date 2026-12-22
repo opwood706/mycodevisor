@@ -1,16 +1,20 @@
 from collections.abc import Callable
 
-from fastapi import APIRouter, Cookie, HTTPException
+from fastapi import APIRouter, Cookie, Depends, HTTPException
 
 from backend.shared.auth.domain.constants.auth_constants import SESSION_COOKIE
 
+from backend.spokes.admin.mail.adapter.inbound.api.v1.schema.address_book_schema import AddressBookSchema
 from backend.spokes.admin.mail.adapter.inbound.api.v1.schema.contact_schema import ContactResult, ContactSchema
 from backend.spokes.admin.mail.adapter.inbound.api.v1.schema.send_email_schema import SendEmailResponse, SendEmailSchema
 from backend.spokes.admin.mail.adapter.outbound.repositories.callable_session_verifier import CallableSessionVerifier
 from backend.spokes.admin.mail.adapter.outbound.repositories.resend_mail_repository import ResendMailRepository
+from backend.spokes.admin.mail.adapter.outbound.repositories.supabase_member_repository import SupabaseMemberRepository
+from backend.spokes.admin.mail.domain.entities.address_book_error import AddressBookError
 from backend.spokes.admin.mail.domain.entities.mail_error import MailInvalidError, MailNotConfiguredError, MailSendFailedError
 from backend.spokes.admin.mail.use_cases.dtos.contact_input_dto import ContactAttachmentDto, ContactInputDto
 from backend.spokes.admin.mail.use_cases.dtos.send_email_input_dto import SendEmailInputDto
+from backend.spokes.admin.mail.use_cases.interactors.address_book_interactors import AddressBookInteractors
 from backend.spokes.admin.mail.use_cases.interactors.contact_interactors import ContactInteractors
 from backend.spokes.admin.mail.use_cases.interactors.send_email_interactors import SendEmailInteractors
 
@@ -60,5 +64,14 @@ def create_mail_router(verify_session: Callable[[str], dict]) -> APIRouter:
         except (MailInvalidError, MailNotConfiguredError, MailSendFailedError) as error:
             raise to_http_error(error, SEND_EMAIL_MESSAGES)
         return {"sent": True, "email_id": email_id}
+
+    # 메일관리 주소록: 가입한 회원 이메일 목록. 관리자 전용(require_admin을 그대로 dependency로 쓴다).
+    @router.get("/address-book", response_model=AddressBookSchema, dependencies=[Depends(verify_session)])
+    def address_book():
+        try:
+            members = AddressBookInteractors(SupabaseMemberRepository()).list_members()
+        except AddressBookError as error:
+            raise HTTPException(status_code=error.status_code, detail=error.detail)
+        return {"members": [{"email": member.email} for member in members]}
 
     return router
