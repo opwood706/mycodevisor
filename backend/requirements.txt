@@ -1,0 +1,12 @@
+fastapi
+uvicorn
+httpx
+python-dotenv
+scikit-learn
+scipy
+pandas
+seaborn
+xlrd
+openpyxl
+xgboost-cpu
+resend
