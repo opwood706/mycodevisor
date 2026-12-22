@@ -21,3 +21,4 @@ class GoogleLoginUser(BaseModel):
 class GoogleLoginResult(BaseModel):
     authenticated: bool
     user: GoogleLoginUser
+    is_admin: bool

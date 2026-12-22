@@ -1,17 +1,19 @@
 import secrets
 from urllib.parse import urlencode
 
-from backend.shared.auth.domain.constants.auth_constants import FRONTEND_CALLBACK_PATH
+from backend.shared.auth.domain.constants.auth_constants import FRONTEND_CALLBACK_PATH, GOOGLE_ACCOUNT_NOT_ALLOWED_MESSAGE
 from backend.shared.auth.domain.entities.auth_entity import AuthEntity
 from backend.shared.auth.domain.entities.auth_error import AuthError
+from backend.shared.auth.use_cases.ports.output.admin_account_port import AdminAccountPort
 from backend.shared.auth.use_cases.ports.output.google_oauth_port import GoogleOauthPort
 from backend.shared.auth.use_cases.ports.output.supabase_auth_port import SupabaseAuthPort
 
 
 class GoogleLoginInteractors:
-    def __init__(self, google: GoogleOauthPort, supabase: SupabaseAuthPort):
+    def __init__(self, google: GoogleOauthPort, supabase: SupabaseAuthPort, admins: AdminAccountPort):
         self.google = google
         self.supabase = supabase
+        self.admins = admins
 
     def start(self, origin: str | None, allowed_origins: list[str]) -> dict:
         """Return the Google sign-in URL and the state the frontend must check on return."""
@@ -35,4 +37,7 @@ class GoogleLoginInteractors:
         if not code.strip():
             raise AuthError(400, "구글 인증 코드가 없습니다.")
         google_tokens = self.google.exchange_code(code)
+        # 등록된 내 계정이 아니면 Supabase에 로그인(계정 생성)하기 전에 거부한다.
+        if self.google.verified_email(google_tokens) not in self.admins.emails():
+            raise AuthError(403, GOOGLE_ACCOUNT_NOT_ALLOWED_MESSAGE)
         return self.supabase.sign_in_with_google(google_tokens["id_token"], google_tokens["access_token"])

@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { API_BASE_URL } from "@/lib/api";
 import { useAppStore } from "@/lib/app-store";
 
-type SessionResponse = { authenticated: boolean };
+type SessionResponse = { authenticated: boolean; is_admin: boolean };
 
 function toggleTheme() {
   const isDark = document.documentElement.classList.toggle("dark");
@@ -31,7 +31,7 @@ export function SiteHeader() {
         const response = await fetch(`${API_BASE_URL}/session`, { credentials: "include" });
         if (!response.ok) return;
         const session: SessionResponse = await response.json();
-        if (session.authenticated) login();
+        if (session.authenticated) login(session.is_admin === true);
       } catch {
         // 백엔드에 연결할 수 없으면 로그아웃 상태로 둔다.
       }

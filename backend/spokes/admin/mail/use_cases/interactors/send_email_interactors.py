@@ -11,8 +11,8 @@ class SendEmailInteractors:
         self.session = session
 
     def send(self, mail: SendEmailInputDto, access_token: str | None) -> str | None:
-        """Send a mail written on the admin mail page. Only a logged-in user may send."""
-        # 우리 도메인 주소로 아무에게나 메일을 보낼 수 있으므로 로그인한 사용자만 허용한다.
+        """Send a mail written on the admin mail page. Only a logged-in admin may send."""
+        # 우리 도메인 주소로 아무에게나 메일을 보낼 수 있으므로 관리자만 허용한다(verify가 401·403을 낸다).
         if not access_token:
             raise MailInvalidError(401, "로그인이 필요합니다.")
         self.session.verify(access_token)

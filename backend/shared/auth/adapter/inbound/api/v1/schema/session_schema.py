@@ -11,3 +11,4 @@ class SessionSchema(BaseModel):
 
     authenticated: bool
     user: SessionUser | None
+    is_admin: bool

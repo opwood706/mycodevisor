@@ -1,11 +1,11 @@
 import os
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
-from backend.shared.auth.adapter.inbound.api.v1.router.auth_router import create_auth_routers, create_session_verifier
+from backend.shared.auth.adapter.inbound.api.v1.router.auth_router import create_admin_guard, create_auth_routers
 from backend.spokes.admin.mail.adapter.inbound.api.v1.router.mail_router import create_mail_router
 from backend.spokes.launcher.feature.controller.feature_controller import router as feature_router
 from backend.spokes.launcher.shortcut.controller.shortcut_controller import router as shortcut_router
@@ -57,7 +57,9 @@ for auth_router in create_auth_routers(lambda: load_env_file(ENV_PATH)):
     app.include_router(auth_router)
 app.include_router(shortcut_router)
 app.include_router(seoul_router)
-app.include_router(office_router)
+# 관리자 전용 API는 모두 같은 관리자 확인 함수를 쓴다. 로그인 안 함 401, 관리자 아님 403.
+require_admin = create_admin_guard(lambda: load_env_file(ENV_PATH))
+app.include_router(office_router, dependencies=[Depends(require_admin)])
 
 
 
@@ -65,5 +67,5 @@ class Question(BaseModel):
     question: str
 
 
-# 메일(문의 양식 /contact, 메일관리 /send-email). 세션 확인 함수를 넘겨 순환 import를 피한다.
-app.include_router(create_mail_router(create_session_verifier(lambda: load_env_file(ENV_PATH))))
+# 메일(문의 양식 /contact는 공개, 메일관리 /send-email은 관리자 전용). 관리자 확인 함수를 넘겨 순환 import를 피한다.
+app.include_router(create_mail_router(require_admin))

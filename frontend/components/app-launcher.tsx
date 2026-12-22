@@ -5,16 +5,21 @@ import { Grip, House, MessageCircle, ShieldCheck, Sparkles } from "lucide-react"
 import { FeatureWorkIcon } from "@/components/brand-icons";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverClose, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { useAppStore } from "@/lib/app-store";
 
 const APPS = [
   { label: "홈", href: "/", Icon: House, color: "text-blue-600" },
   { label: "채팅", href: "/chat", Icon: MessageCircle, color: "text-emerald-600" },
   { label: "사주풀이", href: "/saju", Icon: Sparkles, color: "text-violet-600" },
   { label: "피처작업", href: "/feature-work", Icon: FeatureWorkIcon, color: "" },
-  { label: "관리자모드", href: "/admin", Icon: ShieldCheck, color: "text-amber-600" },
+  { label: "관리자모드", href: "/admin", Icon: ShieldCheck, color: "text-amber-600", adminOnly: true },
 ] as const;
 
 export function AppLauncher() {
+  const isAdmin = useAppStore((state) => state.isAdmin);
+  // 관리자모드는 등록된 내 계정(관리자)으로 로그인했을 때만 보여 준다.
+  const apps = APPS.filter((app) => isAdmin || !("adminOnly" in app));
+
   return (
     <Popover>
       <PopoverTrigger asChild>
@@ -24,7 +29,7 @@ export function AppLauncher() {
       </PopoverTrigger>
       <PopoverContent align="end" sideOffset={8} aria-label="앱 런처" className="rounded-2xl p-3">
         <nav aria-label="앱 목록" className="grid grid-cols-3 gap-1">
-          {APPS.map(({ label, href, Icon, color }) => (
+          {apps.map(({ label, href, Icon, color }) => (
             <PopoverClose key={href} asChild>
               <Link
                 href={href}

@@ -21,7 +21,7 @@ import { useAppStore } from "@/lib/app-store"
 import { startGoogleLogin } from "@/lib/google-login"
 
 type LoginErrorResponse = { detail?: string }
-type LoginSuccessResponse = { authenticated?: boolean }
+type LoginSuccessResponse = { authenticated?: boolean; is_admin?: boolean }
 
 export function LoginForm({
   className,
@@ -57,7 +57,7 @@ export function LoginForm({
         return
       }
 
-      login()
+      login(payload.is_admin === true)
       router.push("/")
     } catch {
       setError("백엔드 로그인 서버에 연결할 수 없습니다.")

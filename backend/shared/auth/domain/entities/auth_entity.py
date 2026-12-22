@@ -6,6 +6,9 @@ class AuthUser:
     id: str | None
     email: str | None
 
+    def is_admin(self, admin_emails: set[str]) -> bool:
+        return bool(self.email) and self.email.strip().lower() in admin_emails
+
 
 @dataclass(frozen=True)
 class AuthEntity:

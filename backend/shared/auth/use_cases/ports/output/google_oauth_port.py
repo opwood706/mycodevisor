@@ -9,3 +9,7 @@ class GoogleOauthPort(ABC):
     @abstractmethod
     def exchange_code(self, code: str) -> dict:
         """Trade the one-time code for Google tokens (id_token, access_token)."""
+
+    @abstractmethod
+    def verified_email(self, tokens: dict) -> str | None:
+        """Return the Google account email from exchange_code's tokens, or None if Google has not verified it."""

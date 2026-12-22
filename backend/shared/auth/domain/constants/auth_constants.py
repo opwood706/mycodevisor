@@ -12,6 +12,10 @@ LOGIN_ERROR_MESSAGES = {
 GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
 FRONTEND_CALLBACK_PATH = "/login/google"  # 로그인 결과를 처리하는 프론트 페이지
+# 관리자(내 계정) 이메일 목록을 담은 환경 변수(쉼표로 구분). 비어 있으면 아무도 관리자가 아니다.
+ADMIN_EMAILS_ENV = "ADMIN_EMAILS"
+ADMIN_ONLY_MESSAGE = "관리자만 사용할 수 있습니다."
+GOOGLE_ACCOUNT_NOT_ALLOWED_MESSAGE = "등록된 계정만 구글로 로그인할 수 있습니다."
 
 
 class AuthConstants:

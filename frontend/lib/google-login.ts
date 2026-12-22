@@ -8,9 +8,13 @@ type GoogleLoginStart = { authorization_url: string; state: string };
 type GoogleLoginResult = {
   authenticated: boolean;
   user: { id: string; email: string };
+  is_admin: boolean;
 };
 
-// 두 함수 모두 실패하면 오류 문구를, 성공하면 null을 돌려준다.
+// finishGoogleLogin 결과: 실패하면 error에 문구가 들어 있다.
+export type GoogleLoginOutcome = { error: string | null; is_admin: boolean };
+
+// startGoogleLogin은 실패하면 오류 문구를, 성공하면 null을 돌려준다.
 
 export async function startGoogleLogin(): Promise<string | null> {
   try {
@@ -27,15 +31,16 @@ export async function startGoogleLogin(): Promise<string | null> {
   }
 }
 
-export async function finishGoogleLogin(params: URLSearchParams): Promise<string | null> {
+export async function finishGoogleLogin(params: URLSearchParams): Promise<GoogleLoginOutcome> {
+  const failed = (error: string): GoogleLoginOutcome => ({ error, is_admin: false });
   // 이 브라우저에서 시작한 로그인인지 확인한다.
   const expectedState = sessionStorage.getItem(STATE_KEY);
   sessionStorage.removeItem(STATE_KEY);
   if (!expectedState || params.get("state") !== expectedState) {
-    return "로그인 요청을 확인할 수 없습니다. 다시 시도해 주세요.";
+    return failed("로그인 요청을 확인할 수 없습니다. 다시 시도해 주세요.");
   }
   const code = params.get("code");
-  if (!code) return "구글 로그인이 취소되었거나 거부되었습니다.";
+  if (!code) return failed("구글 로그인이 취소되었거나 거부되었습니다.");
 
   try {
     const response = await fetch(`${API_BASE_URL}/login/google`, {
@@ -46,10 +51,10 @@ export async function finishGoogleLogin(params: URLSearchParams): Promise<string
     });
     const payload: Partial<GoogleLoginResult> & ErrorResponse = await response.json().catch(() => ({}));
     if (!response.ok || payload.authenticated !== true) {
-      return payload.detail || "구글 로그인에 실패했습니다.";
+      return failed(payload.detail || "구글 로그인에 실패했습니다.");
     }
-    return null;
+    return { error: null, is_admin: payload.is_admin === true };
   } catch {
-    return CONNECTION_ERROR;
+    return failed(CONNECTION_ERROR);
   }
 }

@@ -1,3 +1,5 @@
+import base64
+import json
 from urllib.parse import urlencode
 
 import httpx
@@ -38,6 +40,18 @@ class GoogleOauthRepository(GoogleOauthPort):
         if not payload.get("id_token") or not payload.get("access_token"):
             raise AuthError(401, "구글 로그인 승인이 완료되지 않았습니다.")
         return payload
+
+    def verified_email(self, tokens: dict) -> str | None:
+        # id_token은 위 exchange_code가 구글 토큰 서버에서 TLS로 직접 받은 값이라 서명 검증 없이 내용을 읽는다(OpenID Connect Core 3.1.3.7).
+        try:
+            body = tokens["id_token"].split(".")[1]
+            claims = json.loads(base64.urlsafe_b64decode(body + "=" * (-len(body) % 4)))
+        except (KeyError, IndexError, ValueError):
+            return None
+        email = claims.get("email")
+        if not isinstance(email, str) or claims.get("email_verified") is not True:
+            return None
+        return email.strip().lower()
 
 
 def post_json(url: str, connection_error: str, **options) -> tuple[int, dict]:

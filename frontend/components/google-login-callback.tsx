@@ -20,12 +20,12 @@ export function GoogleLoginCallback() {
     if (started.current) return;
     started.current = true;
 
-    finishGoogleLogin(new URLSearchParams(window.location.search)).then((loginError) => {
-      if (loginError) {
-        setError(loginError);
+    finishGoogleLogin(new URLSearchParams(window.location.search)).then((outcome) => {
+      if (outcome.error) {
+        setError(outcome.error);
         return;
       }
-      login();
+      login(outcome.is_admin);
       router.replace("/");
     });
   }, [login, router]);
