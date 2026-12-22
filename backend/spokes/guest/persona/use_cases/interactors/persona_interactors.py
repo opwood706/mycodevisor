@@ -1,4 +1,4 @@
-from backend.spokes.guest.persona.adapter.inbound.api.v1.schema.persona_schema import PersonaSchema
+from adapter.inbound.api.v1.schema.persona_schema import PersonaSchema
 
 
 class PersonaInteractors:

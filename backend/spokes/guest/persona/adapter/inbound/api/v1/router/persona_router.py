@@ -1,7 +1,7 @@
 from fastapi import APIRouter
 
-from backend.spokes.guest.persona.adapter.inbound.api.v1.schema.persona_schema import PersonaSchema
-from backend.spokes.guest.persona.use_cases.interactors.persona_interactors import PersonaInteractors
+from adapter.inbound.api.v1.schema.persona_schema import PersonaSchema
+from use_cases.interactors.persona_interactors import PersonaInteractors
 
 router = APIRouter(prefix="/persona")
 

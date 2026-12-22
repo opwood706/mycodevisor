@@ -2,7 +2,7 @@ import os
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from backend.spokes.guest.persona.adapter.inbound.api.v1.router.persona_router import router as persona_router
+from adapter.inbound.api.v1.router.persona_router import router as persona_router
 
 # 허용할 프론트엔드 주소. 배포 환경(Vercel)에서는 CORS_ORIGINS(쉼표로 구분)로 지정한다.
 CORS_ORIGINS = [
