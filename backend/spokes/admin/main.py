@@ -1,0 +1,69 @@
+import os
+from pathlib import Path
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
+
+from backend.shared.auth.adapter.inbound.api.v1.router.auth_router import create_auth_routers, create_session_verifier
+from backend.spokes.admin.mail.adapter.inbound.api.v1.router.mail_router import create_mail_router
+from backend.spokes.launcher.feature.controller.feature_controller import router as feature_router
+from backend.spokes.launcher.shortcut.controller.shortcut_controller import router as shortcut_router
+from backend.spokes.workspace.office.controller.office_controller import router as office_router
+from backend.spokes.workspace.seoul.adapter.inbound.api.v1.router.seoul_router import router as seoul_router
+from backend.spokes.workspace.titanic.adapter.inbound.api.v1.router.titanic_router import router as titanic_router
+
+
+def load_env_file(env_path: Path) -> None:
+    """Load non-empty KEY=VALUE pairs from .env without overriding non-empty env vars."""
+    if not env_path.is_file():
+        return
+    for raw_line in env_path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        key = key.strip()
+        value = value.strip().strip('"').strip("'")
+        if key and value and not os.environ.get(key, "").strip():
+            os.environ[key] = value
+
+
+ENV_PATH = Path(__file__).with_name(".env")
+load_env_file(ENV_PATH)
+
+# 허용할 프론트엔드 주소. 배포 환경에서는 CORS_ORIGINS(쉼표로 구분)로 지정한다.
+CORS_ORIGINS = [
+    origin.strip()
+    for origin in (
+        os.getenv("CORS_ORIGINS") or "http://127.0.0.1:5173,http://localhost:5173,https://www.najomdowa.com,https://najomdowa.com"
+    ).split(",")
+    if origin.strip()
+]
+
+app = FastAPI()
+app.state.cors_origins = CORS_ORIGINS
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=CORS_ORIGINS,
+    allow_credentials=True,
+    allow_methods=["POST", "PUT", "DELETE"],
+    allow_headers=["Content-Type"],
+)
+app.include_router(titanic_router)
+app.include_router(feature_router)
+# 로그인·로그아웃·세션은 모두 shared/auth가 처리한다. .env를 다시 읽는 함수를 넘겨준다.
+for auth_router in create_auth_routers(lambda: load_env_file(ENV_PATH)):
+    app.include_router(auth_router)
+app.include_router(shortcut_router)
+app.include_router(seoul_router)
+app.include_router(office_router)
+
+
+
+class Question(BaseModel):
+    question: str
+
+
+# 메일(문의 양식 /contact, 메일관리 /send-email). 세션 확인 함수를 넘겨 순환 import를 피한다.
+app.include_router(create_mail_router(create_session_verifier(lambda: load_env_file(ENV_PATH))))

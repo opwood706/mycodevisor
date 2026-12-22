@@ -1,7 +1,7 @@
 from uuid import UUID
 
 from fastapi import APIRouter, Cookie, HTTPException
-from backend.spokes.launcher.login.controller.login_controller import SESSION_COOKIE
+from backend.shared.auth.domain.constants.auth_constants import SESSION_COOKIE
 from backend.spokes.launcher.shortcut.model.shortcut_model import Shortcut, ShortcutInput, ShortcutList
 from backend.spokes.launcher.shortcut.service.shortcut_service import ShortcutError, ShortcutService
 

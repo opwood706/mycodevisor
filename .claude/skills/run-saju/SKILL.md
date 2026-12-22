@@ -1,11 +1,11 @@
 ---
 name: run-saju
-description: "사주 API 서버(Saju/)를 실행하는 명령어를 실행합니다."
+description: "사주 API 서버(backend/spokes/guest/saju/)를 실행하는 명령어를 실행합니다."
 disable-model-invocation: true
 ---
 
 ```
-cd Saju
+cd backend/spokes/guest/saju
 & "$(conda info --base)\shell\condabin\conda-hook.ps1"
 conda activate venv
 conda env list
@@ -16,8 +16,8 @@ python -m uvicorn main:app --host 127.0.0.1 --port 8000 --reload
 ## 필수 규칙 (MUST)
 
 ### 1. 위치 확인
-- MUST: 프로젝트 루트(`Saju` 폴더가 있는 곳)에서 시작한다. `Saju` 폴더가 없으면 실행하지 않고 현재 경로를 보고한 뒤 멈춘다.
-- MUST: `Saju` 안에 `main.py`와 `requirements.txt`가 있는지 확인한다. 하나라도 없으면 멈추고 보고한다.
+- MUST: 프로젝트 루트에서 시작한다. `backend/spokes/guest/saju` 폴더가 없으면 실행하지 않고 현재 경로를 보고한 뒤 멈춘다.
+- MUST: `backend/spokes/guest/saju` 안에 `main.py`와 `requirements.txt`가 있는지 확인한다. 하나라도 없으면 멈추고 보고한다.
 
 ### 2. conda 환경 활성화
 - MUST: 활성화는 `conda-hook.ps1` → `conda activate venv` 순서로 한다. 백엔드(`/run-back`)와 같은 `venv` 환경을 쓴다.

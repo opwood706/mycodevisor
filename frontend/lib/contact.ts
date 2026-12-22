@@ -1,4 +1,4 @@
-// 백엔드 ContactModel, ContactAttachment와 필드명이 같아야 한다.
+// 백엔드 ContactSchema, ContactAttachment(admin/mail)와 필드명이 같아야 한다.
 export type ContactAttachment = {
   file_name: string;
   content_type: string;
@@ -17,7 +17,7 @@ export const MAX_ATTACHMENT_BYTES = 3 * 1024 * 1024; // 첨부 합계 (백엔드
 export const IMAGE_ACCEPT = ".png,.jpg,.jpeg,.gif,.webp";
 export const FILE_ACCEPT = ".pdf,.txt,.doc,.docx,.hwp,.hwpx";
 
-// 백엔드 /send-email의 SendEmailRequest, SendEmailResponse와 필드명이 같아야 한다.
+// 백엔드 /send-email의 SendEmailSchema, SendEmailResponse(admin/mail)와 필드명이 같아야 한다.
 export type SendEmailRequest = {
   to: string;
   subject: string;
