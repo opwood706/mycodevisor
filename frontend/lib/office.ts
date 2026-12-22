@@ -1,6 +1,6 @@
 import { API_BASE_URL } from "@/lib/api";
 
-// 백엔드 office_model.py의 OfficeAgentStatus, OfficeAgentState, OfficeEvent, OfficeModel과 필드명이 같아야 한다.
+// 백엔드 office_schema.py의 OfficeAgentStatus, OfficeAgentState, OfficeEvent, OfficeSchema와 필드명이 같아야 한다.
 export type OfficeAgentStatus = "idle" | "working" | "mail" | "training" | "connected";
 
 export type OfficeAgentState = {

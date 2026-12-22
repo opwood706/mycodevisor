@@ -15,7 +15,7 @@ FRONTEND_CALLBACK_PATH = "/login/google"  # 로그인 결과를 처리하는 프
 # 관리자(내 계정) 이메일 목록을 담은 환경 변수(쉼표로 구분). 비어 있으면 아무도 관리자가 아니다.
 ADMIN_EMAILS_ENV = "ADMIN_EMAILS"
 ADMIN_ONLY_MESSAGE = "관리자만 사용할 수 있습니다."
-GOOGLE_ACCOUNT_NOT_ALLOWED_MESSAGE = "등록된 계정만 구글로 로그인할 수 있습니다."
+GOOGLE_EMAIL_NOT_VERIFIED_MESSAGE = "구글 계정의 이메일을 확인할 수 없습니다."
 
 
 class AuthConstants:

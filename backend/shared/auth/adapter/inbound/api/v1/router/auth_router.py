@@ -59,14 +59,14 @@ def create_auth_routers(reload_env: Callable[[], None]) -> list[APIRouter]:
     @login_router.post("/google/start", response_model=GoogleLoginStart)  # 구글 로그인 화면 주소를 돌려줌
     def start_google_login(request: Request):
         try:
-            return GoogleLoginInteractors(google, supabase, admins).start(request.headers.get("origin"), request.app.state.cors_origins)
+            return GoogleLoginInteractors(google, supabase).start(request.headers.get("origin"), request.app.state.cors_origins)
         except AuthError as error:
             raise http_error(error)
 
     @login_router.post("/google", response_model=GoogleLoginResult)  # 구글이 돌려준 코드를 검증하고 로그인시킴
     def finish_google_login(data: GoogleLoginSchema, response: Response):
         try:
-            auth = GoogleLoginInteractors(google, supabase, admins).finish(data.code)
+            auth = GoogleLoginInteractors(google, supabase).finish(data.code)
         except AuthError as error:
             raise http_error(error)
         set_session_cookie(response, auth)
@@ -75,7 +75,7 @@ def create_auth_routers(reload_env: Callable[[], None]) -> list[APIRouter]:
     @callback_router.get("/callback")  # 구글이 로그인 후 호출함. 코드를 프론트 페이지로 넘겨줌
     def google_callback(request: Request, state: str = "", code: str | None = None):
         try:
-            url = GoogleLoginInteractors(google, supabase, admins).frontend_callback_url(state, code, request.app.state.cors_origins)
+            url = GoogleLoginInteractors(google, supabase).frontend_callback_url(state, code, request.app.state.cors_origins)
         except AuthError as error:
             raise http_error(error)
         return RedirectResponse(url, status_code=303)
