@@ -489,10 +489,12 @@ export function Dock() {
                 </button>
               ))}
             </div>
-            <button type="button" onClick={pick(() => setStaffOpen(true))} className={TOOL_CLASS}>
-              <UserRoundPlus className="size-4" aria-hidden="true" />
-              직원 관리
-            </button>
+            {isAdmin && (
+              <button type="button" onClick={pick(() => setStaffOpen(true))} className={TOOL_CLASS}>
+                <UserRoundPlus className="size-4" aria-hidden="true" />
+                직원 관리
+              </button>
+            )}
             {PANEL_TOOLS.map(({ panel, label, Icon }) => (
               <button key={panel} type="button" aria-pressed={panels[panel]} onClick={pick(() => togglePanel(panel))} className={TOOL_CLASS}>
                 <Icon className="size-4" aria-hidden="true" />
@@ -512,7 +514,7 @@ export function Dock() {
           </nav>
         </PopoverContent>
       </Popover>
-      <OfficeStaffDialog open={staffOpen} onClose={() => setStaffOpen(false)} />
+      {isAdmin && <OfficeStaffDialog open={staffOpen} onClose={() => setStaffOpen(false)} />}
     </>
   );
 }

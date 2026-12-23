@@ -9,7 +9,7 @@ STAFF_FIELDS = "agent_id,name,role,sprite,seat_index,is_removed"
 
 
 class SupabaseOfficeRepository(OfficeRepositoryPort):
-    """Reads and writes the Supabase office_agents table with the admin's own token."""
+    """Reads and writes the Supabase office_agents table with the user's own token (see data/office_admins.sql)."""
 
     def __init__(self, access_token: str | None):
         self.access_token = access_token
@@ -30,7 +30,7 @@ class SupabaseOfficeRepository(OfficeRepositoryPort):
         if not supabase_url or not supabase_key:
             raise OfficeStaffError(500, "Supabase 환경 변수가 설정되지 않았습니다.")
         try:
-            # 사용자 토큰으로 요청해 Supabase가 본인 데이터만 다루게 한다.
+            # 사용자 토큰으로 요청해 Supabase가 관리자의 직원 목록만 보여 주고, 변경은 관리자만 하게 한다.
             response = httpx.request(
                 method,
                 f"{supabase_url}/rest/v1/office_agents",

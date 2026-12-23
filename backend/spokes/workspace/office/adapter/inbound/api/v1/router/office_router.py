@@ -14,6 +14,7 @@ from backend.spokes.workspace.office.use_cases.interactors.office_interactors im
 from backend.spokes.workspace.office.use_cases.interactors.office_staff_interactors import OfficeStaffInteractors
 
 router = APIRouter(prefix="/office")
+staff_admin_router = APIRouter(prefix="/office") # 직원을 바꾸는 API. main.py가 관리자 확인을 붙인다
 
 
 @router.get("/agents", response_model=OfficeSchema) # 관리자 사무실 에이전트 현재 상태
@@ -31,7 +32,7 @@ def stream_events():
     )
 
 
-@router.get("/staff", response_model=OfficeStaffSchema) # 추가한 직원과 뺀 기본 직원 목록
+@router.get("/staff", response_model=OfficeStaffSchema) # 관리자가 추가한 직원과 뺀 기본 직원 목록
 def list_staff(access_token: str | None = Cookie(default=None, alias=SESSION_COOKIE)):
     try:
         return OfficeStaffInteractors(SupabaseOfficeRepository(access_token)).list_staff()
@@ -39,7 +40,7 @@ def list_staff(access_token: str | None = Cookie(default=None, alias=SESSION_COO
         raise HTTPException(status_code=error.status_code, detail=error.detail)
 
 
-@router.post("/staff", response_model=OfficeStaffSchema, status_code=201) # 이름과 역할을 정해 직원을 추가함
+@staff_admin_router.post("/staff", response_model=OfficeStaffSchema, status_code=201) # 이름과 역할을 정해 직원을 추가함
 def add_staff(data: OfficeStaffInput, access_token: str | None = Cookie(default=None, alias=SESSION_COOKIE)):
     try:
         return OfficeStaffInteractors(SupabaseOfficeRepository(access_token)).add_agent(data.name, data.role, data.sprite)
@@ -47,7 +48,7 @@ def add_staff(data: OfficeStaffInput, access_token: str | None = Cookie(default=
         raise HTTPException(status_code=error.status_code, detail=error.detail)
 
 
-@router.delete("/staff/{agent_id}", response_model=OfficeStaffSchema) # 추가한 직원은 삭제하고 기본 직원은 사무실에서 뺌
+@staff_admin_router.delete("/staff/{agent_id}", response_model=OfficeStaffSchema) # 추가한 직원은 삭제하고 기본 직원은 사무실에서 뺌
 def remove_staff(agent_id: str, access_token: str | None = Cookie(default=None, alias=SESSION_COOKIE)):
     try:
         return OfficeStaffInteractors(SupabaseOfficeRepository(access_token)).remove_agent(agent_id)
@@ -55,7 +56,7 @@ def remove_staff(agent_id: str, access_token: str | None = Cookie(default=None, 
         raise HTTPException(status_code=error.status_code, detail=error.detail)
 
 
-@router.post("/staff/{agent_id}/restore", response_model=OfficeStaffSchema) # 뺀 기본 직원을 다시 불러옴
+@staff_admin_router.post("/staff/{agent_id}/restore", response_model=OfficeStaffSchema) # 뺀 기본 직원을 다시 불러옴
 def restore_staff(agent_id: str, access_token: str | None = Cookie(default=None, alias=SESSION_COOKIE)):
     try:
         return OfficeStaffInteractors(SupabaseOfficeRepository(access_token)).restore_agent(agent_id)
@@ -69,4 +70,5 @@ if __name__ == "__main__": # 이 파일만 단독으로 띄울 때 (python -m ba
 
     app = FastAPI() # 임시 앱
     app.include_router(router)
+    app.include_router(staff_admin_router)
     uvicorn.run(app) # http://127.0.0.1:8000/docs 에서 확인

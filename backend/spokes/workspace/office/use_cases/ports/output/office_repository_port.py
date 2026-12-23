@@ -2,7 +2,7 @@ from abc import ABC, abstractmethod
 
 
 class OfficeRepositoryPort(ABC):
-    """Stores the signed-in admin's staff changes (added staff and removed built-in staff)."""
+    """Stores the admin's staff changes, shared by the whole office (added staff and removed built-in staff)."""
 
     @abstractmethod
     def list_rows(self) -> list[dict]:
