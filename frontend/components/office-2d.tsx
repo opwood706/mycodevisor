@@ -40,7 +40,7 @@ import {
   type Point3,
 } from "@/lib/office-layout";
 import type { OfficeAgentState } from "@/lib/office";
-import { useOfficeStore, type OfficeCamera } from "@/lib/office-store";
+import { memberOf, useOfficeStore, type OfficeCamera } from "@/lib/office-store";
 import {
   CELL_INSET,
   FRAME_MS,
@@ -366,9 +366,15 @@ function AgentNode({
   onHover: (agentId: string | null) => void;
 }) {
   const [sx, sy] = iso(pose.position.x, pose.position.y, pose.position.z);
+  const member = useOfficeStore((store) => memberOf(store.members, agent.id));
   const busy = state?.status === "working" || state?.status === "connected";
   return (
     <g transform={`translate(${sx} ${sy})`}>
+      {member && (
+        <text y={-SHEET_DRAW_H - 6} textAnchor="middle" fontSize={10} fontWeight={700} fill={member.is_me ? "#0369a1" : "#334155"} stroke="#fff" strokeWidth={3} paintOrder="stroke" className="pointer-events-none">
+          {member.display_name}
+        </text>
+      )}
       <g
         role="button"
         tabIndex={0}
@@ -415,6 +421,7 @@ function AgentBubble({
   onEnterMeetingRoom: (agentId: string) => void;
 }) {
   const [sx, sy] = iso(pose.position.x, pose.position.y, pose.position.z);
+  const member = useOfficeStore((store) => memberOf(store.members, agent.id));
   const isAdmin = useAppStore((state) => state.isAdmin);
   const team = teamOf(agent.team);
   return (
@@ -424,6 +431,7 @@ function AgentBubble({
           <div className="flex h-full flex-col items-center justify-end">
             <div onPointerDown={(event) => event.stopPropagation()} className="relative w-56 rounded-lg border border-slate-300 bg-white px-3 py-2 text-[11px] text-slate-800 shadow-md" aria-live="polite">
               <p className="font-bold" style={{ color: team.color }}>
+                {member && `${member.display_name} · `}
                 {agentTitle(agent)} · {agentDuty(agent)}
               </p>
               <p className="mt-1 leading-snug">“{selected ? agent.greeting : (state?.task ?? agent.greeting)}”</p>

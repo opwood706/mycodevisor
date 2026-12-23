@@ -35,7 +35,7 @@ import {
   type Point3,
 } from "@/lib/office-layout";
 import type { OfficeAgentState } from "@/lib/office";
-import { useOfficeStore } from "@/lib/office-store";
+import { memberOf, useOfficeStore } from "@/lib/office-store";
 import { getMotionSnapshot } from "@/lib/office-motion";
 import { spriteStateOf, type SpriteRole } from "@/lib/office-sprites";
 import { MODEL_ACTIONS, actionOfClip, useModelStore, type CharacterModelEntry, type ModelAction } from "@/lib/office-models";
@@ -1030,16 +1030,17 @@ function anchorRef(anchorsRef: AnchorsRef, key: string) {
   };
 }
 
-// 영상 속 AI 오피스처럼 머리 위에 항상 떠 있는 작은 이름표(역할 · 상태)
+// 영상 속 AI 오피스처럼 머리 위에 항상 떠 있는 작은 이름표(역할 · 상태). 고른 계정이 있으면 계정 이름 · 직원 이름이다.
 function AgentTag({ agent, anchorsRef }: { agent: Agent; anchorsRef: AnchorsRef }) {
   const state = useOfficeStore((store) => store.agentStates[agent.id]);
+  const member = useOfficeStore((store) => memberOf(store.members, agent.id));
   const color = state ? STATUS_COLORS[state.status] : STATUS_COLORS.idle;
   return (
     <div ref={anchorRef(anchorsRef, `tag:${agent.id}`)} className="absolute top-0 left-0" style={HIDDEN_STYLE}>
       <span className="flex -translate-x-1/2 -translate-y-full items-center gap-1 rounded-full border border-white/70 bg-white/85 px-2 py-0.5 text-[10px] font-semibold whitespace-nowrap text-slate-700 shadow-sm backdrop-blur-sm">
         <span className="size-1.5 rounded-full" style={{ backgroundColor: color }} aria-hidden="true" />
-        {agentTitle(agent)}
-        <span className="font-normal text-slate-500">· {state ? STATUS_LABELS[state.status] : agentDuty(agent)}</span>
+        {member ? <span className={member.is_me ? "text-sky-700" : ""}>{member.display_name}</span> : agentTitle(agent)}
+        <span className="font-normal text-slate-500">· {member ? agentTitle(agent) : state ? STATUS_LABELS[state.status] : agentDuty(agent)}</span>
       </span>
     </div>
   );
@@ -1057,6 +1058,7 @@ function AgentBubble({
   onEnterMeetingRoom: (agentId: string) => void;
 }) {
   const state = useOfficeStore((store) => store.agentStates[agent.id]);
+  const member = useOfficeStore((store) => memberOf(store.members, agent.id));
   const isAdmin = useAppStore((state) => state.isAdmin);
   const team = teamOf(agent.team);
   return (
@@ -1066,6 +1068,7 @@ function AgentBubble({
         aria-live="polite"
       >
         <p className="font-bold" style={{ color: team.color }}>
+          {member && `${member.display_name} · `}
           {agentTitle(agent)} · {agentDuty(agent)}
         </p>
         <p className="mt-1 leading-snug">“{selected ? agent.greeting : (state?.task ?? agent.greeting)}”</p>

@@ -11,6 +11,7 @@ from backend.spokes.launcher.feature.controller.feature_controller import router
 from backend.spokes.launcher.shortcut.adapter.inbound.api.v1.router.shortcut_router import create_shortcut_router
 from backend.spokes.launcher.shortcut.adapter.outbound.repositories.supabase_shortcut_repository import SupabaseShortcutRepository
 from backend.spokes.launcher.shortcut.use_cases.interactors.shortcut_interactors import ShortcutInteractors
+from backend.spokes.workspace.office.adapter.inbound.api.v1.router.office_member_router import create_office_member_router
 from backend.spokes.workspace.office.adapter.inbound.api.v1.router.office_router import router as office_router
 from backend.spokes.workspace.office.adapter.inbound.api.v1.router.office_router import staff_admin_router
 from backend.spokes.workspace.seoul.adapter.inbound.api.v1.router.seoul_router import router as seoul_router
@@ -67,7 +68,9 @@ app.include_router(seoul_router)
 # 관리자 전용 API는 모두 같은 관리자 확인 함수를 쓴다. 로그인 안 함 401, 관리자 아님 403.
 require_admin = create_admin_guard(lambda: load_env_file(ENV_PATH))
 # 사무실은 3팀과 관리자가 함께 쓴다. 직원 추가·삭제·복원은 관리자만 할 수 있다.
-app.include_router(office_router, dependencies=[Depends(create_member_guard(lambda: load_env_file(ENV_PATH)))])
+require_member = create_member_guard(lambda: load_env_file(ENV_PATH))
+app.include_router(office_router, dependencies=[Depends(require_member)])
+app.include_router(create_office_member_router(require_member))
 app.include_router(staff_admin_router, dependencies=[Depends(require_admin)])
 
 

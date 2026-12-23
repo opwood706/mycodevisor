@@ -57,3 +57,23 @@ class OfficeStaffSchema(BaseModel):
 
     added_agents: list[OfficeAddedAgent]
     removed_agent_ids: list[str]
+
+
+class OfficeMemberInput(BaseModel):
+    """PUT /office/members/me request: the staff member this account wants."""
+
+    agent_id: Annotated[str, StringConstraints(min_length=1, max_length=64)]
+
+
+class OfficeMember(BaseModel):
+    """One account's chosen staff member. is_me marks the signed-in account."""
+
+    agent_id: str
+    display_name: str
+    is_me: bool
+
+
+class OfficeMembersSchema(BaseModel):
+    """Response of every /office/members API."""
+
+    members: list[OfficeMember]

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { Office2D } from "@/components/office-2d";
 import { AgentsPanel, ConsolePanel, Dock, SkillTreePanel, SpritesPanel, TopLeftHud, TopRightHud } from "@/components/office-hud";
-import { fetchOfficeSnapshot, fetchStaff, subscribeOfficeEvents } from "@/lib/office";
+import { fetchMembers, fetchOfficeSnapshot, fetchStaff, subscribeOfficeEvents } from "@/lib/office";
 import { useOfficeStore } from "@/lib/office-store";
 import { useSpriteStore } from "@/lib/office-sprites";
 import { setMotionStatusSource, subscribeMotion } from "@/lib/office-motion";
@@ -56,9 +56,10 @@ export function AdminOffice() {
     setMotionStatusSource(() => useOfficeStore.getState().agentStates);
     return subscribeMotion(() => {});
   }, []);
-  // 저장된 직원 변경을 불러온다. 실패하면 기본 직원을 보여 주고, 이유는 직원 관리 창이 다시 불러오며 알려 준다.
+  // 저장된 직원 변경을 불러온다. 실패하면 기본 직원을 보여 주고, 이유는 직원 관리·선택 창이 다시 불러오며 알려 준다.
   useEffect(() => {
     fetchStaff().then(useOfficeStore.getState().applyStaff, () => {});
+    fetchMembers().then(useOfficeStore.getState().applyMembers, () => {});
   }, []);
   // 캐릭터 스프라이트 시트를 한 번 미리 불러온다. 실패한 역할은 기존 캐릭터로 폴백한다.
   useEffect(() => {

@@ -25,11 +25,13 @@ import {
   RefreshCw,
   SquareTerminal,
   UserRound,
+  UserRoundCheck,
   UserRoundPlus,
   Users,
   WandSparkles,
   X,
 } from "lucide-react";
+import { OfficeMemberDialog } from "@/components/office-member-dialog";
 import { OfficeStaffDialog } from "@/components/office-staff-dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Progress } from "@/components/ui/progress";
@@ -457,6 +459,7 @@ export function Dock() {
   const togglePanel = useOfficeStore((state) => state.togglePanel);
   const [menuOpen, setMenuOpen] = useState(false);
   const [staffOpen, setStaffOpen] = useState(false);
+  const [memberOpen, setMemberOpen] = useState(false);
   const pick = (action: () => void) => () => {
     action();
     setMenuOpen(false);
@@ -489,6 +492,10 @@ export function Dock() {
                 </button>
               ))}
             </div>
+            <button type="button" onClick={pick(() => setMemberOpen(true))} className={TOOL_CLASS}>
+              <UserRoundCheck className="size-4" aria-hidden="true" />
+              직원 선택
+            </button>
             {isAdmin && (
               <button type="button" onClick={pick(() => setStaffOpen(true))} className={TOOL_CLASS}>
                 <UserRoundPlus className="size-4" aria-hidden="true" />
@@ -514,6 +521,7 @@ export function Dock() {
           </nav>
         </PopoverContent>
       </Popover>
+      <OfficeMemberDialog open={memberOpen} onClose={() => setMemberOpen(false)} />
       {isAdmin && <OfficeStaffDialog open={staffOpen} onClose={() => setStaffOpen(false)} />}
     </>
   );

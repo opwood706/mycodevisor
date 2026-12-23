@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { AGENTS, DEFAULT_CAMERA, agentsOf, type Agent, type Point3 } from "@/lib/office-layout";
 import { getMotionSnapshot, setMotionAgents } from "@/lib/office-motion";
-import type { OfficeAgentState, OfficeEvent, OfficeSnapshot, OfficeStaff, OfficeStreamStatus } from "@/lib/office";
+import type { OfficeAgentState, OfficeEvent, OfficeMember, OfficeMembers, OfficeSnapshot, OfficeStaff, OfficeStreamStatus } from "@/lib/office";
 import type { StatusChange } from "@/lib/office-sprites";
 
 export type OfficeViewMode = "2d" | "3d";
@@ -16,6 +16,8 @@ type OfficeState = {
   viewMode: OfficeViewMode;
   // 지금 사무실에 있는 직원(기본 직원에서 뺀 사람을 제외하고 추가한 사람을 더한 목록)
   agents: Agent[];
+  // 계정마다 고른 직원
+  members: OfficeMember[];
   selectedAgentId: string;
   // 선택한 직원 말풍선이 열려 있는지. 직원을 누르면 열리고 빈 곳을 누르면 닫힌다(선택은 HUD 패널용으로 유지).
   bubbleOpen: boolean;
@@ -38,12 +40,17 @@ type OfficeState = {
   applySnapshot: (snapshot: OfficeSnapshot) => void;
   applyEvent: (event: OfficeEvent) => void;
   applyStaff: (staff: OfficeStaff) => void;
+  applyMembers: (members: OfficeMembers) => void;
   setStreamStatus: (streamStatus: OfficeStreamStatus) => void;
 };
+
+// 이 직원을 고른 계정. 아무도 고르지 않았으면 undefined다.
+export const memberOf = (members: OfficeMember[], agentId: string) => members.find((member) => member.agent_id === agentId);
 
 export const useOfficeStore = create<OfficeState>((set, get) => ({
   viewMode: "3d",
   agents: AGENTS,
+  members: [],
   selectedAgentId: AGENTS[0].id,
   bubbleOpen: false,
   panels: { skillTree: true, agents: true, minimap: true, console: false, sprites: false },
@@ -86,5 +93,6 @@ export const useOfficeStore = create<OfficeState>((set, get) => ({
       agents.some((agent) => agent.id === state.selectedAgentId) ? { agents } : { agents, selectedAgentId: agents[0]?.id ?? "", bubbleOpen: false },
     );
   },
+  applyMembers: ({ members }) => set({ members }),
   setStreamStatus: (streamStatus) => set({ streamStatus }),
 }));

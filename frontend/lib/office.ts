@@ -21,6 +21,10 @@ export type OfficeStaffInput = { name: string; role: string; sprite: SpriteRole 
 export type OfficeAddedAgent = OfficeStaffInput & { agent_id: string; seat_index: number };
 export type OfficeStaff = { added_agents: OfficeAddedAgent[]; removed_agent_ids: string[] };
 
+// 백엔드 OfficeMember, OfficeMembersSchema와 필드명이 같아야 한다. 계정마다 고른 직원이다.
+export type OfficeMember = { agent_id: string; display_name: string; is_me: boolean };
+export type OfficeMembers = { members: OfficeMember[] };
+
 export type OfficeStreamStatus = "connecting" | "live" | "offline";
 
 const STATUSES: OfficeAgentStatus[] = ["idle", "working", "mail", "training", "connected"];
@@ -45,11 +49,11 @@ export async function fetchOfficeSnapshot(signal: AbortSignal): Promise<OfficeSn
   return (await response.json()) as OfficeSnapshot;
 }
 
-// 직원 추가·삭제 API. 모두 바뀐 뒤의 전체 목록을 돌려준다. 실패하면 화면에 보여줄 문구를 담은 Error를 던진다.
-async function requestStaff(path: string, init: RequestInit): Promise<OfficeStaff> {
+// 직원 추가·삭제·선택 API. 모두 바뀐 뒤의 전체 목록을 돌려준다. 실패하면 화면에 보여줄 문구를 담은 Error를 던진다.
+async function requestOffice<T>(path: string, init: RequestInit): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(`${API_BASE_URL}/office/staff${path}`, { credentials: "include", cache: "no-store", ...init });
+    response = await fetch(`${API_BASE_URL}/office${path}`, { credentials: "include", cache: "no-store", ...init });
   } catch {
     throw new Error("백엔드 서버에 연결할 수 없습니다.");
   }
@@ -60,11 +64,16 @@ async function requestStaff(path: string, init: RequestInit): Promise<OfficeStaf
   return response.json();
 }
 
-export const fetchStaff = () => requestStaff("", {});
+export const fetchStaff = () => requestOffice<OfficeStaff>("/staff", {});
 export const addStaff = (input: OfficeStaffInput) =>
-  requestStaff("", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input) });
-export const removeStaff = (agentId: string) => requestStaff(`/${encodeURIComponent(agentId)}`, { method: "DELETE" });
-export const restoreStaff = (agentId: string) => requestStaff(`/${encodeURIComponent(agentId)}/restore`, { method: "POST" });
+  requestOffice<OfficeStaff>("/staff", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input) });
+export const removeStaff = (agentId: string) => requestOffice<OfficeStaff>(`/staff/${encodeURIComponent(agentId)}`, { method: "DELETE" });
+export const restoreStaff = (agentId: string) => requestOffice<OfficeStaff>(`/staff/${encodeURIComponent(agentId)}/restore`, { method: "POST" });
+
+export const fetchMembers = () => requestOffice<OfficeMembers>("/members", {});
+export const selectMyAgent = (agentId: string) =>
+  requestOffice<OfficeMembers>("/members/me", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ agent_id: agentId }) });
+export const clearMyAgent = () => requestOffice<OfficeMembers>("/members/me", { method: "DELETE" });
 
 // GET /office/events (Server-Sent Events) 구독. 반환한 함수로 연결을 닫는다.
 export function subscribeOfficeEvents(onEvent: (event: OfficeEvent) => void, onStatus: (status: OfficeStreamStatus) => void): () => void {

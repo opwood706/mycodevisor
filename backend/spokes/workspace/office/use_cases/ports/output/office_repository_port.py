@@ -2,7 +2,8 @@ from abc import ABC, abstractmethod
 
 
 class OfficeRepositoryPort(ABC):
-    """Stores the admin's staff changes, shared by the whole office (added staff and removed built-in staff)."""
+    """Stores the admin's staff changes, shared by the whole office (added staff and removed built-in staff),
+    and which staff member each account chose."""
 
     @abstractmethod
     def list_rows(self) -> list[dict]:
@@ -15,3 +16,19 @@ class OfficeRepositoryPort(ABC):
     @abstractmethod
     def delete_row(self, agent_id: str) -> bool:
         """Delete one row. False if it does not exist."""
+
+    @abstractmethod
+    def list_members(self) -> list[dict]:
+        """Every account's choice: user_id, agent_id, display_name."""
+
+    @abstractmethod
+    def save_member(self, values: dict) -> bool:
+        """Save the account's choice, replacing its previous one. False if another account has that staff member."""
+
+    @abstractmethod
+    def delete_member(self, user_id: str) -> None:
+        """Delete the account's choice, if any."""
+
+    @abstractmethod
+    def find_user(self, email: str) -> dict | None:
+        """The signed-in user's own name in public.users, or None if they are not registered there."""
