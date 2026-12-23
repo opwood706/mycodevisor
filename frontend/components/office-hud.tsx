@@ -19,18 +19,21 @@ import {
   Mail,
   Map as MapIcon,
   MapPinned,
+  Menu,
   MousePointerClick,
   Radio,
   RefreshCw,
   SquareTerminal,
   UserRound,
+  UserRoundPlus,
   Users,
   WandSparkles,
   X,
 } from "lucide-react";
+import { OfficeStaffDialog } from "@/components/office-staff-dialog";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Progress } from "@/components/ui/progress";
 import {
-  AGENTS,
   COLORS,
   FLOOR_SIZE,
   FURNITURE,
@@ -40,6 +43,8 @@ import {
   STATUS_LABELS,
   TEAMS,
   agentById,
+  agentDuty,
+  agentTitle,
   cameraRect,
   fromIso,
   iso,
@@ -98,8 +103,9 @@ function PanelHeader({ title, onClose, children }: { title: string; onClose: () 
 
 export function TopLeftHud() {
   const exp = useOfficeStore((state) => state.exp);
+  const agents = useOfficeStore((state) => state.agents);
   const agentStates = useOfficeStore((state) => state.agentStates);
-  const connected = AGENTS.filter((agent) => agentStates[agent.id]?.status === "connected").length;
+  const connected = agents.filter((agent) => agentStates[agent.id]?.status === "connected").length;
   const level = Math.floor(exp / EXP_PER_LEVEL) + 1;
   return (
     <div className={`${PANEL_CLASS} absolute top-3 left-3 z-[1000] px-3 py-2`}>
@@ -113,7 +119,7 @@ export function TopLeftHud() {
         </span>
         <Progress value={exp % EXP_PER_LEVEL} className="h-1.5 w-24 bg-slate-200 *:data-[slot=progress-indicator]:bg-sky-500" aria-label="경험치" />
         <span className="font-semibold text-emerald-700">
-          업무 연결 {connected} / {AGENTS.length}
+          업무 연결 {connected} / {agents.length}
         </span>
       </div>
     </div>
@@ -124,6 +130,7 @@ function MiniMap() {
   const camera = useOfficeStore((state) => state.camera);
   const focusOn = useOfficeStore((state) => state.focusOn);
   const selectedAgentId = useOfficeStore((state) => state.selectedAgentId);
+  const agents = useOfficeStore((state) => state.agents);
   const poses = useMotion();
   const frustum = cameraRect(camera);
 
@@ -162,7 +169,7 @@ function MiniMap() {
           fillOpacity={0.55}
         />
       ))}
-      {AGENTS.map((agent) => {
+      {agents.map((agent) => {
         const { x, y } = poses[agent.id].position;
         const [cx, cy] = iso(x, y);
         const selected = agent.id === selectedAgentId;
@@ -185,15 +192,16 @@ function MiniMap() {
 }
 
 export function TopRightHud() {
+  const agents = useOfficeStore((state) => state.agents);
   const agentStates = useOfficeStore((state) => state.agentStates);
   const streamStatus = useOfficeStore((state) => state.streamStatus);
   const selectedAgentId = useOfficeStore((state) => state.selectedAgentId);
   const showMiniMap = useOfficeStore((state) => state.panels.minimap);
-  const active = AGENTS.filter((agent) => {
+  const active = agents.filter((agent) => {
     const status = agentStates[agent.id]?.status;
     return status !== undefined && status !== "idle";
   }).length;
-  const training = AGENTS.filter((agent) => agentStates[agent.id]?.status === "training").length;
+  const training = agents.filter((agent) => agentStates[agent.id]?.status === "training").length;
   const stream = STREAM_LABELS[streamStatus];
   return (
     <div className="absolute top-3 right-3 z-[1000] flex items-start gap-2">
@@ -202,7 +210,7 @@ export function TopRightHud() {
           <Bot className="size-3.5 text-slate-500" aria-hidden="true" />
           <dt>활성 에이전트</dt>
           <dd className="font-bold">
-            {active} / {AGENTS.length}
+            {active} / {agents.length}
           </dd>
         </div>
         <div className="flex items-center gap-1.5">
@@ -223,7 +231,7 @@ export function TopRightHud() {
         <div className="col-span-2 flex items-center gap-1.5">
           <MousePointerClick className="size-3.5 text-slate-500" aria-hidden="true" />
           <dt>선택</dt>
-          <dd className="font-bold">{agentById(selectedAgentId)?.role}</dd>
+          <dd className="font-bold">{titleOf(agents, selectedAgentId)}</dd>
         </div>
       </dl>
       {showMiniMap && (
@@ -239,6 +247,7 @@ export function SkillTreePanel() {
   const togglePanel = useOfficeStore((state) => state.togglePanel);
   const focusAgent = useOfficeStore((state) => state.focusAgent);
   const selectedAgentId = useOfficeStore((state) => state.selectedAgentId);
+  const agents = useOfficeStore((state) => state.agents);
   const agentStates = useOfficeStore((state) => state.agentStates);
   const [collapsed, setCollapsed] = useState(false);
   return (
@@ -261,7 +270,7 @@ export function SkillTreePanel() {
               <p className="text-[10px] font-semibold text-slate-500">{track.title}</p>
               <ol className="mt-1.5 flex items-start">
                 {track.agentIds.map((agentId, index) => {
-                  const agent = agentById(agentId);
+                  const agent = agentById(agents, agentId);
                   if (!agent) return null;
                   const state = agentStates[agentId];
                   const color = teamOf(agent.team).color;
@@ -289,7 +298,7 @@ export function SkillTreePanel() {
                             />
                           )}
                         </span>
-                        {agent.desk}
+                        {agentDuty(agent)}
                       </button>
                       {nextId && (
                         <span className={`mt-3.5 flex flex-1 items-center ${flowing ? "text-emerald-500" : "text-slate-300"}`} aria-hidden="true">
@@ -313,10 +322,12 @@ export function AgentsPanel() {
   const togglePanel = useOfficeStore((state) => state.togglePanel);
   const focusAgent = useOfficeStore((state) => state.focusAgent);
   const selectedAgentId = useOfficeStore((state) => state.selectedAgentId);
+  const agents = useOfficeStore((state) => state.agents);
   const agentStates = useOfficeStore((state) => state.agentStates);
-  const host = agentById(selectedAgentId) ?? AGENTS[0];
+  const host = agentById(agents, selectedAgentId) ?? agents[0];
+  if (!host) return null; // 직원을 모두 뺐을 때
   const hostTeam = teamOf(host.team);
-  const teammates = AGENTS.filter((agent) => agent.team === host.team);
+  const teammates = agents.filter((agent) => agent.team === host.team);
   return (
     <section aria-label="에이전트와 업무" className={`${PANEL_CLASS} absolute right-3 bottom-16 z-[1000] w-64`}>
       <PanelHeader title={`${hostTeam.title} 에이전트 & 업무`} onClose={() => togglePanel("agents")} />
@@ -333,8 +344,8 @@ export function AgentsPanel() {
               >
                 <AgentAvatar agent={agent} />
                 <span className="text-[11px] leading-tight">
-                  <span className="block font-bold">{agent.role}:</span>
-                  {agent.desk}
+                  <span className="block font-bold">{agentTitle(agent)}:</span>
+                  {agentDuty(agent)}
                   <span className="block text-[10px]" style={{ color: state ? STATUS_COLORS[state.status] : "#94a3b8" }}>
                     ({state ? `${STATUS_LABELS[state.status]} · ${state.task}` : "상태 없음"})
                   </span>
@@ -348,13 +359,20 @@ export function AgentsPanel() {
   );
 }
 
+function titleOf(agents: Agent[], id: string) {
+  const agent = agentById(agents, id);
+  return agent && agentTitle(agent);
+}
+
 function formatTime(value: string) {
   return new Date(value).toLocaleTimeString("ko-KR", { hour12: false });
 }
 
 export function ConsolePanel() {
   const togglePanel = useOfficeStore((state) => state.togglePanel);
-  const events = useOfficeStore((state) => state.events);
+  const agents = useOfficeStore((state) => state.agents);
+  const allEvents = useOfficeStore((state) => state.events);
+  const events = allEvents.filter((event) => agentById(agents, event.agent_id)); // 뺀 직원의 이벤트는 숨긴다
   const streamStatus = useOfficeStore((state) => state.streamStatus);
   return (
     <section aria-label="이벤트 콘솔" className={`${PANEL_CLASS} absolute bottom-16 left-3 z-[1000] w-96`}>
@@ -365,11 +383,11 @@ export function ConsolePanel() {
         {events.map((event) => (
           <li key={event.event_id} className="flex gap-2">
             <span className="text-slate-400">{formatTime(event.updated_at)}</span>
-            <span className="font-bold">{agentById(event.agent_id)?.role ?? event.agent_id}</span>
+            <span className="font-bold">{titleOf(agents, event.agent_id) ?? event.agent_id}</span>
             <span style={{ color: STATUS_COLORS[event.status] }}>[{STATUS_LABELS[event.status]}]</span>
             <span className="truncate text-slate-600">
               {event.task}
-              {event.target_agent_id && ` → ${agentById(event.target_agent_id)?.role ?? event.target_agent_id}`}
+              {event.target_agent_id && ` → ${titleOf(agents, event.target_agent_id) ?? event.target_agent_id}`}
             </span>
           </li>
         ))}
@@ -388,6 +406,7 @@ const SPRITE_STATUS_LABELS: Record<SpriteLoadStatus, { text: string; color: stri
 // 스프라이트 시트 상태 확인(로드됨/폴백)과 캐시 버스팅 재로드
 export function SpritesPanel() {
   const togglePanel = useOfficeStore((state) => state.togglePanel);
+  const agents = useOfficeStore((state) => state.agents);
   const status = useSpriteStore((state) => state.status);
   const loadSprites = useSpriteStore((state) => state.loadSprites);
   return (
@@ -396,7 +415,7 @@ export function SpritesPanel() {
       <ul className="grid gap-1.5 px-3 py-2 text-[11px]">
         {SPRITE_ROLES.map(({ role, label, path }) => {
           const badge = SPRITE_STATUS_LABELS[status[role]];
-          const members = AGENTS.filter((agent) => agent.sprite === role).map((agent) => agent.role);
+          const members = agents.filter((agent) => agent.sprite === role).map(agentTitle);
           return (
             <li key={role} className="flex items-start justify-between gap-2">
               <span className="leading-tight">
@@ -427,40 +446,68 @@ const PANEL_TOOLS: { panel: OfficePanel; label: string; Icon: LucideIcon }[] = [
   { panel: "sprites", label: "스프라이트", Icon: Images },
 ];
 
+// 사무실 메뉴: 햄버거 버튼을 누르면 위로 펼쳐지고, 항목을 고르거나 바깥을 누르면 접힌다.
 export function Dock() {
   const viewMode = useOfficeStore((state) => state.viewMode);
   const setViewMode = useOfficeStore((state) => state.setViewMode);
   const panels = useOfficeStore((state) => state.panels);
   const togglePanel = useOfficeStore((state) => state.togglePanel);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [staffOpen, setStaffOpen] = useState(false);
+  const pick = (action: () => void) => () => {
+    action();
+    setMenuOpen(false);
+  };
   return (
-    <nav aria-label="사무실 메뉴" className={`${PANEL_CLASS} absolute bottom-3 left-1/2 z-[1000] flex -translate-x-1/2 items-center gap-1.5 p-1.5`}>
-      <div className="flex rounded-md border border-slate-300 bg-slate-100 p-0.5" role="group" aria-label="뷰 전환">
-        {(["2d", "3d"] as const).map((mode) => (
+    <>
+      <Popover open={menuOpen} onOpenChange={setMenuOpen}>
+        <PopoverTrigger asChild>
           <button
-            key={mode}
             type="button"
-            aria-pressed={viewMode === mode}
-            onClick={() => setViewMode(mode)}
-            className="cursor-pointer rounded px-2.5 py-1 text-xs font-semibold text-slate-500 aria-pressed:bg-slate-800 aria-pressed:text-white"
+            aria-label={menuOpen ? "사무실 메뉴 닫기" : "사무실 메뉴 열기"}
+            title="사무실 메뉴"
+            className={`${PANEL_CLASS} absolute bottom-3 left-1/2 z-[1000] flex size-10 -translate-x-1/2 cursor-pointer items-center justify-center hover:bg-slate-50`}
           >
-            {mode.toUpperCase()} View
+            {menuOpen ? <X className="size-5" aria-hidden="true" /> : <Menu className="size-5" aria-hidden="true" />}
           </button>
-        ))}
-      </div>
-      {PANEL_TOOLS.map(({ panel, label, Icon }) => (
-        <button key={panel} type="button" aria-pressed={panels[panel]} onClick={() => togglePanel(panel)} className={TOOL_CLASS}>
-          <Icon className="size-4" aria-hidden="true" />
-          {label}
-        </button>
-      ))}
-      <Link href="/admin/mail" className={TOOL_CLASS}>
-        <Mail className="size-4" aria-hidden="true" />
-        메일관리
-      </Link>
-      <a href={YOUTUBE_CHANNEL} target="_blank" rel="noopener noreferrer" className={TOOL_CLASS}>
-        <Clapperboard className="size-4" aria-hidden="true" />
-        유튜브
-      </a>
-    </nav>
+        </PopoverTrigger>
+        <PopoverContent side="top" sideOffset={8} aria-label="사무실 메뉴" className={`${PANEL_CLASS} z-[1100] p-2`}>
+          <nav aria-label="사무실 메뉴" className="grid grid-cols-2 gap-1.5">
+            <div className="col-span-2 flex rounded-md border border-slate-300 bg-slate-100 p-0.5" role="group" aria-label="뷰 전환">
+              {(["2d", "3d"] as const).map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  aria-pressed={viewMode === mode}
+                  onClick={pick(() => setViewMode(mode))}
+                  className="flex-1 cursor-pointer rounded px-2.5 py-1 text-xs font-semibold text-slate-500 aria-pressed:bg-slate-800 aria-pressed:text-white"
+                >
+                  {mode.toUpperCase()} View
+                </button>
+              ))}
+            </div>
+            <button type="button" onClick={pick(() => setStaffOpen(true))} className={TOOL_CLASS}>
+              <UserRoundPlus className="size-4" aria-hidden="true" />
+              직원 관리
+            </button>
+            {PANEL_TOOLS.map(({ panel, label, Icon }) => (
+              <button key={panel} type="button" aria-pressed={panels[panel]} onClick={pick(() => togglePanel(panel))} className={TOOL_CLASS}>
+                <Icon className="size-4" aria-hidden="true" />
+                {label}
+              </button>
+            ))}
+            <Link href="/admin/mail" className={TOOL_CLASS}>
+              <Mail className="size-4" aria-hidden="true" />
+              메일관리
+            </Link>
+            <a href={YOUTUBE_CHANNEL} target="_blank" rel="noopener noreferrer" onClick={pick(() => {})} className={TOOL_CLASS}>
+              <Clapperboard className="size-4" aria-hidden="true" />
+              유튜브
+            </a>
+          </nav>
+        </PopoverContent>
+      </Popover>
+      <OfficeStaffDialog open={staffOpen} onClose={() => setStaffOpen(false)} />
+    </>
   );
 }

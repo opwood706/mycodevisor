@@ -2,12 +2,17 @@
 
 import { memo, useEffect, useRef, useState, type PointerEvent } from "react";
 import Link from "next/link";
+import { ArrowRight } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import {
-  AGENTS,
   BANNER,
   COLORS,
   FLOOR_SIZE,
   FURNITURE,
+  MEETING_DOOR,
+  MEETING_DOOR_SIGN,
+  MEETING_ROOM_NAME,
+  OFFICE_SIGN,
   PATCHES,
   SKY,
   STATUS_COLORS,
@@ -16,7 +21,9 @@ import {
   WALLS,
   ZONES,
   agentById,
+  agentDuty,
   agentSpot,
+  agentTitle,
   cameraRect,
   fromIso,
   iso,
@@ -25,6 +32,7 @@ import {
   TILE_W,
   teamOf,
   type Agent,
+  type Banner,
   type Box,
   type Decal,
   type Patch,
@@ -139,8 +147,7 @@ function IsoBox(box: Box) {
 const FurnitureBox = memo(IsoBox);
 
 // 벽에 걸린 현수막: 벽면(x=at 또는 y=at)에 맞춰 기울인 사각형과 글자
-function WallBanner() {
-  const { plane, at, from, to, z1, z2, color, text, textColor } = BANNER;
+function WallBanner({ plane, at, from, to, z1, z2, color, text, textColor }: Banner) {
   const width = to - from;
   const height = z2 - z1;
   // 방 안에서 보면 x=at 벽은 y가 줄어드는 쪽으로, y=at 벽은 x가 늘어나는 쪽으로 글을 읽는다.
@@ -185,7 +192,8 @@ const OfficeScene = memo(function OfficeScene() {
       {WALL_DECALS.map((decal, index) => (
         <DecalShape key={index} {...decal} />
       ))}
-      <WallBanner />
+      <WallBanner {...BANNER} />
+      <WallBanner {...OFFICE_SIGN} />
     </g>
   );
 });
@@ -328,7 +336,7 @@ function AgentFigure({ agent, state, change, pose }: { agent: Agent; state: Offi
   const atDesk = Math.hypot(pose.position.x - agent.home.x, pose.position.y - agent.home.y) < 0.05;
   const spriteState = spriteStateOf(state?.status, change, now, pose.moving, atDesk);
   // 에이전트마다 프레임 위상을 어긋나게 해서 모두 같은 박자로 움직이지 않게 한다.
-  const { col, row } = spriteCell(spriteState, Math.floor(now / FRAME_MS) + AGENTS.indexOf(agent));
+  const { col, row } = spriteCell(spriteState, Math.floor(now / FRAME_MS) + Math.round(agent.home.x + agent.home.y));
   return (
     <>
       <g transform={flip}>
@@ -363,7 +371,7 @@ function AgentNode({
       <g
         role="button"
         tabIndex={0}
-        aria-label={`${agent.role} · ${agent.desk}`}
+        aria-label={`${agentTitle(agent)} · ${agentDuty(agent)}`}
         aria-pressed={selected}
         className="cursor-pointer outline-none"
         onPointerDown={(event) => event.stopPropagation()}
@@ -396,23 +404,25 @@ function AgentBubble({
   pose,
   selected,
   zoom,
+  onEnterMeetingRoom,
 }: {
   agent: Agent;
   state: OfficeAgentState | undefined;
   pose: AgentPose;
   selected: boolean;
   zoom: number;
+  onEnterMeetingRoom: (agentId: string) => void;
 }) {
   const [sx, sy] = iso(pose.position.x, pose.position.y, pose.position.z);
   const team = teamOf(agent.team);
   return (
     <g transform={`translate(${sx} ${sy})`}>
       <g transform={`scale(${1 / zoom}) translate(0 ${-44 * zoom})`}>
-        <foreignObject x={-120} y={-130} width={240} height={130} className={selected ? "" : "pointer-events-none"}>
+        <foreignObject x={-120} y={-220} width={240} height={220} className={selected ? "" : "pointer-events-none"}>
           <div className="flex h-full flex-col items-center justify-end">
             <div onPointerDown={(event) => event.stopPropagation()} className="relative w-56 rounded-lg border border-slate-300 bg-white px-3 py-2 text-[11px] text-slate-800 shadow-md" aria-live="polite">
               <p className="font-bold" style={{ color: team.color }}>
-                {agent.role} · {agent.desk}
+                {agentTitle(agent)} · {agentDuty(agent)}
               </p>
               <p className="mt-1 leading-snug">“{selected ? agent.greeting : (state?.task ?? agent.greeting)}”</p>
               {state && (
@@ -421,9 +431,18 @@ function AgentBubble({
                 </p>
               )}
               {selected && agent.href && (
-                <Link href={agent.href} className="mt-1.5 inline-block font-semibold text-sky-700 underline underline-offset-2 hover:text-sky-600">
-                  {agent.desk} 열기 →
-                </Link>
+                <Button asChild size="sm" className="mt-2 w-full">
+                  <Link href={agent.href}>
+                    작업장 이동
+                    <ArrowRight aria-hidden="true" />
+                  </Link>
+                </Button>
+              )}
+              {selected && (
+                <Button type="button" size="sm" variant="outline" className="mt-1.5 w-full" onClick={() => onEnterMeetingRoom(agent.id)}>
+                  {MEETING_ROOM_NAME} 이동
+                  <ArrowRight aria-hidden="true" />
+                </Button>
               )}
               <span className="absolute top-full left-1/2 -mt-1.5 size-3 -translate-x-1/2 rotate-45 border-r border-b border-slate-300 bg-white" aria-hidden="true" />
             </div>
@@ -481,13 +500,14 @@ function MovePath({ path, color }: { path: Point3[]; color: string }) {
   );
 }
 
-export function Office2D() {
+export function Office2D({ onEnterMeetingRoom }: { onEnterMeetingRoom: (agentId?: string) => void }) {
   const camera = useOfficeStore((state) => state.camera);
   const setCamera = useOfficeStore((state) => state.setCamera);
   const selectedAgentId = useOfficeStore((state) => state.selectedAgentId);
   const selectAgent = useOfficeStore((state) => state.selectAgent);
   const bubbleOpen = useOfficeStore((state) => state.bubbleOpen);
   const closeBubble = useOfficeStore((state) => state.closeBubble);
+  const agents = useOfficeStore((state) => state.agents);
   const agentStates = useOfficeStore((state) => state.agentStates);
   const statusChanges = useOfficeStore((state) => state.statusChanges);
   const poses = useMotion();
@@ -536,7 +556,7 @@ export function Office2D() {
     return x + y + z;
   };
   const slots = new Map<number, Agent[]>();
-  for (const agent of [...AGENTS].sort((a, b) => depth(a) - depth(b))) {
+  for (const agent of [...agents].sort((a, b) => depth(a) - depth(b))) {
     const slot = drawSlot(poses[agent.id].position);
     slots.set(slot, [...(slots.get(slot) ?? []), agent]);
   }
@@ -574,7 +594,23 @@ export function Office2D() {
         </linearGradient>
       </defs>
       <OfficeScene />
-      {AGENTS.map((agent) => {
+      <g
+        role="button"
+        tabIndex={0}
+        aria-label={`${MEETING_ROOM_NAME} 들어가기`}
+        className="cursor-pointer"
+        onPointerDown={(event) => event.stopPropagation()}
+        onClick={() => onEnterMeetingRoom()}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" || event.key === " ") onEnterMeetingRoom();
+        }}
+      >
+        {MEETING_DOOR.map((box, index) => (
+          <FurnitureBox key={index} {...box} />
+        ))}
+        <WallBanner {...MEETING_DOOR_SIGN} />
+      </g>
+      {agents.map((agent) => {
         // 업무 상태 때문에 이동할 때만 남은 경로를 표시한다(산책은 표시하지 않음).
         const pose = poses[agent.id];
         return pose.moving && !pose.errand ? <MovePath key={agent.id} path={[pose.position, ...pose.path]} color={teamOf(agent.team).color} /> : null;
@@ -582,9 +618,9 @@ export function Office2D() {
       {ZONES.map((zone) => (
         <ZoneLabel key={zone.id} {...zone} zoom={camera.zoom} />
       ))}
-      {AGENTS.map((agent) => {
+      {agents.map((agent) => {
         const state = agentStates[agent.id];
-        const target = state?.status === "connected" && state.target_agent_id ? agentById(state.target_agent_id) : undefined;
+        const target = state?.status === "connected" && state.target_agent_id ? agentById(agents, state.target_agent_id) : undefined;
         if (!target) return null;
         return <PipelineLine key={agent.id} from={agentSpot(agent, state?.status)} to={agentSpot(target, agentStates[target.id]?.status)} />;
       })}
@@ -596,8 +632,8 @@ export function Office2D() {
         </g>
       ))}
       {bubbleIds.map((id) => {
-        const agent = agentById(id);
-        return agent ? <AgentBubble key={id} agent={agent} state={agentStates[id]} pose={poses[id]} selected={id === selectedAgentId} zoom={camera.zoom} /> : null;
+        const agent = agentById(agents, id);
+        return agent ? <AgentBubble key={id} agent={agent} state={agentStates[id]} pose={poses[id]} selected={id === selectedAgentId} zoom={camera.zoom} onEnterMeetingRoom={onEnterMeetingRoom} /> : null;
       })}
     </svg>
   );

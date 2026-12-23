@@ -2,25 +2,33 @@
 
 import { Component, Suspense, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode, type RefObject } from "react";
 import Link from "next/link";
+import { ArrowRight } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { Environment, Lightformer, Line, OrbitControls, RoundedBox, useAnimations, useGLTF } from "@react-three/drei";
 import * as THREE from "three";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import {
-  AGENTS,
   BANNER,
   COLORS,
   FLOOR_SIZE,
   FURNITURE,
+  MEETING_DOOR,
+  MEETING_DOOR_SIGN,
+  MEETING_ROOM_NAME,
+  OFFICE_SIGN,
   SKY,
   STATUS_COLORS,
   STATUS_LABELS,
   WALL_DECALS,
   WALLS,
   agentById,
+  agentDuty,
   agentSpot,
+  agentTitle,
   teamOf,
   type Agent,
+  type Banner,
   type Box,
   type Decal,
   type Point3,
@@ -73,7 +81,7 @@ const LEAF_BLOBS: [number, number, number, number][] = [
   [0, 1.08, 0.02, 0.24],
 ];
 
-function BoxMesh({ x, y, z = 0, w, d, h, color, opacity = 1, decals = [], leaves = false, leafScale = 1, round = false }: Box) {
+export function BoxMesh({ x, y, z = 0, w, d, h, color, opacity = 1, decals = [], leaves = false, leafScale = 1, round = false }: Box) {
   const transparent = opacity < 1;
   const height = h * HEIGHT_SCALE;
   const position: [number, number, number] = [x + w / 2, (z + h / 2) * HEIGHT_SCALE, y + d / 2];
@@ -153,8 +161,7 @@ function useCarpetTexture() {
 }
 
 // 벽 현수막: 캔버스에 글자를 그려 텍스처로 붙인다(외부 폰트 파일 없이 시스템 한글 글꼴 사용).
-function BannerMesh() {
-  const { plane, at, from, to, z1, z2, color, text, textColor } = BANNER;
+export function BannerMesh({ plane, at, from, to, z1, z2, color, text, textColor }: Banner) {
   const texture = useMemo(() => {
     const canvas = document.createElement("canvas");
     canvas.width = 1024;
@@ -191,6 +198,37 @@ function BannerMesh() {
   );
 }
 
+// 다목적 회의실 문. 화면을 돌리려고 끈 경우(CLICK_SLOP 초과)는 클릭으로 보지 않는다.
+const CLICK_SLOP = 4;
+function MeetingDoor({ onEnter }: { onEnter: () => void }) {
+  const [hovered, setHovered] = useState(false);
+  useEffect(() => {
+    if (!hovered) return;
+    document.body.style.cursor = "pointer";
+    return () => {
+      document.body.style.cursor = "";
+    };
+  }, [hovered]);
+  return (
+    <group
+      onClick={(event) => {
+        event.stopPropagation();
+        if (event.delta <= CLICK_SLOP) onEnter();
+      }}
+      onPointerOver={(event) => {
+        event.stopPropagation();
+        setHovered(true);
+      }}
+      onPointerOut={() => setHovered(false)}
+    >
+      {MEETING_DOOR.map((box, index) => (
+        <BoxMesh key={index} {...box} />
+      ))}
+      <BannerMesh {...MEETING_DOOR_SIGN} />
+    </group>
+  );
+}
+
 function OfficeModel() {
   const carpet = useCarpetTexture();
   return (
@@ -212,7 +250,8 @@ function OfficeModel() {
       {FURNITURE.map((box, index) => (
         <BoxMesh key={index} {...box} />
       ))}
-      <BannerMesh />
+      <BannerMesh {...BANNER} />
+      <BannerMesh {...OFFICE_SIGN} />
     </group>
   );
 }
@@ -252,6 +291,7 @@ const SKIN = "#f9dcc8";
 const CHARACTER_SCALE = 1.15;
 const HIP_Y = 0.3;
 const SEAT_TOP = 0.52 * HEIGHT_SCALE; // 의자 좌판 윗면(월드)
+const FACING_YAW: Record<Agent["facing"], number> = { "+x": Math.PI / 2, "+y": 0, "-y": Math.PI };
 const SEAT_BACK = 0.35; // 자리(home)에서 의자 가운데까지 뒤로 물러나는 거리
 const SIT_LIFT = SEAT_TOP + 0.065 - HIP_Y * CHARACTER_SCALE;
 
@@ -636,7 +676,7 @@ function Agent3D({
     if (key === "body" || key === "head") rig.current[key] = group;
     else rig.current[key][index] = group;
   };
-  const motion = useRef({ sit: 0, yaw: agent.facing === "+x" ? Math.PI / 2 : 0 });
+  const motion = useRef({ sit: 0, yaw: FACING_YAW[agent.facing] });
   const change = useOfficeStore((store) => store.statusChanges[agent.id]);
   // 같은 객체를 유지해야 다시 그릴 때 위치가 자리로 되돌아가지 않는다.
   const [initialPosition] = useState(() => toWorld(agent.home));
@@ -647,7 +687,7 @@ function Agent3D({
   const actionRef = useRef<ModelAction>("idle");
   const glbInfo = useRef<GlbInfo>({ canSit: false });
   const usesGlb = entry !== undefined;
-  const phase = AGENTS.indexOf(agent) * 1.7;
+  const phase = (agent.home.x + agent.home.y) * 1.7;
 
   useFrame((frame, delta) => {
     const group = groupRef.current;
@@ -664,12 +704,12 @@ function Agent3D({
     m.sit += ((seated ? 1 : 0) - m.sit) * ease;
 
     // 바라보는 방향: 걸을 때는 진행 방향, 앉으면 책상 쪽
-    const facingYaw = agent.facing === "+x" ? Math.PI / 2 : 0;
+    const facingYaw = FACING_YAW[agent.facing];
     const targetYaw = moving ? Math.atan2(heading.x, heading.y) : atDesk ? facingYaw : m.yaw;
     m.yaw = angleLerp(m.yaw, targetYaw, 1 - Math.exp(-delta * 10));
 
     // 앉을 때는 의자 쪽으로 물러나 좌판 높이에 앉는다.
-    const back = agent.facing === "+x" ? { x: -SEAT_BACK, y: 0 } : { x: 0, y: -SEAT_BACK };
+    const back = agent.facing === "+x" ? { x: -SEAT_BACK, y: 0 } : { x: 0, y: agent.facing === "-y" ? SEAT_BACK : -SEAT_BACK };
     group.position.copy(toWorld(position));
     group.position.x += back.x * m.sit;
     group.position.z += back.y * m.sit;
@@ -770,6 +810,29 @@ function Agent3D({
         )}
       </group>
     </group>
+  );
+}
+
+// 제자리에 서 있는 직원(회의실용). 사무실과 같은 모델을 쓰고 앞(+z)을 본다.
+const NO_RIG: SetPart = () => () => {};
+export function StandingAgent({ agent }: { agent: Agent }) {
+  const entry = useModelStore((store) => (store.failed[agent.sprite] ? undefined : store.entries[agent.sprite]));
+  const { markFailed, loadManifest } = useModelStore.getState();
+  useEffect(() => loadManifest(), [loadManifest]); // 2D 뷰에서 바로 들어오면 아직 모델 목록을 읽지 않았다.
+  const actionRef = useRef<ModelAction>("idle");
+  const infoRef = useRef<GlbInfo>({ canSit: false });
+  const basic = (
+    <group scale={CHARACTER_SCALE}>
+      <CharacterModel look={LOOKS[agent.sprite]} setPart={NO_RIG} />
+    </group>
+  );
+  if (!entry) return basic;
+  return (
+    <ModelBoundary fallback={basic} onError={() => markFailed(agent.sprite)}>
+      <Suspense fallback={null}>
+        <GlbCharacter entry={entry} actionRef={actionRef} infoRef={infoRef} phaseOffset={0} />
+      </Suspense>
+    </ModelBoundary>
   );
 }
 
@@ -900,27 +963,31 @@ function Scene({
   registerAgent,
   projectOverlay,
   onHover,
+  onEnterMeetingRoom,
   initialTarget,
 }: {
   registerAgent: RegisterAgent;
   projectOverlay: ProjectOverlay;
   onHover: (agentId: string | null) => void;
+  onEnterMeetingRoom: () => void;
   initialTarget: THREE.Vector3;
 }) {
   const selectedAgentId = useOfficeStore((state) => state.selectedAgentId);
+  const agents = useOfficeStore((state) => state.agents);
   const agentStates = useOfficeStore((state) => state.agentStates);
   return (
     <>
       <color attach="background" args={["#ece6dc"]} />
       <Lights />
       <OfficeModel />
-      {AGENTS.map((agent) => {
+      <MeetingDoor onEnter={onEnterMeetingRoom} />
+      {agents.map((agent) => {
         const state = agentStates[agent.id];
-        const target = state?.status === "connected" && state.target_agent_id ? agentById(state.target_agent_id) : undefined;
+        const target = state?.status === "connected" && state.target_agent_id ? agentById(agents, state.target_agent_id) : undefined;
         if (!target) return null;
         return <Pipeline3D key={agent.id} from={agentSpot(agent, state?.status)} to={agentSpot(target, agentStates[target.id]?.status)} />;
       })}
-      {AGENTS.map((agent) => (
+      {agents.map((agent) => (
         <Agent3D
           key={agent.id}
           agent={agent}
@@ -970,14 +1037,24 @@ function AgentTag({ agent, anchorsRef }: { agent: Agent; anchorsRef: AnchorsRef 
     <div ref={anchorRef(anchorsRef, `tag:${agent.id}`)} className="absolute top-0 left-0" style={HIDDEN_STYLE}>
       <span className="flex -translate-x-1/2 -translate-y-full items-center gap-1 rounded-full border border-white/70 bg-white/85 px-2 py-0.5 text-[10px] font-semibold whitespace-nowrap text-slate-700 shadow-sm backdrop-blur-sm">
         <span className="size-1.5 rounded-full" style={{ backgroundColor: color }} aria-hidden="true" />
-        {agent.role}
-        <span className="font-normal text-slate-500">· {state ? STATUS_LABELS[state.status] : agent.desk}</span>
+        {agentTitle(agent)}
+        <span className="font-normal text-slate-500">· {state ? STATUS_LABELS[state.status] : agentDuty(agent)}</span>
       </span>
     </div>
   );
 }
 
-function AgentBubble({ agent, selected, anchorsRef }: { agent: Agent; selected: boolean; anchorsRef: AnchorsRef }) {
+function AgentBubble({
+  agent,
+  selected,
+  anchorsRef,
+  onEnterMeetingRoom,
+}: {
+  agent: Agent;
+  selected: boolean;
+  anchorsRef: AnchorsRef;
+  onEnterMeetingRoom: (agentId: string) => void;
+}) {
   const state = useOfficeStore((store) => store.agentStates[agent.id]);
   const team = teamOf(agent.team);
   return (
@@ -987,7 +1064,7 @@ function AgentBubble({ agent, selected, anchorsRef }: { agent: Agent; selected: 
         aria-live="polite"
       >
         <p className="font-bold" style={{ color: team.color }}>
-          {agent.role} · {agent.desk}
+          {agentTitle(agent)} · {agentDuty(agent)}
         </p>
         <p className="mt-1 leading-snug">“{selected ? agent.greeting : (state?.task ?? agent.greeting)}”</p>
         {state && (
@@ -996,9 +1073,18 @@ function AgentBubble({ agent, selected, anchorsRef }: { agent: Agent; selected: 
           </p>
         )}
         {selected && agent.href && (
-          <Link href={agent.href} className="mt-1.5 inline-block font-semibold text-sky-700 underline underline-offset-2 hover:text-sky-600">
-            {agent.desk} 열기 →
-          </Link>
+          <Button asChild size="sm" className="mt-2 w-full">
+            <Link href={agent.href}>
+              작업장 이동
+              <ArrowRight aria-hidden="true" />
+            </Link>
+          </Button>
+        )}
+        {selected && (
+          <Button type="button" size="sm" variant="outline" className="mt-1.5 w-full" onClick={() => onEnterMeetingRoom(agent.id)}>
+            {MEETING_ROOM_NAME} 이동
+            <ArrowRight aria-hidden="true" />
+          </Button>
         )}
         <span className="absolute top-full left-1/2 -mt-1.5 size-3 -translate-x-1/2 rotate-45 border-r border-b border-slate-300 bg-white" aria-hidden="true" />
       </div>
@@ -1007,7 +1093,7 @@ function AgentBubble({ agent, selected, anchorsRef }: { agent: Agent; selected: 
 }
 
 // 원근 카메라는 공유 카메라(목표점 + zoom)에서 VIEW_DIRECTION 방향으로 떨어진 곳에서 시작한다.
-export function Office3D() {
+export function Office3D({ onEnterMeetingRoom }: { onEnterMeetingRoom: (agentId?: string) => void }) {
   // .glb 직원 모델 목록을 한 번 읽는다(없으면 기본 캐릭터).
   useEffect(() => {
     useModelStore.getState().loadManifest();
@@ -1039,6 +1125,7 @@ export function Office3D() {
   };
   const selectedAgentId = useOfficeStore((state) => state.selectedAgentId);
   const bubbleOpen = useOfficeStore((state) => state.bubbleOpen);
+  const agents = useOfficeStore((state) => state.agents);
   const closeBubble = useOfficeStore((state) => state.closeBubble);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const bubbleIds = [...new Set([bubbleOpen ? selectedAgentId : null, hoveredId].filter((id): id is string => id !== null))];
@@ -1046,15 +1133,15 @@ export function Office3D() {
     <div className="absolute inset-0" aria-label="관리자 사무실 3D 뷰 (드래그로 회전, 휠로 확대)">
       {/* 직원이 아닌 곳을 클릭하면(회전 드래그 제외) 말풍선을 닫는다. */}
       <Canvas shadows="soft" dpr={[1, 2]} camera={{ position: start.position, fov: 36, near: 0.1, far: 200 }} onPointerMissed={closeBubble}>
-        <Scene registerAgent={registerAgent} projectOverlay={projectOverlay} onHover={setHoveredId} initialTarget={start.target} />
+        <Scene registerAgent={registerAgent} projectOverlay={projectOverlay} onHover={setHoveredId} onEnterMeetingRoom={onEnterMeetingRoom} initialTarget={start.target} />
       </Canvas>
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
-        {AGENTS.filter((agent) => !bubbleIds.includes(agent.id)).map((agent) => (
+        {agents.filter((agent) => !bubbleIds.includes(agent.id)).map((agent) => (
           <AgentTag key={agent.id} agent={agent} anchorsRef={anchorsRef} />
         ))}
         {bubbleIds.map((id) => {
-          const agent = agentById(id);
-          return agent ? <AgentBubble key={id} agent={agent} selected={id === selectedAgentId} anchorsRef={anchorsRef} /> : null;
+          const agent = agentById(agents, id);
+          return agent ? <AgentBubble key={id} agent={agent} selected={id === selectedAgentId} anchorsRef={anchorsRef} onEnterMeetingRoom={onEnterMeetingRoom} /> : null;
         })}
       </div>
     </div>

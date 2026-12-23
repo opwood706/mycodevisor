@@ -1,4 +1,4 @@
-import type { OfficeAgentStatus } from "@/lib/office";
+import type { OfficeAgentStatus, OfficeStaff } from "@/lib/office";
 import type { SpriteRole } from "@/lib/office-sprites";
 
 // 관리자 사무실 단일 레이아웃 데이터. 2D(SVG 아이소메트릭)와 3D(React Three Fiber) 뷰가 같은 데이터를 그린다.
@@ -11,15 +11,16 @@ export type Point3 = { x: number; y: number; z: number };
 
 export type Agent = {
   id: string; // 백엔드 office_service.py의 AGENT_SCRIPTS 키와 같아야 한다.
+  name?: string; // 관리자가 추가한 직원의 이름
   role: string;
-  desk: string;
+  desk?: string; // 기본 직원의 담당 업무
   greeting: string;
   team: TeamId;
   sprite: SpriteRole; // 캐릭터 스프라이트 시트(역할별 공유)
   home: Point3; // 자기 책상 뒤(카메라를 보고 앉는 자리)
-  facing: "+x" | "+y"; // 자리에 앉았을 때 바라보는 방향(책상·모니터 쪽). 3D 뷰가 쓴다.
+  facing: "+x" | "+y" | "-y"; // 자리에 앉았을 때 바라보는 방향(책상·모니터 쪽). 3D 뷰가 쓴다.
   robot?: boolean;
-  href?: string;
+  href?: string; // 말풍선의 "작업장 이동" 버튼이 여는 페이지(없으면 버튼도 없다)
   hair?: string; // 사람 직원 머리색(스프라이트 폴백용)
   glasses?: boolean;
 };
@@ -91,15 +92,46 @@ const X_RIGHT = 12.1;
 export const AGENTS: Agent[] = [
   { id: "manager", role: "총괄 매니저", desk: "관리자모드", greeting: "안녕하세요. 오늘 사무실 업무를 정리해 드릴게요.", team: "ops", sprite: "secretary", home: { x: X_LEFT, y: 3.8, z: 0 }, facing: "+x", hair: "#2f3550" },
   { id: "mail", role: "잡화상인", desk: "메일관리자", greeting: "새로 들어온 분의 메일을 관리하고 있어요.", team: "ops", sprite: "secretary", home: { x: X_LEFT, y: 6.6, z: 0 }, facing: "+x", href: "/admin/mail", hair: "#2f3550" },
-  { id: "collector", role: "데이터 수집가", desk: "데이터 수집", greeting: "범죄·CCTV·인구 데이터를 모으고 있어요.", team: "cctv", sprite: "eng_qa", home: { x: 9.3, y: Y_BACK, z: 0 }, facing: "+y", robot: true },
-  { id: "analyst", role: "데이터 분석가", desk: "범죄 상관관계", greeting: "구별 범죄와 CCTV의 관계를 살펴보는 중이에요.", team: "cctv", sprite: "marketing", home: { x: 11.7, y: Y_BACK, z: 0 }, facing: "+y", hair: "#f08a7e" },
-  { id: "planner", role: "배분 설계자", desk: "배분 전략", greeting: "신규 CCTV를 어디에 둘지 계산하고 있어요.", team: "cctv", sprite: "eng_qa", home: { x: 14.1, y: Y_BACK, z: 0 }, facing: "+y", robot: true },
-  { id: "engineer", role: "피처 엔지니어", desk: "피처작업", greeting: "올려 주신 데이터에서 쓸 만한 피처를 찾고 있어요.", team: "ml", sprite: "eng_qa", home: { x: 5.7, y: Y_ISLAND_1, z: 0 }, facing: "+y", hair: "#3b5bd6", glasses: true },
-  { id: "modeler", role: "모델러", desk: "타이타닉", greeting: "승객 데이터로 생존 예측 모델을 다듬고 있어요.", team: "ml", sprite: "eng_qa", home: { x: 8.1, y: Y_ISLAND_1, z: 0 }, facing: "+y", robot: true },
-  { id: "cartographer", role: "지도 제작자", desk: "Folium 지도", greeting: "배분 결과를 지도에 그리고 있어요.", team: "cctv", sprite: "marketing", home: { x: 5.7, y: Y_ISLAND_2, z: 0 }, facing: "+y", hair: "#f08a7e" },
-  { id: "persona", role: "페르소나 디자이너", desk: "페르소나", greeting: "새 캐릭터의 성격을 설계하고 있어요.", team: "content", sprite: "marketing", home: { x: 8.1, y: Y_ISLAND_2, z: 0 }, facing: "+y", hair: "#f59e4b" },
+  { id: "collector", role: "데이터 수집가", desk: "데이터 수집", greeting: "범죄·CCTV·인구 데이터를 모으고 있어요.", team: "cctv", sprite: "eng_qa", home: { x: 9.3, y: Y_BACK, z: 0 }, facing: "+y", href: "/seoul", robot: true },
+  { id: "analyst", role: "데이터 분석가", desk: "범죄 상관관계", greeting: "구별 범죄와 CCTV의 관계를 살펴보는 중이에요.", team: "cctv", sprite: "marketing", home: { x: 11.7, y: Y_BACK, z: 0 }, facing: "+y", href: "/seoul", hair: "#f08a7e" },
+  { id: "planner", role: "배분 설계자", desk: "배분 전략", greeting: "신규 CCTV를 어디에 둘지 계산하고 있어요.", team: "cctv", sprite: "eng_qa", home: { x: 14.1, y: Y_BACK, z: 0 }, facing: "+y", href: "/seoul", robot: true },
+  { id: "engineer", role: "피처 엔지니어", desk: "피처작업", greeting: "올려 주신 데이터에서 쓸 만한 피처를 찾고 있어요.", team: "ml", sprite: "eng_qa", home: { x: 5.7, y: Y_ISLAND_1, z: 0 }, facing: "+y", href: "/feature-work", hair: "#3b5bd6", glasses: true },
+  { id: "modeler", role: "모델러", desk: "타이타닉", greeting: "승객 데이터로 생존 예측 모델을 다듬고 있어요.", team: "ml", sprite: "eng_qa", home: { x: 8.1, y: Y_ISLAND_1, z: 0 }, facing: "+y", href: "/titanic", robot: true },
+  { id: "cartographer", role: "지도 제작자", desk: "Folium 지도", greeting: "배분 결과를 지도에 그리고 있어요.", team: "cctv", sprite: "marketing", home: { x: 5.7, y: Y_ISLAND_2, z: 0 }, facing: "+y", href: "/seoul", hair: "#f08a7e" },
+  { id: "persona", role: "페르소나 디자이너", desk: "페르소나", greeting: "새 캐릭터의 성격을 설계하고 있어요.", team: "content", sprite: "marketing", home: { x: 8.1, y: Y_ISLAND_2, z: 0 }, facing: "+y", href: "/persona", hair: "#f59e4b" },
   { id: "fortune", role: "사주풀이 관리자", desk: "사주풀이 관리", greeting: "사주풀이 페이지를 관리하고 있어요.", team: "content", sprite: "hr", home: { x: X_RIGHT, y: 6.6, z: 0 }, facing: "+x", href: "/admin/saju", hair: "#b79ce0" },
 ];
+
+// 추가한 직원이 앉는 빈자리. 개수는 백엔드 office_staff_interactors.py의 SPARE_SEAT_COUNT와 같아야 한다.
+export const SPARE_SEATS: Pick<Agent, "home" | "facing">[] = [
+  { home: { x: 5.7, y: 8.65, z: 0 }, facing: "-y" },
+  { home: { x: 8.1, y: 8.65, z: 0 }, facing: "-y" },
+  { home: { x: X_RIGHT, y: 9.6, z: 0 }, facing: "+x" },
+  { home: { x: 5.7, y: 13.6, z: 0 }, facing: "-y" },
+  { home: { x: 8.1, y: 13.6, z: 0 }, facing: "-y" },
+  { home: { x: 1.95, y: 14.25, z: 0 }, facing: "+y" },
+  { home: { x: 12.95, y: 14.25, z: 0 }, facing: "+y" },
+];
+
+// 지금 사무실에 있는 직원: 빼지 않은 기본 직원 + 추가한 직원
+export function agentsOf(staff: OfficeStaff): Agent[] {
+  return [
+    ...AGENTS.filter((agent) => !staff.removed_agent_ids.includes(agent.id)),
+    ...staff.added_agents.map(({ agent_id, name, role, sprite, seat_index }): Agent => ({
+      id: agent_id,
+      name,
+      role,
+      greeting: `안녕하세요, ${role} ${name}입니다.`,
+      team: "ops",
+      sprite,
+      ...SPARE_SEATS[seat_index],
+    })),
+  ];
+}
+
+// 이름표에 굵게 쓰는 글자와 그 옆 설명. 추가한 직원은 이름·역할, 기본 직원은 역할·담당 업무다.
+export const agentTitle = (agent: Agent) => agent.name ?? agent.role;
+export const agentDuty = (agent: Agent) => agent.desk ?? agent.role;
 
 // 스킬 트리: 업무가 이어지는 순서대로 에이전트를 잇는다.
 export const SKILL_TRACKS: { title: string; agentIds: string[] }[] = [
@@ -119,6 +151,19 @@ export const BANNER: Banner = {
   z2: 3.0,
   color: COLORS.banner,
   text: "AI 전담팀",
+  textColor: "#26231f",
+};
+
+// 이 공간의 이름표(왼쪽 벽 앞쪽, 큰 화분 옆)
+export const OFFICE_SIGN: Banner = {
+  plane: "x",
+  at: 0.02,
+  from: 11.4,
+  to: 15.4,
+  z1: 1.4,
+  z2: 2.4,
+  color: COLORS.banner,
+  text: "제1 사무실",
   textColor: "#26231f",
 };
 
@@ -147,7 +192,7 @@ export const STAIR_BOTTOM: Point3 = { x: 7.1, y: 5.4, z: 0 };
 const OFFSETS = [0, 0.7, 1.4, 2.1, 2.8];
 
 export function agentSpot(agent: Agent, status: OfficeAgentStatus | undefined): Point3 {
-  const offset = OFFSETS[AGENTS.indexOf(agent) % OFFSETS.length];
+  const offset = OFFSETS[Math.max(0, AGENTS.indexOf(agent)) % OFFSETS.length];
   if (status === "mail" && agent.id !== "mail") return { x: MAIL_SPOT.x + offset, y: MAIL_SPOT.y, z: 0 };
   if (status === "training") return { x: TRAINING_SPOT.x + offset, y: TRAINING_SPOT.y, z: 0 };
   return agent.home;
@@ -170,8 +215,8 @@ export function teamOf(id: TeamId): Team {
   return TEAMS.find((team) => team.id === id) ?? TEAMS[0];
 }
 
-export function agentById(id: string): Agent | undefined {
-  return AGENTS.find((agent) => agent.id === id);
+export function agentById(agents: Agent[], id: string): Agent | undefined {
+  return agents.find((agent) => agent.id === id);
 }
 
 // ---- 2D 아이소메트릭 투영 (2D 뷰와 미니맵이 함께 쓴다) ----
@@ -260,7 +305,7 @@ function keyboard(x: number, y: number, alongX = true): Box {
 }
 
 // 회색 메시 의자: 다리 + 좌판 + 등받이. back은 등받이가 붙는 쪽.
-function chair(x: number, y: number, back: "-x" | "+x" | "-y" | "+y"): Box[] {
+export function chair(x: number, y: number, back: "-x" | "+x" | "-y" | "+y"): Box[] {
   const base: Box = { x: x + 0.28, y: y + 0.28, w: 0.14, d: 0.14, h: 0.42, color: COLORS.chairDark, round: true, walkable: true };
   const seat: Box = { x, y, z: 0.42, w: 0.7, d: 0.7, h: 0.1, color: COLORS.chair, walkable: true };
   const rest: Box =
@@ -274,7 +319,7 @@ function chair(x: number, y: number, back: "-x" | "+x" | "-y" | "+y"): Box[] {
   return [base, seat, rest];
 }
 
-function plant(x: number, y: number, z = 0, size = 0.7): Box {
+export function plant(x: number, y: number, z = 0, size = 0.7): Box {
   return { x, y, z, w: size, d: size, h: size, color: COLORS.pot, leaves: true, leafScale: size / 0.7, round: true };
 }
 
@@ -317,6 +362,36 @@ export const WALL_DECALS: Decal[] = [
   // 배너 뒤 그림자 띠
   { plane: "x", at: 0.01, from: BANNER.from + 0.06, to: BANNER.to + 0.06, z1: BANNER.z1 - 0.06, z2: BANNER.z2 - 0.06, color: "#ddd3c2" },
 ];
+
+// 다목적 회의실 문(뒤쪽 벽, 모서리와 책장 사이). 누르면 회의실로 들어간다. 두 뷰가 클릭을 직접 처리하므로 FURNITURE에 넣지 않는다.
+const DOOR = { x: 1.1, w: 1.4, h: 2.35 };
+export const MEETING_DOOR: Box[] = [
+  {
+    x: DOOR.x,
+    y: 0,
+    w: DOOR.w,
+    d: 0.1,
+    h: DOOR.h,
+    color: COLORS.woodDark,
+    decals: [
+      { plane: "y", at: 0.1, from: DOOR.x + 0.1, to: DOOR.x + DOOR.w - 0.1, z1: 0.04, z2: DOOR.h - 0.1, color: COLORS.wood },
+      { plane: "y", at: 0.1, from: DOOR.x + 0.35, to: DOOR.x + DOOR.w - 0.35, z1: 1.3, z2: 2.0, color: COLORS.screen, glow: true },
+    ],
+  },
+  { x: DOOR.x + DOOR.w - 0.32, y: 0.1, z: 0.95, w: 0.1, d: 0.1, h: 0.12, color: COLORS.monitor },
+];
+export const MEETING_ROOM_NAME = "다목적 회의실";
+export const MEETING_DOOR_SIGN: Banner = {
+  plane: "y",
+  at: 0.02,
+  from: DOOR.x - 0.25,
+  to: DOOR.x + DOOR.w + 0.25,
+  z1: 2.5,
+  z2: 2.95,
+  color: COLORS.banner,
+  text: MEETING_ROOM_NAME,
+  textColor: "#26231f",
+};
 
 // 책장(뒤쪽 벽 가운데): 원목 틀 + 3단 책
 const SHELF = { x: 3.4, y: 0.05, w: 2.6, d: 0.7, h: 2.1 };

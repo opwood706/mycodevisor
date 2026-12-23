@@ -157,13 +157,25 @@ function initialPose(agent: Agent): AgentPose {
   return { position: agent.home, heading: { x: 1, y: 0 }, moving: false, path: [], errand: false };
 }
 
-const runtimes: Runtime[] = AGENTS.map((agent) => ({ agent, pose: initialPose(agent), mode: "rest", goal: agent.home, until: 0 }));
+const createRuntime = (agent: Agent): Runtime => ({ agent, pose: initialPose(agent), mode: "rest", goal: agent.home, until: 0 });
+let runtimes: Runtime[] = AGENTS.map(createRuntime);
 const INITIAL_SNAPSHOT: MotionSnapshot = Object.fromEntries(runtimes.map((runtime) => [runtime.agent.id, runtime.pose]));
 let snapshot = INITIAL_SNAPSHOT;
 
+// 직원 목록이 바뀌면 부른다. 남은 직원은 하던 움직임을 이어 간다.
+// 빠진 직원의 마지막 위치는 스냅샷에 남겨 두어, 화면에서 사라지기 직전의 렌더가 위치를 읽어도 문제없게 한다.
+export function setMotionAgents(agents: Agent[]) {
+  runtimes = agents.map((agent) => runtimes.find((runtime) => runtime.agent.id === agent.id) ?? createRuntime(agent));
+  mergeSnapshot();
+}
+
+function mergeSnapshot() {
+  snapshot = { ...snapshot, ...Object.fromEntries(runtimes.map((runtime) => [runtime.agent.id, runtime.pose])) };
+}
+
 // 다른 직원이 가고 있거나 머무는 장소는 피해서 고른다.
 function pickWanderSpot(self: Runtime): Point3 {
-  const coworkers = AGENTS.filter((agent) => agent.id !== self.agent.id && agent.home.z === 0).map((agent) => ({
+  const coworkers = runtimes.map(({ agent }) => agent).filter((agent) => agent.id !== self.agent.id && agent.home.z === 0).map((agent) => ({
     x: agent.home.x + COWORKER_OFFSET.x,
     y: agent.home.y + COWORKER_OFFSET.y,
     z: 0,
@@ -264,7 +276,7 @@ function tick(time: number) {
     changed = walk(runtime, dt) || runtime.pose !== before || changed;
   }
   if (changed) {
-    snapshot = Object.fromEntries(runtimes.map((runtime) => [runtime.agent.id, runtime.pose]));
+    mergeSnapshot();
     listeners.forEach((notify) => notify());
   }
   frame = requestAnimationFrame(tick);

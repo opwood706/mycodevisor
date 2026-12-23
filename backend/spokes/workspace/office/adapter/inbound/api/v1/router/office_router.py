@@ -1,8 +1,17 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Cookie, HTTPException
 from fastapi.responses import StreamingResponse
 
-from backend.spokes.workspace.office.adapter.inbound.api.v1.schema.office_schema import OfficeAgentState, OfficeSchema
+from backend.shared.auth.domain.constants.auth_constants import SESSION_COOKIE
+from backend.spokes.workspace.office.adapter.inbound.api.v1.schema.office_schema import (
+    OfficeAgentState,
+    OfficeSchema,
+    OfficeStaffInput,
+    OfficeStaffSchema,
+)
+from backend.spokes.workspace.office.adapter.outbound.repositories.supabase_office_repository import SupabaseOfficeRepository
+from backend.spokes.workspace.office.domain.entities.office_staff_error import OfficeStaffError
 from backend.spokes.workspace.office.use_cases.interactors.office_interactors import OfficeInteractors
+from backend.spokes.workspace.office.use_cases.interactors.office_staff_interactors import OfficeStaffInteractors
 
 router = APIRouter(prefix="/office")
 
@@ -20,6 +29,38 @@ def stream_events():
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
+
+
+@router.get("/staff", response_model=OfficeStaffSchema) # 추가한 직원과 뺀 기본 직원 목록
+def list_staff(access_token: str | None = Cookie(default=None, alias=SESSION_COOKIE)):
+    try:
+        return OfficeStaffInteractors(SupabaseOfficeRepository(access_token)).list_staff()
+    except OfficeStaffError as error:
+        raise HTTPException(status_code=error.status_code, detail=error.detail)
+
+
+@router.post("/staff", response_model=OfficeStaffSchema, status_code=201) # 이름과 역할을 정해 직원을 추가함
+def add_staff(data: OfficeStaffInput, access_token: str | None = Cookie(default=None, alias=SESSION_COOKIE)):
+    try:
+        return OfficeStaffInteractors(SupabaseOfficeRepository(access_token)).add_agent(data.name, data.role, data.sprite)
+    except OfficeStaffError as error:
+        raise HTTPException(status_code=error.status_code, detail=error.detail)
+
+
+@router.delete("/staff/{agent_id}", response_model=OfficeStaffSchema) # 추가한 직원은 삭제하고 기본 직원은 사무실에서 뺌
+def remove_staff(agent_id: str, access_token: str | None = Cookie(default=None, alias=SESSION_COOKIE)):
+    try:
+        return OfficeStaffInteractors(SupabaseOfficeRepository(access_token)).remove_agent(agent_id)
+    except OfficeStaffError as error:
+        raise HTTPException(status_code=error.status_code, detail=error.detail)
+
+
+@router.post("/staff/{agent_id}/restore", response_model=OfficeStaffSchema) # 뺀 기본 직원을 다시 불러옴
+def restore_staff(agent_id: str, access_token: str | None = Cookie(default=None, alias=SESSION_COOKIE)):
+    try:
+        return OfficeStaffInteractors(SupabaseOfficeRepository(access_token)).restore_agent(agent_id)
+    except OfficeStaffError as error:
+        raise HTTPException(status_code=error.status_code, detail=error.detail)
 
 
 if __name__ == "__main__": # 이 파일만 단독으로 띄울 때 (python -m backend.spokes.workspace.office.adapter.inbound.api.v1.router.office_router)

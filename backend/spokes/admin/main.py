@@ -31,7 +31,7 @@ def load_env_file(env_path: Path) -> None:
             os.environ[key] = value
 
 
-ENV_PATH = Path(__file__).resolve().parents[2] / ".env"  # backend/.env
+ENV_PATH = Path(__file__).resolve().parent / ".env"  # backend/spokes/admin/.env
 load_env_file(ENV_PATH)
 
 # 허용할 프론트엔드 주소. 배포 환경에서는 CORS_ORIGINS(쉼표로 구분)로 지정한다.

@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { Office2D } from "@/components/office-2d";
 import { AgentsPanel, ConsolePanel, Dock, SkillTreePanel, SpritesPanel, TopLeftHud, TopRightHud } from "@/components/office-hud";
-import { fetchOfficeSnapshot, subscribeOfficeEvents } from "@/lib/office";
+import { fetchOfficeSnapshot, fetchStaff, subscribeOfficeEvents } from "@/lib/office";
 import { useOfficeStore } from "@/lib/office-store";
 import { useSpriteStore } from "@/lib/office-sprites";
 import { setMotionStatusSource, subscribeMotion } from "@/lib/office-motion";
@@ -13,6 +13,11 @@ import { setMotionStatusSource, subscribeMotion } from "@/lib/office-motion";
 const Office3D = dynamic(() => import("@/components/office-3d").then((module) => module.Office3D), {
   ssr: false,
   loading: () => <p className="absolute inset-0 flex items-center justify-center text-sm text-slate-500">3D 뷰를 불러오는 중…</p>,
+});
+
+const MeetingRoom = dynamic(() => import("@/components/meeting-room").then((module) => module.MeetingRoom), {
+  ssr: false,
+  loading: () => <p className="absolute inset-0 flex items-center justify-center text-sm text-slate-500">회의실을 불러오는 중…</p>,
 });
 
 // 백엔드 GET /office/agents로 현재 상태를 받고, GET /office/events 스트림으로 상태 변경을 이어 받는다.
@@ -41,11 +46,19 @@ function useOfficeStream() {
 export function AdminOffice() {
   const viewMode = useOfficeStore((state) => state.viewMode);
   const panels = useOfficeStore((state) => state.panels);
+  // 회의실은 주소(URL)를 따로 두지 않아 관리자 페이지의 문으로만 들어갈 수 있다.
+  // 말풍선 버튼으로 들어가면 그 직원만 함께 들어가고(agentId), 문으로 들어가면 빈 회의실이다.
+  const [meeting, setMeeting] = useState<{ agentId?: string } | null>(null);
+  const enterMeetingRoom = (agentId?: string) => setMeeting({ agentId });
   useOfficeStream();
   // 직원 이동 시뮬레이션: 백엔드 상태를 따르게 연결하고, 화면이 열려 있는 동안 프레임 루프를 돌린다(3D 뷰도 이 루프를 읽는다).
   useEffect(() => {
     setMotionStatusSource(() => useOfficeStore.getState().agentStates);
     return subscribeMotion(() => {});
+  }, []);
+  // 저장된 직원 변경을 불러온다. 실패하면 기본 직원을 보여 주고, 이유는 직원 관리 창이 다시 불러오며 알려 준다.
+  useEffect(() => {
+    fetchStaff().then(useOfficeStore.getState().applyStaff, () => {});
   }, []);
   // 캐릭터 스프라이트 시트를 한 번 미리 불러온다. 실패한 역할은 기존 캐릭터로 폴백한다.
   useEffect(() => {
@@ -53,11 +66,19 @@ export function AdminOffice() {
     if (Object.values(status).every((value) => value === "idle")) loadSprites(false);
   }, []);
 
+  if (meeting) {
+    return (
+      <div className="h-svh pt-[76px]">
+        <MeetingRoom agentId={meeting.agentId} onExit={() => setMeeting(null)} />
+      </div>
+    );
+  }
+
   return (
     // 고정 헤더(76px) 아래를 화면 전체로 채운다. 좁은 화면에서는 HUD가 겹치지 않게 가로 스크롤한다.
     <div className="h-svh overflow-x-auto pt-[76px]">
       <div className="relative h-full min-w-[1024px] overflow-hidden bg-[radial-gradient(ellipse_at_center,#f1f5f9,#fff_70%)]">
-        {viewMode === "2d" ? <Office2D /> : <Office3D />}
+        {viewMode === "2d" ? <Office2D onEnterMeetingRoom={enterMeetingRoom} /> : <Office3D onEnterMeetingRoom={enterMeetingRoom} />}
         <TopLeftHud />
         <TopRightHud />
         {panels.skillTree && <SkillTreePanel />}

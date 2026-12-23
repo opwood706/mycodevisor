@@ -1,7 +1,7 @@
 import { create } from "zustand";
-import { AGENTS, DEFAULT_CAMERA, type Point3 } from "@/lib/office-layout";
-import { getMotionSnapshot } from "@/lib/office-motion";
-import type { OfficeAgentState, OfficeEvent, OfficeSnapshot, OfficeStreamStatus } from "@/lib/office";
+import { AGENTS, DEFAULT_CAMERA, agentsOf, type Agent, type Point3 } from "@/lib/office-layout";
+import { getMotionSnapshot, setMotionAgents } from "@/lib/office-motion";
+import type { OfficeAgentState, OfficeEvent, OfficeSnapshot, OfficeStaff, OfficeStreamStatus } from "@/lib/office";
 import type { StatusChange } from "@/lib/office-sprites";
 
 export type OfficeViewMode = "2d" | "3d";
@@ -14,6 +14,8 @@ const FOCUS_ZOOM = 1.8;
 
 type OfficeState = {
   viewMode: OfficeViewMode;
+  // 지금 사무실에 있는 직원(기본 직원에서 뺀 사람을 제외하고 추가한 사람을 더한 목록)
+  agents: Agent[];
   selectedAgentId: string;
   // 선택한 직원 말풍선이 열려 있는지. 직원을 누르면 열리고 빈 곳을 누르면 닫힌다(선택은 HUD 패널용으로 유지).
   bubbleOpen: boolean;
@@ -35,11 +37,13 @@ type OfficeState = {
   focusOn: (camera: OfficeCamera) => void;
   applySnapshot: (snapshot: OfficeSnapshot) => void;
   applyEvent: (event: OfficeEvent) => void;
+  applyStaff: (staff: OfficeStaff) => void;
   setStreamStatus: (streamStatus: OfficeStreamStatus) => void;
 };
 
 export const useOfficeStore = create<OfficeState>((set, get) => ({
   viewMode: "3d",
+  agents: AGENTS,
   selectedAgentId: AGENTS[0].id,
   bubbleOpen: false,
   panels: { skillTree: true, agents: true, minimap: true, console: false, sprites: false },
@@ -55,7 +59,7 @@ export const useOfficeStore = create<OfficeState>((set, get) => ({
   selectAgent: (selectedAgentId) => set({ selectedAgentId, bubbleOpen: true }),
   closeBubble: () => set({ bubbleOpen: false }),
   focusAgent: (agentId) => {
-    const agent = AGENTS.find((item) => item.id === agentId);
+    const agent = get().agents.find((item) => item.id === agentId);
     if (!agent) return;
     set({ selectedAgentId: agentId, bubbleOpen: true });
     const spot = getMotionSnapshot()[agentId].position;
@@ -75,5 +79,12 @@ export const useOfficeStore = create<OfficeState>((set, get) => ({
         exp: state.exp + EXP_PER_EVENT,
       };
     }),
+  applyStaff: (staff) => {
+    const agents = agentsOf(staff);
+    setMotionAgents(agents); // 새 직원의 위치가 화면보다 먼저 있어야 한다.
+    set((state) =>
+      agents.some((agent) => agent.id === state.selectedAgentId) ? { agents } : { agents, selectedAgentId: agents[0]?.id ?? "", bubbleOpen: false },
+    );
+  },
   setStreamStatus: (streamStatus) => set({ streamStatus }),
 }));

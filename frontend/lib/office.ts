@@ -1,4 +1,5 @@
 import { API_BASE_URL } from "@/lib/api";
+import type { SpriteRole } from "@/lib/office-sprites";
 
 // 백엔드 office_schema.py의 OfficeAgentStatus, OfficeAgentState, OfficeEvent, OfficeSchema와 필드명이 같아야 한다.
 export type OfficeAgentStatus = "idle" | "working" | "mail" | "training" | "connected";
@@ -14,6 +15,11 @@ export type OfficeAgentState = {
 export type OfficeEvent = OfficeAgentState & { event_id: number };
 
 export type OfficeSnapshot = { agents: OfficeAgentState[] };
+
+// 백엔드 OfficeStaffInput, OfficeAddedAgent, OfficeStaffSchema와 필드명이 같아야 한다.
+export type OfficeStaffInput = { name: string; role: string; sprite: SpriteRole };
+export type OfficeAddedAgent = OfficeStaffInput & { agent_id: string; seat_index: number };
+export type OfficeStaff = { added_agents: OfficeAddedAgent[]; removed_agent_ids: string[] };
 
 export type OfficeStreamStatus = "connecting" | "live" | "offline";
 
@@ -38,6 +44,27 @@ export async function fetchOfficeSnapshot(signal: AbortSignal): Promise<OfficeSn
   if (!response.ok) throw new Error(`office snapshot failed: ${response.status}`);
   return (await response.json()) as OfficeSnapshot;
 }
+
+// 직원 추가·삭제 API. 모두 바뀐 뒤의 전체 목록을 돌려준다. 실패하면 화면에 보여줄 문구를 담은 Error를 던진다.
+async function requestStaff(path: string, init: RequestInit): Promise<OfficeStaff> {
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE_URL}/office/staff${path}`, { credentials: "include", cache: "no-store", ...init });
+  } catch {
+    throw new Error("백엔드 서버에 연결할 수 없습니다.");
+  }
+  if (!response.ok) {
+    const { detail }: { detail?: unknown } = await response.json().catch(() => ({}));
+    throw new Error(typeof detail === "string" ? detail : "직원 정보를 처리하지 못했습니다.");
+  }
+  return response.json();
+}
+
+export const fetchStaff = () => requestStaff("", {});
+export const addStaff = (input: OfficeStaffInput) =>
+  requestStaff("", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input) });
+export const removeStaff = (agentId: string) => requestStaff(`/${encodeURIComponent(agentId)}`, { method: "DELETE" });
+export const restoreStaff = (agentId: string) => requestStaff(`/${encodeURIComponent(agentId)}/restore`, { method: "POST" });
 
 // GET /office/events (Server-Sent Events) 구독. 반환한 함수로 연결을 닫는다.
 export function subscribeOfficeEvents(onEvent: (event: OfficeEvent) => void, onStatus: (status: OfficeStreamStatus) => void): () => void {
