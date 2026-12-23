@@ -65,15 +65,27 @@ class OfficeMemberInput(BaseModel):
     agent_id: Annotated[str, StringConstraints(min_length=1, max_length=64)]
 
 
+# 회의실 의자. 프론트엔드 lib/meeting-layout.ts의 SEATS와 같아야 한다.
+MeetingSeatId = Literal["back-1", "back-2", "back-3", "head", "front-1", "front-2", "front-3"]
+
+
+class MeetingSeatInput(BaseModel):
+    """PUT /office/meeting/seat request: the chair this account wants."""
+
+    meeting_seat_id: MeetingSeatId
+
+
 class OfficeMember(BaseModel):
-    """One account's chosen staff member. is_me marks the signed-in account."""
+    """One account's chosen staff member. is_me marks the signed-in account.
+    meeting_seat_id is the chair they sit on in the meeting room (only set by the /office/meeting APIs)."""
 
     agent_id: str
     display_name: str
     is_me: bool
+    meeting_seat_id: Optional[str] = None
 
 
 class OfficeMembersSchema(BaseModel):
-    """Response of every /office/members API, and of POST /office/meeting (only members in the meeting room)."""
+    """Response of every /office/members API, and of the /office/meeting APIs (only members in the meeting room)."""
 
     members: list[OfficeMember]

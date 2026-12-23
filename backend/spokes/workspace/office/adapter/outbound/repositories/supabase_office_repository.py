@@ -8,6 +8,8 @@ from backend.spokes.workspace.office.use_cases.ports.output.office_repository_po
 
 STAFF_FIELDS = "agent_id,name,role,sprite,seat_index,is_removed"
 MEMBER_FIELDS = "user_id,agent_id,display_name"
+MEETING_FIELDS = f"{MEMBER_FIELDS},meeting_seat_id"
+MISSING_COLUMN_CODES = ("42703", "PGRST204") # 조회·저장할 컬럼이 표에 없을 때의 오류 코드
 
 
 class SupabaseOfficeRepository(OfficeRepositoryPort):
@@ -28,12 +30,13 @@ class SupabaseOfficeRepository(OfficeRepositoryPort):
     def list_members(self, in_meeting_since: datetime | None = None) -> list[dict]:
         params = {"select": MEMBER_FIELDS}
         if in_meeting_since:
+            params["select"] = MEETING_FIELDS
             params["meeting_seen_at"] = f"gte.{in_meeting_since.isoformat()}"
         return self._request("GET", "office_members", params=params) or []
 
-    def set_meeting_seen_at(self, user_id: str, seen_at: datetime | None) -> dict | None:
-        params = {"user_id": f"eq.{user_id}", "select": MEMBER_FIELDS}
-        values = {"meeting_seen_at": seen_at.isoformat() if seen_at else None}
+    def update_meeting(self, user_id: str, values: dict) -> dict | None:
+        params = {"user_id": f"eq.{user_id}", "select": MEETING_FIELDS}
+        values = {key: value.isoformat() if isinstance(value, datetime) else value for key, value in values.items()}
         rows = self._request("PATCH", "office_members", params=params, json=values)
         return rows[0] if rows else None
 
@@ -78,6 +81,8 @@ class SupabaseOfficeRepository(OfficeRepositoryPort):
             raise OfficeStaffError(500, f"Supabase에 {table} 테이블이 없습니다. {table}.sql을 먼저 실행해 주세요.")
         if response.status_code == 409:
             return None
+        if isinstance(payload, dict) and payload.get("code") in MISSING_COLUMN_CODES:
+            raise OfficeStaffError(500, f"Supabase의 {table} 테이블에 새 컬럼이 없습니다. {table}.sql을 다시 실행해 주세요.")
         if not response.is_success or not isinstance(payload, list):
             print(f"[OFFICE] supabase_status={response.status_code}, response={payload}", flush=True)
             raise OfficeStaffError(502, "Supabase에서 직원 정보를 처리하지 못했습니다.")

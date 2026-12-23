@@ -21,11 +21,12 @@ class OfficeRepositoryPort(ABC):
     @abstractmethod
     def list_members(self, in_meeting_since: datetime | None = None) -> list[dict]:
         """Every account's choice: user_id, agent_id, display_name. With in_meeting_since, only accounts
-        seen in the meeting room at or after that time."""
+        seen in the meeting room at or after that time, plus their meeting_seat_id (None: standing)."""
 
     @abstractmethod
-    def set_meeting_seen_at(self, user_id: str, seen_at: datetime | None) -> dict | None:
-        """Record when the account was last in the meeting room (None: it left). Returns its choice, or None if it has none."""
+    def update_meeting(self, user_id: str, values: dict) -> dict | None:
+        """Update when the account was last in the meeting room (meeting_seen_at, None: it left) and/or its seat
+        (meeting_seat_id, None: standing). Returns its choice, or None if it has none."""
 
     @abstractmethod
     def save_member(self, values: dict) -> bool:

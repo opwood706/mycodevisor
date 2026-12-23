@@ -3,7 +3,7 @@ from collections.abc import Callable
 from fastapi import APIRouter, Cookie, Depends, HTTPException
 
 from backend.shared.auth.domain.constants.auth_constants import SESSION_COOKIE
-from backend.spokes.workspace.office.adapter.inbound.api.v1.schema.office_schema import OfficeMemberInput, OfficeMembersSchema
+from backend.spokes.workspace.office.adapter.inbound.api.v1.schema.office_schema import MeetingSeatInput, OfficeMemberInput, OfficeMembersSchema
 from backend.spokes.workspace.office.adapter.outbound.repositories.supabase_office_repository import SupabaseOfficeRepository
 from backend.spokes.workspace.office.domain.entities.office_staff_error import OfficeStaffError
 from backend.spokes.workspace.office.use_cases.interactors.office_member_interactors import OfficeMemberInteractors
@@ -43,6 +43,20 @@ def create_office_member_router(require_member: Callable[..., dict]) -> APIRoute
     def enter_meeting(members: OfficeMemberInteractors = Depends(member_interactors)):
         try:
             return members.enter_meeting()
+        except OfficeStaffError as error:
+            raise HTTPException(status_code=error.status_code, detail=error.detail)
+
+    @router.put("/meeting/seat", response_model=OfficeMembersSchema)  # 의자에 앉거나 다른 의자로 옮김
+    def take_seat(data: MeetingSeatInput, members: OfficeMemberInteractors = Depends(member_interactors)):
+        try:
+            return members.take_seat(data.meeting_seat_id)
+        except OfficeStaffError as error:
+            raise HTTPException(status_code=error.status_code, detail=error.detail)
+
+    @router.delete("/meeting/seat", response_model=OfficeMembersSchema)  # 의자에서 일어남
+    def leave_seat(members: OfficeMemberInteractors = Depends(member_interactors)):
+        try:
+            return members.leave_seat()
         except OfficeStaffError as error:
             raise HTTPException(status_code=error.status_code, detail=error.detail)
 

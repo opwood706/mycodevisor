@@ -37,6 +37,8 @@ import {
 import type { OfficeAgentState } from "@/lib/office";
 import { memberOf, useOfficeStore } from "@/lib/office-store";
 import { getMotionSnapshot } from "@/lib/office-motion";
+import { SEAT_TOP_Z } from "@/lib/meeting-layout";
+import type { MeetingPose } from "@/lib/meeting-motion";
 import { spriteStateOf, type SpriteRole } from "@/lib/office-sprites";
 import { MODEL_ACTIONS, actionOfClip, useModelStore, type CharacterModelEntry, type ModelAction } from "@/lib/office-models";
 
@@ -44,7 +46,7 @@ import { MODEL_ACTIONS, actionOfClip, useModelStore, type CharacterModelEntry, t
 // 배치는 2D 뷰와 같은 office-layout 데이터를 쓰고, 직원 위치는 office-motion 시뮬레이션을 따른다.
 
 // 레이아웃 z 1칸의 3D 높이
-const HEIGHT_SCALE = 0.75;
+export const HEIGHT_SCALE = 0.75;
 const SKY_3D = "#dfeaf3";
 // 원근 카메라: 공유 카메라의 zoom 1일 때 목표점까지 거리, 그리고 참조 사진처럼 방 앞쪽 위에서 안쪽 모서리를 보는 방향
 const BASE_DISTANCE = 30;
@@ -57,7 +59,7 @@ function toWorld(point: Point3): THREE.Vector3 {
 
 // ---- 공간 ----
 
-function DecalMesh({ plane, at, from, to, z1, z2, color, glow, back, offset }: Decal & { offset: number }) {
+export function DecalMesh({ plane, at, from, to, z1, z2, color, glow, back, offset }: Decal & { offset: number }) {
   const width = to - from;
   const height = (z2 - z1) * HEIGHT_SCALE;
   const middle = ((z1 + z2) / 2) * HEIGHT_SCALE;
@@ -199,10 +201,9 @@ export function BannerMesh({ plane, at, from, to, z1, z2, color, text, textColor
   );
 }
 
-// 다목적 회의실 문. 화면을 돌리려고 끈 경우(CLICK_SLOP 초과)는 클릭으로 보지 않는다.
-const CLICK_SLOP = 4;
-function MeetingDoor({ onEnter }: { onEnter: () => void }) {
-  const [hovered, setHovered] = useState(false);
+// 화면을 돌리려고 끈 경우(CLICK_SLOP 초과)는 클릭으로 보지 않는다.
+export const CLICK_SLOP = 4;
+export function usePointerCursor(hovered: boolean) {
   useEffect(() => {
     if (!hovered) return;
     document.body.style.cursor = "pointer";
@@ -210,6 +211,12 @@ function MeetingDoor({ onEnter }: { onEnter: () => void }) {
       document.body.style.cursor = "";
     };
   }, [hovered]);
+}
+
+// 다목적 회의실 문
+function MeetingDoor({ onEnter }: { onEnter: () => void }) {
+  const [hovered, setHovered] = useState(false);
+  usePointerCursor(hovered);
   return (
     <group
       onClick={(event) => {
@@ -539,16 +546,58 @@ const ACTION_FALLBACK: Record<ModelAction, ModelAction[]> = {
 
 type GlbInfo = { canSit: boolean };
 
+// 뼈대가 없는 모델을 의자에 앉히기 위한 변형: 다리를 엉덩이에서 앞으로, 무릎에서 다시 아래로 접은 모양을 모프 타깃으로 만든다.
+// 값은 모두 키에 대한 비율이다.
+const SIT_HIP = 0.27;
+const SIT_THIGH = 0.14;
+const SIT_SOFTNESS = 0.045; // 관절이 둥글게 휘는 범위
+const SIT_STEPS = 80;
+function addSitMorph(mesh: THREE.Mesh, box: THREE.Box3, yaw: number) {
+  const height = box.max.y - box.min.y;
+  const center = box.getCenter(new THREE.Vector3());
+  const front = { x: -Math.sin(yaw), z: Math.cos(yaw) }; // 모델 좌표에서 얼굴이 향하는 쪽
+  // 엉덩이 위에서 발끝까지 내려가며 다리 중심선의 기울기와 위치를 쌓는다.
+  const step = (SIT_HIP + SIT_SOFTNESS) / SIT_STEPS;
+  const line = [{ angle: 0, ahead: 0, up: SIT_HIP + SIT_SOFTNESS }];
+  for (let i = 1; i <= SIT_STEPS; i++) {
+    const down = i * step - SIT_SOFTNESS;
+    const bend = THREE.MathUtils.smoothstep(down, -SIT_SOFTNESS, SIT_SOFTNESS) - THREE.MathUtils.smoothstep(down, SIT_THIGH - SIT_SOFTNESS, SIT_THIGH + SIT_SOFTNESS);
+    const angle = (bend * Math.PI) / 2;
+    const last = line[i - 1];
+    line.push({ angle, ahead: last.ahead + Math.sin(angle) * step, up: last.up - Math.cos(angle) * step });
+  }
+  const geometry = mesh.geometry.clone(); // 사무실 화면과 함께 쓰는 원본은 바꾸지 않는다.
+  const source = geometry.getAttribute("position");
+  const seated = new Float32Array(source.count * 3);
+  for (let i = 0; i < source.count; i++) {
+    const x = source.getX(i);
+    const y = source.getY(i);
+    const z = source.getZ(i);
+    const down = SIT_HIP + SIT_SOFTNESS - (y - box.min.y) / height;
+    const depth = (x - center.x) * front.x + (z - center.z) * front.z;
+    const { angle, ahead, up } = line[THREE.MathUtils.clamp(Math.round(down / step), 0, SIT_STEPS)];
+    const shift = down > 0 ? ahead * height + depth * (Math.cos(angle) - 1) : 0;
+    seated[i * 3] = x + front.x * shift;
+    seated[i * 3 + 1] = down > 0 ? box.min.y + up * height + depth * Math.sin(angle) : y;
+    seated[i * 3 + 2] = z + front.z * shift;
+  }
+  geometry.morphAttributes.position = [new THREE.BufferAttribute(seated, 3)];
+  mesh.geometry = geometry;
+  mesh.updateMorphTargets();
+}
+
 function GlbCharacter({
   entry,
   actionRef,
   infoRef,
   phaseOffset,
+  sitRef,
 }: {
   entry: CharacterModelEntry;
   actionRef: RefObject<ModelAction>;
   infoRef: RefObject<GlbInfo>;
   phaseOffset: number;
+  sitRef?: RefObject<number>; // 주면 뼈대 없는 모델도 다리를 접어 앉는다(0: 서기, 1: 앉기)
 }) {
   const animationActions = useMemo(() => MODEL_ACTIONS.filter((action) => entry.animations[action]), [entry]);
   const urls = useMemo(() => [entry.model, ...animationActions.map((action) => entry.animations[action] as string)], [animationActions, entry]);
@@ -556,6 +605,7 @@ function GlbCharacter({
   const rootRef = useRef<THREE.Group>(null);
 
   // 같은 역할 직원이 여럿이라 뼈대까지 복제하고, 키·바닥·중심을 맞춘다.
+  const bendable = sitRef !== undefined;
   const { scene, scale, offset } = useMemo(() => {
     const copy = cloneSkinned(gltfs[0].scene);
     copy.traverse((object) => {
@@ -565,11 +615,23 @@ function GlbCharacter({
       }
     });
     const box = new THREE.Box3().setFromObject(copy);
+    if (bendable) {
+      copy.traverse((object) => {
+        if (object instanceof THREE.Mesh && !(object instanceof THREE.SkinnedMesh)) addSitMorph(object, box, entry.yaw);
+      });
+    }
     const size = box.getSize(new THREE.Vector3());
     const center = box.getCenter(new THREE.Vector3());
     const factor = size.y > 0 ? GLB_HEIGHT / size.y : 1;
     return { scene: copy, scale: factor, offset: new THREE.Vector3(-center.x * factor, -box.min.y * factor, -center.z * factor) };
-  }, [gltfs]);
+  }, [bendable, entry.yaw, gltfs]);
+  useEffect(() => {
+    if (!bendable) return;
+    return () =>
+      scene.traverse((object) => {
+        if (object instanceof THREE.Mesh && object.morphTargetInfluences) object.geometry.dispose();
+      });
+  }, [bendable, scene]);
 
   // 동작 이름 → 클립. 동작별 파일은 첫 클립을, 모델 파일 안 클립은 이름으로 찾는다.
   const clips = useMemo(() => {
@@ -600,6 +662,11 @@ function GlbCharacter({
   useFrame((frame, delta) => {
     // 뼈대·애니메이션이 없는 모델(TripoSR 등)은 몸 전체를 흔들어 걷기·타이핑·보고·환호를 표현한다.
     const body = puppetRef.current;
+    if (body && sitRef) {
+      body.traverse((object) => {
+        if (object instanceof THREE.Mesh && object.morphTargetInfluences) object.morphTargetInfluences[0] = sitRef.current;
+      });
+    }
     if (body && clips.length === 0) {
       const action = actionRef.current;
       const p = puppet.current;
@@ -814,26 +881,72 @@ function Agent3D({
   );
 }
 
-// 제자리에 서 있는 직원(회의실용). 사무실과 같은 모델을 쓰고 앞(+z)을 본다.
-const NO_RIG: SetPart = () => () => {};
-export function StandingAgent({ agent }: { agent: Agent }) {
+// 회의실 직원. 사무실과 같은 모델을 쓰고, getPose가 알려 주는 대로 서고 걷고 의자에 앉는다. children은 머리 위 이름표다.
+const MEETING_SEAT_TOP = SEAT_TOP_Z * HEIGHT_SCALE;
+const MEETING_SIT_BACK = 0.1;
+const GLB_SIT_BOTTOM = 0.26; // 다리를 접은 모델의 엉덩이 아랫면 높이
+const BASIC_SIT_BOTTOM = HIP_Y * CHARACTER_SCALE - 0.065;
+export function MeetingAgent({ agent, getPose, children }: { agent: Agent; getPose: () => MeetingPose | null; children: ReactNode }) {
   const entry = useModelStore((store) => (store.failed[agent.sprite] ? undefined : store.entries[agent.sprite]));
   const { markFailed, loadManifest } = useModelStore.getState();
   useEffect(() => loadManifest(), [loadManifest]); // 2D 뷰에서 바로 들어오면 아직 모델 목록을 읽지 않았다.
+  const groupRef = useRef<THREE.Group>(null);
+  const modelRef = useRef<THREE.Group>(null);
   const actionRef = useRef<ModelAction>("idle");
   const infoRef = useRef<GlbInfo>({ canSit: false });
+  const sitRef = useRef(0);
+  const rig = useRef<Rig>({ body: null, head: null, hips: [null, null], knees: [null, null], arms: [null, null] });
+  const setPart: SetPart = (key, index = 0) => (group) => {
+    if (key === "body" || key === "head") rig.current[key] = group;
+    else rig.current[key][index] = group;
+  };
+
+  useFrame((frame, delta) => {
+    const group = groupRef.current;
+    const model = modelRef.current;
+    const pose = getPose();
+    if (!group || !model || !pose) return;
+    const { position, heading, moving, seated } = pose;
+    actionRef.current = moving ? "walk" : seated ? "sit" : "idle";
+    sitRef.current += ((seated ? 1 : 0) - sitRef.current) * (1 - Math.exp(-delta * 7));
+    const sit = sitRef.current;
+    const back = MEETING_SIT_BACK * sit; // 앉으면 등받이 쪽으로 붙는다.
+    group.position.set(position.x - heading.x * back, 0, position.y - heading.y * back);
+    model.position.y = (MEETING_SEAT_TOP - (entry ? GLB_SIT_BOTTOM : BASIC_SIT_BOTTOM)) * sit;
+    model.rotation.y = angleLerp(model.rotation.y, Math.atan2(heading.x, heading.y), 1 - Math.exp(-delta * 10));
+    // 기본 캐릭터는 관절을 직접 움직인다. .glb 모델이면 관절이 없어 건너뛴다.
+    const t = frame.clock.elapsedTime;
+    const walk = moving ? Math.sin(t * 9) : 0;
+    const { body, hips, knees, arms } = rig.current;
+    if (body) body.position.y = Math.abs(walk) * 0.03;
+    [1, -1].forEach((side, i) => {
+      const [hip, knee, arm] = [hips[i], knees[i], arms[i]];
+      if (hip) hip.rotation.x = (-Math.PI / 2) * sit + walk * 0.6 * side;
+      if (knee) knee.rotation.x = (Math.PI / 2) * sit + Math.max(0, -walk * side) * 0.7;
+      if (arm) arm.rotation.x = -walk * 0.55 * side - 0.9 * sit;
+    });
+  });
+
   const basic = (
     <group scale={CHARACTER_SCALE}>
-      <CharacterModel look={LOOKS[agent.sprite]} setPart={NO_RIG} />
+      <CharacterModel look={LOOKS[agent.sprite]} setPart={setPart} />
     </group>
   );
-  if (!entry) return basic;
   return (
-    <ModelBoundary fallback={basic} onError={() => markFailed(agent.sprite)}>
-      <Suspense fallback={null}>
-        <GlbCharacter entry={entry} actionRef={actionRef} infoRef={infoRef} phaseOffset={0} />
-      </Suspense>
-    </ModelBoundary>
+    <group ref={groupRef}>
+      <group ref={modelRef}>
+        {entry ? (
+          <ModelBoundary fallback={basic} onError={() => markFailed(agent.sprite)}>
+            <Suspense fallback={null}>
+              <GlbCharacter entry={entry} actionRef={actionRef} infoRef={infoRef} phaseOffset={0} sitRef={sitRef} />
+            </Suspense>
+          </ModelBoundary>
+        ) : (
+          basic
+        )}
+      </group>
+      {children}
+    </group>
   );
 }
 

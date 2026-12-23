@@ -9,6 +9,9 @@ create table if not exists public.office_members (
   meeting_seen_at timestamptz -- 다목적 회의실에 있다고 마지막으로 알린 시각(회의실 연동에서 쓴다)
 );
 
+-- 회의실에서 앉은 의자(서 있으면 null). 이미 만든 표에도 추가되게 따로 둔다.
+alter table public.office_members add column if not exists meeting_seat_id text check (char_length(meeting_seat_id) between 1 and 20);
+
 -- 누가 어떤 직원인지는 로그인한 사용자 모두가 보고, 자기 선택만 바꿀 수 있게 한다.
 alter table public.office_members enable row level security;
 
@@ -32,3 +35,6 @@ create policy "delete own office member" on public.office_members
   for delete to authenticated using ((select auth.uid()) = user_id);
 
 commit;
+
+-- API가 새 컬럼을 바로 알아보게 한다.
+notify pgrst, 'reload schema';

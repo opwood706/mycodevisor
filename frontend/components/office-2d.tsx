@@ -88,7 +88,7 @@ function fillOf(color: string) {
 
 // ---- 정적 공간 (카메라가 바뀌어도 다시 그리지 않는다) ----
 
-function DecalShape({ plane, at, from, to, z1, z2, color }: Decal) {
+export function DecalShape({ plane, at, from, to, z1, z2, color }: Decal) {
   const corners: [number, number, number][] =
     plane === "y"
       ? [[from, at, z1], [to, at, z1], [to, at, z2], [from, at, z2]]
@@ -145,10 +145,10 @@ function IsoBox(box: Box) {
 }
 
 // 직원과 섞어 그리므로 위치가 바뀌지 않는 가구는 다시 그리지 않게 memo로 감싼다.
-const FurnitureBox = memo(IsoBox);
+export const FurnitureBox = memo(IsoBox);
 
 // 벽에 걸린 현수막: 벽면(x=at 또는 y=at)에 맞춰 기울인 사각형과 글자
-function WallBanner({ plane, at, from, to, z1, z2, color, text, textColor }: Banner) {
+export function WallBanner({ plane, at, from, to, z1, z2, color, text, textColor }: Banner) {
   const width = to - from;
   const height = z2 - z1;
   // 방 안에서 보면 x=at 벽은 y가 줄어드는 쪽으로, y=at 벽은 x가 늘어나는 쪽으로 글을 읽는다.
@@ -209,7 +209,7 @@ const ROBOT_GLOW = "#5ee7f7";
 const HUMAN_SKIN = "#fbdcc4";
 const HUMAN_PANTS = "#3f5249";
 
-function AgentSprite({ agent, robot }: { agent: Agent; robot: boolean }) {
+export function AgentSprite({ agent, robot }: { agent: Agent; robot: boolean }) {
   const color = teamOf(agent.team).color;
   if (robot) {
     // 참조 이미지의 치비 로봇: 둥근 헬멧, 어두운 바이저와 하늘색 눈, 민트 포인트, 가슴의 홀로그램 코어.
@@ -293,10 +293,10 @@ function AgentSprite({ agent, robot }: { agent: Agent; robot: boolean }) {
 }
 
 // 시트 캐릭터 높이(viewBox 단위). 폭은 셀 비율로 정한다.
-const SHEET_DRAW_H = 56;
+export const SHEET_DRAW_H = 56;
 
 // 스프라이트 시트에서 셀 하나만 잘라 그린다. 중첩 svg의 viewBox가 셀 영역이고, 바깥은 잘린다.
-function SheetSprite({ sheet, col, row }: { sheet: SpriteSheet; col: number; row: number }) {
+export function SheetSprite({ sheet, col, row }: { sheet: SpriteSheet; col: number; row: number }) {
   const cellW = sheet.width / SHEET_COLS;
   const cellH = sheet.height / SHEET_ROWS;
   const insetX = cellW * CELL_INSET;

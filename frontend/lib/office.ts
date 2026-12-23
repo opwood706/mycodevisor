@@ -22,7 +22,8 @@ export type OfficeAddedAgent = OfficeStaffInput & { agent_id: string; seat_index
 export type OfficeStaff = { added_agents: OfficeAddedAgent[]; removed_agent_ids: string[] };
 
 // 백엔드 OfficeMember, OfficeMembersSchema와 필드명이 같아야 한다. 계정마다 고른 직원이다.
-export type OfficeMember = { agent_id: string; display_name: string; is_me: boolean };
+// meeting_seat_id: 회의실에서 앉은 의자(서 있거나 회의실 밖이면 null)
+export type OfficeMember = { agent_id: string; display_name: string; is_me: boolean; meeting_seat_id: string | null };
 export type OfficeMembers = { members: OfficeMember[] };
 
 export type OfficeStreamStatus = "connecting" | "live" | "offline";
@@ -77,6 +78,10 @@ export const clearMyAgent = () => requestOffice<OfficeMembers>("/members/me", { 
 
 // 다목적 회의실: 들어온 뒤 계속 enterMeeting을 불러야 참석자로 남는다. 지금 회의실에 있는 사람만 돌려준다.
 export const enterMeeting = () => requestOffice<OfficeMembers>("/meeting", { method: "POST" });
+// 의자에 앉거나 일어난다. 다른 사람이 앉은 의자면 실패한다.
+export const takeMeetingSeat = (seatId: string) =>
+  requestOffice<OfficeMembers>("/meeting/seat", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ meeting_seat_id: seatId }) });
+export const leaveMeetingSeat = () => requestOffice<OfficeMembers>("/meeting/seat", { method: "DELETE" });
 // 응답 본문이 없고, 실패해도 백엔드가 시간이 지나면 퇴장으로 처리하므로 결과를 확인하지 않는다.
 export const leaveMeeting = () => fetch(`${API_BASE_URL}/office/meeting`, { method: "DELETE", credentials: "include" });
 
