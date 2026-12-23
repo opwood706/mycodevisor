@@ -35,7 +35,7 @@ class GoogleLoginInteractors:
         if not code.strip():
             raise AuthError(400, "구글 인증 코드가 없습니다.")
         google_tokens = self.google.exchange_code(code)
-        # 구글 계정이면 누구나 로그인할 수 있다. 관리자 여부는 로그인 뒤 세션에서 따로 확인한다.
+        # 3팀 또는 관리자인지는 Supabase 로그인 뒤 SessionInteractors.require_allowed가 확인한다.
         if self.google.verified_email(google_tokens) is None:
             raise AuthError(403, GOOGLE_EMAIL_NOT_VERIFIED_MESSAGE)
         return self.supabase.sign_in_with_google(google_tokens["id_token"], google_tokens["access_token"])

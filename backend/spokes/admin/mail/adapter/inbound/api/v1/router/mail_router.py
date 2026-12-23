@@ -65,7 +65,7 @@ def create_mail_router(verify_session: Callable[[str], dict]) -> APIRouter:
             raise to_http_error(error, SEND_EMAIL_MESSAGES)
         return {"sent": True, "email_id": email_id}
 
-    # 메일관리 주소록: 가입한 회원 이메일 목록. 관리자 전용(require_admin을 그대로 dependency로 쓴다).
+    # 메일관리 주소록: users 테이블에 등록된 회원 이메일 목록. 관리자 전용(require_admin을 그대로 dependency로 쓴다).
     @router.get("/address-book", response_model=AddressBookSchema, dependencies=[Depends(verify_session)])
     def address_book():
         try:

@@ -53,6 +53,7 @@ import {
 } from "@/lib/office-layout";
 import type { OfficeStreamStatus } from "@/lib/office";
 import { useOfficeStore, type OfficePanel } from "@/lib/office-store";
+import { useAppStore } from "@/lib/app-store";
 import { useMotion } from "@/lib/office-motion";
 import { SPRITE_ROLES, useSpriteStore, type SpriteLoadStatus } from "@/lib/office-sprites";
 
@@ -102,6 +103,7 @@ function PanelHeader({ title, onClose, children }: { title: string; onClose: () 
 }
 
 export function TopLeftHud() {
+  const isAdmin = useAppStore((state) => state.isAdmin);
   const exp = useOfficeStore((state) => state.exp);
   const agents = useOfficeStore((state) => state.agents);
   const agentStates = useOfficeStore((state) => state.agentStates);
@@ -110,7 +112,7 @@ export function TopLeftHud() {
   return (
     <div className={`${PANEL_CLASS} absolute top-3 left-3 z-[1000] px-3 py-2`}>
       <p className="text-[13px] font-extrabold tracking-wide">
-        NAJOMDOWA / MULTI-AGENT ORCHESTRATION PLATFORM <span className="text-sky-700">[ADMIN MODE]</span>
+        NAJOMDOWA / MULTI-AGENT ORCHESTRATION PLATFORM{isAdmin && <span className="text-sky-700"> [ADMIN MODE]</span>}
       </p>
       <div className="mt-1.5 flex items-center gap-2 text-[10px] text-slate-600">
         <span className="rounded border border-slate-300 bg-slate-50 px-1.5 py-px font-bold text-slate-800">LVL {level}</span>
@@ -448,6 +450,7 @@ const PANEL_TOOLS: { panel: OfficePanel; label: string; Icon: LucideIcon }[] = [
 
 // 사무실 메뉴: 햄버거 버튼을 누르면 위로 펼쳐지고, 항목을 고르거나 바깥을 누르면 접힌다.
 export function Dock() {
+  const isAdmin = useAppStore((state) => state.isAdmin);
   const viewMode = useOfficeStore((state) => state.viewMode);
   const setViewMode = useOfficeStore((state) => state.setViewMode);
   const panels = useOfficeStore((state) => state.panels);
@@ -496,10 +499,12 @@ export function Dock() {
                 {label}
               </button>
             ))}
-            <Link href="/admin/mail" className={TOOL_CLASS}>
-              <Mail className="size-4" aria-hidden="true" />
-              메일관리
-            </Link>
+            {isAdmin && (
+              <Link href="/admin/mail" className={TOOL_CLASS}>
+                <Mail className="size-4" aria-hidden="true" />
+                메일관리
+              </Link>
+            )}
             <a href={YOUTUBE_CHANNEL} target="_blank" rel="noopener noreferrer" onClick={pick(() => {})} className={TOOL_CLASS}>
               <Clapperboard className="size-4" aria-hidden="true" />
               유튜브

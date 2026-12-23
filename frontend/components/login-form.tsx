@@ -3,6 +3,7 @@
 import { useState } from "react"
 import type { FormEvent } from "react"
 import Image from "next/image"
+import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { cn } from "cn"
 
@@ -17,7 +18,7 @@ import {
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { API_BASE_URL } from "@/lib/api"
-import { useAppStore } from "@/lib/app-store"
+import { officePath, useAppStore } from "@/lib/app-store"
 import { startGoogleLogin } from "@/lib/google-login"
 
 type LoginErrorResponse = { detail?: string }
@@ -57,8 +58,9 @@ export function LoginForm({
         return
       }
 
-      login(payload.is_admin === true)
-      router.push("/")
+      const isAdmin = payload.is_admin === true
+      login(isAdmin)
+      router.push(officePath(isAdmin))
     } catch {
       setError("백엔드 로그인 서버에 연결할 수 없습니다.")
     } finally {
@@ -167,7 +169,7 @@ export function LoginForm({
                 </Button>
               </Field>
               <FieldDescription className="text-center">
-                Don&apos;t have an account? <a href="#">Sign up</a>
+                계정이 없으신가요? <Link href="/signup">회원가입하기</Link>
               </FieldDescription>
             </FieldGroup>
           </form>

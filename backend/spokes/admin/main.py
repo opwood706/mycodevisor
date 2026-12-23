@@ -5,7 +5,7 @@ from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
-from backend.shared.auth.adapter.inbound.api.v1.router.auth_router import create_admin_guard, create_auth_routers
+from backend.shared.auth.adapter.inbound.api.v1.router.auth_router import create_admin_guard, create_auth_routers, create_member_guard
 from backend.spokes.admin.mail.adapter.inbound.api.v1.router.mail_router import create_mail_router
 from backend.spokes.launcher.feature.controller.feature_controller import router as feature_router
 from backend.spokes.launcher.shortcut.adapter.inbound.api.v1.router.shortcut_router import create_shortcut_router
@@ -65,7 +65,8 @@ app.include_router(
 app.include_router(seoul_router)
 # 관리자 전용 API는 모두 같은 관리자 확인 함수를 쓴다. 로그인 안 함 401, 관리자 아님 403.
 require_admin = create_admin_guard(lambda: load_env_file(ENV_PATH))
-app.include_router(office_router, dependencies=[Depends(require_admin)])
+# 사무실은 3팀과 관리자가 함께 쓴다. 직원 변경은 계정마다 따로 저장된다.
+app.include_router(office_router, dependencies=[Depends(create_member_guard(lambda: load_env_file(ENV_PATH)))])
 
 
 

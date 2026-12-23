@@ -4,6 +4,7 @@ import { memo, useEffect, useRef, useState, type PointerEvent } from "react";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { canOpenPage, useAppStore } from "@/lib/app-store";
 import {
   BANNER,
   COLORS,
@@ -414,6 +415,7 @@ function AgentBubble({
   onEnterMeetingRoom: (agentId: string) => void;
 }) {
   const [sx, sy] = iso(pose.position.x, pose.position.y, pose.position.z);
+  const isAdmin = useAppStore((state) => state.isAdmin);
   const team = teamOf(agent.team);
   return (
     <g transform={`translate(${sx} ${sy})`}>
@@ -430,7 +432,7 @@ function AgentBubble({
                   ● {STATUS_LABELS[state.status]} · {state.task}
                 </p>
               )}
-              {selected && agent.href && (
+              {selected && agent.href && canOpenPage(agent.href, isAdmin) && (
                 <Button asChild size="sm" className="mt-2 w-full">
                   <Link href={agent.href}>
                     작업장 이동

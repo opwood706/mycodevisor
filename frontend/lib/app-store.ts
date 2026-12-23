@@ -10,6 +10,12 @@ type AppState = {
   setChatQuestion: (question: string) => void;
 };
 
+// 로그인한 뒤 들어갈 제1 사무실 주소. 관리자는 관리자모드 사무실로 간다.
+export const officePath = (isAdmin: boolean) => (isAdmin ? "/admin" : "/office");
+
+// /admin 페이지로 가는 링크는 관리자에게만 보여 준다.
+export const canOpenPage = (href: string, isAdmin: boolean) => isAdmin || !href.startsWith("/admin");
+
 export const useAppStore = create<AppState>((set) => ({
   loggedIn: false,
   isAdmin: false,

@@ -10,9 +10,10 @@ type AccessState = "checking" | "allowed" | "denied";
 
 const CHECK_TIMEOUT_MS = 10000;
 
-// /admin 아래 모든 페이지를 감싼다. 백엔드 /session이 관리자라고 답할 때만 내용을 그린다.
+// /admin 아래 모든 페이지와 /office를 감싼다. 백엔드 /session이 허용할 때만 내용을 그린다.
+// 기본은 관리자 전용이고, adminOnly={false}면 로그인이 허용된 3팀도 볼 수 있다.
 // 확인 중이거나, 로그인하지 않았거나, 관리자가 아니거나, 백엔드가 실패·무응답이면 내용을 그리지 않는다.
-export function AdminGuard({ children }: { children: React.ReactNode }) {
+export function AdminGuard({ children, adminOnly = true }: { children: React.ReactNode; adminOnly?: boolean }) {
   const [access, setAccess] = useState<AccessState>("checking");
 
   useEffect(() => {
@@ -29,7 +30,7 @@ export function AdminGuard({ children }: { children: React.ReactNode }) {
           signal: controller.signal,
         });
         const session: Partial<SessionResponse> = response.ok ? await response.json() : {};
-        allowed = session.authenticated === true && session.is_admin === true;
+        allowed = session.authenticated === true && (!adminOnly || session.is_admin === true);
       } catch {
         allowed = false;
       } finally {
@@ -43,7 +44,7 @@ export function AdminGuard({ children }: { children: React.ReactNode }) {
       clearTimeout(timer);
       controller.abort();
     };
-  }, []);
+  }, [adminOnly]);
 
   if (access === "allowed") return <>{children}</>;
 
@@ -51,15 +52,15 @@ export function AdminGuard({ children }: { children: React.ReactNode }) {
     <main className="flex min-h-svh flex-col items-center justify-center gap-4 px-6 text-center">
       {access === "checking" ? (
         <p role="status" className="text-sm text-muted-foreground">
-          관리자 권한 확인 중...
+          {adminOnly ? "관리자 권한 확인 중..." : "로그인 확인 중..."}
         </p>
       ) : (
         <>
           <p role="alert" className="text-sm font-medium text-destructive">
-            관리자만 볼 수 있는 페이지입니다.
+            {adminOnly ? "관리자만 볼 수 있는 페이지입니다." : "3팀으로 로그인해야 들어갈 수 있습니다."}
           </p>
           <Button asChild variant="outline">
-            <Link href="/">홈으로 가기</Link>
+            <Link href={adminOnly ? "/" : "/login"}>{adminOnly ? "홈으로 가기" : "로그인하기"}</Link>
           </Button>
         </>
       )}

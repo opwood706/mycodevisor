@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { useAppStore } from "@/lib/app-store";
+import { officePath, useAppStore } from "@/lib/app-store";
 import { finishGoogleLogin } from "@/lib/google-login";
 
 export function GoogleLoginCallback() {
@@ -26,7 +26,7 @@ export function GoogleLoginCallback() {
         return;
       }
       login(outcome.is_admin);
-      router.replace("/");
+      router.replace(officePath(outcome.is_admin));
     });
   }, [login, router]);
 

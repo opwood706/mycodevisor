@@ -8,7 +8,7 @@ type ListState =
   | { kind: "error"; message: string }
   | { kind: "loaded"; members: AddressBookMember[] };
 
-// 주소록 페이지의 회원 목록: 백엔드 /address-book이 돌려준 가입 회원 이메일을 그대로 보여 준다.
+// 주소록 페이지의 회원 목록: 백엔드 /address-book이 돌려준 등록 회원 이메일을 그대로 보여 준다.
 export function AddressBookList() {
   const [state, setState] = useState<ListState>({ kind: "loading" });
 
@@ -46,7 +46,7 @@ export function AddressBookList() {
       )}
       {state.kind === "loaded" &&
         (state.members.length === 0 ? (
-          <p className="mt-3 text-sm text-muted-foreground">가입한 회원이 없습니다.</p>
+          <p className="mt-3 text-sm text-muted-foreground">등록된 회원이 없습니다.</p>
         ) : (
           <ul className="mt-3 divide-y text-sm">
             {state.members.map((member) => (

@@ -4,6 +4,7 @@ import { Component, Suspense, useEffect, useMemo, useRef, useState, type Compone
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { canOpenPage, useAppStore } from "@/lib/app-store";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { Environment, Lightformer, Line, OrbitControls, RoundedBox, useAnimations, useGLTF } from "@react-three/drei";
 import * as THREE from "three";
@@ -1056,6 +1057,7 @@ function AgentBubble({
   onEnterMeetingRoom: (agentId: string) => void;
 }) {
   const state = useOfficeStore((store) => store.agentStates[agent.id]);
+  const isAdmin = useAppStore((state) => state.isAdmin);
   const team = teamOf(agent.team);
   return (
     <div ref={anchorRef(anchorsRef, `agent:${agent.id}`)} className="absolute top-0 left-0" style={HIDDEN_STYLE}>
@@ -1072,7 +1074,7 @@ function AgentBubble({
             ● {STATUS_LABELS[state.status]} · {state.task}
           </p>
         )}
-        {selected && agent.href && (
+        {selected && agent.href && canOpenPage(agent.href, isAdmin) && (
           <Button asChild size="sm" className="mt-2 w-full">
             <Link href={agent.href}>
               작업장 이동

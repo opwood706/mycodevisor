@@ -11,7 +11,7 @@ PER_PAGE = 1000
 
 
 class SupabaseMemberRepository(MemberDirectoryPort):
-    """Reads Supabase Auth users (auth.users) with the Admin API. Needs a secret key, never sent to the frontend."""
+    """Reads member emails from the Supabase users table (public.users). Needs a secret key, never sent to the frontend."""
 
     def list_members(self) -> list[MemberEntity]:
         supabase_url = os.getenv("SUPABASE_URL", "").strip().rstrip("/")
@@ -23,22 +23,21 @@ class SupabaseMemberRepository(MemberDirectoryPort):
             headers["Authorization"] = f"Bearer {secret_key}"
 
         members: list[MemberEntity] = []
-        page = 1
+        offset = 0
         while True:
-            request = urllib.request.Request(f"{supabase_url}/auth/v1/admin/users?page={page}&per_page={PER_PAGE}", headers=headers)
+            request = urllib.request.Request(f"{supabase_url}/rest/v1/users?select=email&order=id.asc&limit={PER_PAGE}&offset={offset}", headers=headers)
             try:
                 with urllib.request.urlopen(request, timeout=15) as response:
-                    payload = json.loads(response.read().decode("utf-8"))
+                    users = json.loads(response.read().decode("utf-8"))
             except urllib.error.HTTPError as exc:
                 if exc.code in (401, 403):
                     raise AddressBookError(503, "SUPABASE_SECRET_KEY가 올바르지 않아 주소록을 불러오지 못했습니다.")
                 raise AddressBookError(502, "Supabase에서 회원 목록을 불러오지 못했습니다.")
             except (urllib.error.URLError, TimeoutError, json.JSONDecodeError):
-                raise AddressBookError(502, "Supabase 인증 서버에 연결할 수 없습니다.")
-            users = payload.get("users") if isinstance(payload, dict) else None
+                raise AddressBookError(502, "Supabase에 연결할 수 없습니다.")
             if not isinstance(users, list):
                 raise AddressBookError(502, "Supabase에서 회원 목록을 불러오지 못했습니다.")
             members += [MemberEntity(email=user["email"]) for user in users if isinstance(user, dict) and isinstance(user.get("email"), str)]
             if len(users) < PER_PAGE:
                 return members
-            page += 1
+            offset += PER_PAGE
