@@ -418,7 +418,7 @@ function AgentBubble({
   pose: AgentPose;
   selected: boolean;
   zoom: number;
-  onEnterMeetingRoom: (agentId: string) => void;
+  onEnterMeetingRoom: () => void;
 }) {
   const [sx, sy] = iso(pose.position.x, pose.position.y, pose.position.z);
   const member = useOfficeStore((store) => memberOf(store.members, agent.id));
@@ -449,7 +449,7 @@ function AgentBubble({
                 </Button>
               )}
               {selected && (
-                <Button type="button" size="sm" variant="outline" className="mt-1.5 w-full" onClick={() => onEnterMeetingRoom(agent.id)}>
+                <Button type="button" size="sm" variant="outline" className="mt-1.5 w-full" onClick={onEnterMeetingRoom}>
                   {MEETING_ROOM_NAME} 이동
                   <ArrowRight aria-hidden="true" />
                 </Button>
@@ -510,7 +510,7 @@ function MovePath({ path, color }: { path: Point3[]; color: string }) {
   );
 }
 
-export function Office2D({ onEnterMeetingRoom }: { onEnterMeetingRoom: (agentId?: string) => void }) {
+export function Office2D({ onEnterMeetingRoom }: { onEnterMeetingRoom: () => void }) {
   const camera = useOfficeStore((state) => state.camera);
   const setCamera = useOfficeStore((state) => state.setCamera);
   const selectedAgentId = useOfficeStore((state) => state.selectedAgentId);

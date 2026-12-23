@@ -11,31 +11,45 @@ from backend.spokes.workspace.office.use_cases.interactors.office_member_interac
 
 def create_office_member_router(require_member: Callable[..., dict]) -> APIRouter:
     """main.py passes the member check in, because these APIs need to know who is signed in."""
-    router = APIRouter(prefix="/office/members")
+    router = APIRouter(prefix="/office")
 
     def member_interactors(
         user: dict = Depends(require_member), access_token: str | None = Cookie(default=None, alias=SESSION_COOKIE)
     ) -> OfficeMemberInteractors:
         return OfficeMemberInteractors(SupabaseOfficeRepository(access_token), user["id"], user["email"])
 
-    @router.get("", response_model=OfficeMembersSchema)  # 누가 어떤 직원을 골랐는지
+    @router.get("/members", response_model=OfficeMembersSchema)  # 누가 어떤 직원을 골랐는지
     def list_members(members: OfficeMemberInteractors = Depends(member_interactors)):
         try:
             return members.list_members()
         except OfficeStaffError as error:
             raise HTTPException(status_code=error.status_code, detail=error.detail)
 
-    @router.put("/me", response_model=OfficeMembersSchema)  # 내 직원을 고르거나 바꿈
+    @router.put("/members/me", response_model=OfficeMembersSchema)  # 내 직원을 고르거나 바꿈
     def select_agent(data: OfficeMemberInput, members: OfficeMemberInteractors = Depends(member_interactors)):
         try:
             return members.select_agent(data.agent_id)
         except OfficeStaffError as error:
             raise HTTPException(status_code=error.status_code, detail=error.detail)
 
-    @router.delete("/me", response_model=OfficeMembersSchema)  # 내 직원 선택을 풂
+    @router.delete("/members/me", response_model=OfficeMembersSchema)  # 내 직원 선택을 풂
     def clear_agent(members: OfficeMemberInteractors = Depends(member_interactors)):
         try:
             return members.clear_agent()
+        except OfficeStaffError as error:
+            raise HTTPException(status_code=error.status_code, detail=error.detail)
+
+    @router.post("/meeting", response_model=OfficeMembersSchema)  # 회의실에 들어오거나 머무름. 지금 회의실에 있는 사람을 돌려줌
+    def enter_meeting(members: OfficeMemberInteractors = Depends(member_interactors)):
+        try:
+            return members.enter_meeting()
+        except OfficeStaffError as error:
+            raise HTTPException(status_code=error.status_code, detail=error.detail)
+
+    @router.delete("/meeting", status_code=204)  # 회의실에서 나감
+    def leave_meeting(members: OfficeMemberInteractors = Depends(member_interactors)):
+        try:
+            members.leave_meeting()
         except OfficeStaffError as error:
             raise HTTPException(status_code=error.status_code, detail=error.detail)
 

@@ -1,4 +1,5 @@
 from abc import ABC, abstractmethod
+from datetime import datetime
 
 
 class OfficeRepositoryPort(ABC):
@@ -18,8 +19,13 @@ class OfficeRepositoryPort(ABC):
         """Delete one row. False if it does not exist."""
 
     @abstractmethod
-    def list_members(self) -> list[dict]:
-        """Every account's choice: user_id, agent_id, display_name."""
+    def list_members(self, in_meeting_since: datetime | None = None) -> list[dict]:
+        """Every account's choice: user_id, agent_id, display_name. With in_meeting_since, only accounts
+        seen in the meeting room at or after that time."""
+
+    @abstractmethod
+    def set_meeting_seen_at(self, user_id: str, seen_at: datetime | None) -> dict | None:
+        """Record when the account was last in the meeting room (None: it left). Returns its choice, or None if it has none."""
 
     @abstractmethod
     def save_member(self, values: dict) -> bool:

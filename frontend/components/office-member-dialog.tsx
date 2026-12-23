@@ -22,7 +22,7 @@ export function OfficeMemberDialog({ open, onClose }: { open: boolean; onClose: 
             </Button>
           </DialogClose>
         </div>
-        <DialogDescription className="mt-2 text-xs">한 명을 고르면 그 직원 이름표에 내 이름이 보입니다.</DialogDescription>
+        <DialogDescription className="mt-2 text-xs">한 명을 고르면 그 직원 이름표에 내 이름이 보이고, 그 직원으로 다목적 회의실에 들어갑니다.</DialogDescription>
         <MemberPicker />
       </DialogContent>
     </Dialog>

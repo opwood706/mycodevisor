@@ -74,6 +74,6 @@ class OfficeMember(BaseModel):
 
 
 class OfficeMembersSchema(BaseModel):
-    """Response of every /office/members API."""
+    """Response of every /office/members API, and of POST /office/meeting (only members in the meeting room)."""
 
     members: list[OfficeMember]

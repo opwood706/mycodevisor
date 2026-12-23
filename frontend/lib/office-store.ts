@@ -18,6 +18,7 @@ type OfficeState = {
   agents: Agent[];
   // 계정마다 고른 직원
   members: OfficeMember[];
+  memberDialogOpen: boolean; // 직원 선택 창
   selectedAgentId: string;
   // 선택한 직원 말풍선이 열려 있는지. 직원을 누르면 열리고 빈 곳을 누르면 닫힌다(선택은 HUD 패널용으로 유지).
   bubbleOpen: boolean;
@@ -41,6 +42,7 @@ type OfficeState = {
   applyEvent: (event: OfficeEvent) => void;
   applyStaff: (staff: OfficeStaff) => void;
   applyMembers: (members: OfficeMembers) => void;
+  setMemberDialogOpen: (memberDialogOpen: boolean) => void;
   setStreamStatus: (streamStatus: OfficeStreamStatus) => void;
 };
 
@@ -51,6 +53,7 @@ export const useOfficeStore = create<OfficeState>((set, get) => ({
   viewMode: "3d",
   agents: AGENTS,
   members: [],
+  memberDialogOpen: false,
   selectedAgentId: AGENTS[0].id,
   bubbleOpen: false,
   panels: { skillTree: true, agents: true, minimap: true, console: false, sprites: false },
@@ -94,5 +97,6 @@ export const useOfficeStore = create<OfficeState>((set, get) => ({
     );
   },
   applyMembers: ({ members }) => set({ members }),
+  setMemberDialogOpen: (memberDialogOpen) => set({ memberDialogOpen }),
   setStreamStatus: (streamStatus) => set({ streamStatus }),
 }));

@@ -1,4 +1,5 @@
 import os
+from datetime import datetime
 
 import httpx
 
@@ -24,8 +25,17 @@ class SupabaseOfficeRepository(OfficeRepositoryPort):
     def delete_row(self, agent_id: str) -> bool:
         return bool(self._request("DELETE", "office_agents", params={"agent_id": f"eq.{agent_id}", "select": STAFF_FIELDS}))
 
-    def list_members(self) -> list[dict]:
-        return self._request("GET", "office_members", params={"select": MEMBER_FIELDS}) or []
+    def list_members(self, in_meeting_since: datetime | None = None) -> list[dict]:
+        params = {"select": MEMBER_FIELDS}
+        if in_meeting_since:
+            params["meeting_seen_at"] = f"gte.{in_meeting_since.isoformat()}"
+        return self._request("GET", "office_members", params=params) or []
+
+    def set_meeting_seen_at(self, user_id: str, seen_at: datetime | None) -> dict | None:
+        params = {"user_id": f"eq.{user_id}", "select": MEMBER_FIELDS}
+        values = {"meeting_seen_at": seen_at.isoformat() if seen_at else None}
+        rows = self._request("PATCH", "office_members", params=params, json=values)
+        return rows[0] if rows else None
 
     def save_member(self, values: dict) -> bool:
         params = {"select": MEMBER_FIELDS, "on_conflict": "user_id"} # 이미 고른 계정이면 그 행을 바꾼다.

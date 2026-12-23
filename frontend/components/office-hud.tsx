@@ -459,7 +459,8 @@ export function Dock() {
   const togglePanel = useOfficeStore((state) => state.togglePanel);
   const [menuOpen, setMenuOpen] = useState(false);
   const [staffOpen, setStaffOpen] = useState(false);
-  const [memberOpen, setMemberOpen] = useState(false);
+  const memberDialogOpen = useOfficeStore((state) => state.memberDialogOpen);
+  const setMemberDialogOpen = useOfficeStore((state) => state.setMemberDialogOpen);
   const pick = (action: () => void) => () => {
     action();
     setMenuOpen(false);
@@ -492,7 +493,7 @@ export function Dock() {
                 </button>
               ))}
             </div>
-            <button type="button" onClick={pick(() => setMemberOpen(true))} className={TOOL_CLASS}>
+            <button type="button" onClick={pick(() => setMemberDialogOpen(true))} className={TOOL_CLASS}>
               <UserRoundCheck className="size-4" aria-hidden="true" />
               직원 선택
             </button>
@@ -521,7 +522,7 @@ export function Dock() {
           </nav>
         </PopoverContent>
       </Popover>
-      <OfficeMemberDialog open={memberOpen} onClose={() => setMemberOpen(false)} />
+      <OfficeMemberDialog open={memberDialogOpen} onClose={() => setMemberDialogOpen(false)} />
       {isAdmin && <OfficeStaffDialog open={staffOpen} onClose={() => setStaffOpen(false)} />}
     </>
   );

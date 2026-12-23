@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import { Office2D } from "@/components/office-2d";
 import { AgentsPanel, ConsolePanel, Dock, SkillTreePanel, SpritesPanel, TopLeftHud, TopRightHud } from "@/components/office-hud";
 import { fetchMembers, fetchOfficeSnapshot, fetchStaff, subscribeOfficeEvents } from "@/lib/office";
+import { agentById } from "@/lib/office-layout";
 import { useOfficeStore } from "@/lib/office-store";
 import { useSpriteStore } from "@/lib/office-sprites";
 import { setMotionStatusSource, subscribeMotion } from "@/lib/office-motion";
@@ -47,9 +48,13 @@ export function AdminOffice() {
   const viewMode = useOfficeStore((state) => state.viewMode);
   const panels = useOfficeStore((state) => state.panels);
   // 회의실은 주소(URL)를 따로 두지 않아 관리자 페이지의 문으로만 들어갈 수 있다.
-  // 말풍선 버튼으로 들어가면 그 직원만 함께 들어가고(agentId), 문으로 들어가면 빈 회의실이다.
-  const [meeting, setMeeting] = useState<{ agentId?: string } | null>(null);
-  const enterMeetingRoom = (agentId?: string) => setMeeting({ agentId });
+  // 문이나 말풍선 버튼 어느 쪽으로 들어가도 내가 고른 직원으로 들어간다. 고르지 않았으면 직원 선택 창을 연다.
+  const [inMeeting, setInMeeting] = useState(false);
+  const enterMeetingRoom = () => {
+    const { agents, members, setMemberDialogOpen } = useOfficeStore.getState();
+    if (members.some((member) => member.is_me && agentById(agents, member.agent_id))) setInMeeting(true);
+    else setMemberDialogOpen(true);
+  };
   useOfficeStream();
   // 직원 이동 시뮬레이션: 백엔드 상태를 따르게 연결하고, 화면이 열려 있는 동안 프레임 루프를 돌린다(3D 뷰도 이 루프를 읽는다).
   useEffect(() => {
@@ -67,10 +72,10 @@ export function AdminOffice() {
     if (Object.values(status).every((value) => value === "idle")) loadSprites(false);
   }, []);
 
-  if (meeting) {
+  if (inMeeting) {
     return (
       <div className="h-svh pt-[76px]">
-        <MeetingRoom agentId={meeting.agentId} onExit={() => setMeeting(null)} />
+        <MeetingRoom onExit={() => setInMeeting(false)} />
       </div>
     );
   }

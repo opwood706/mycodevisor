@@ -75,6 +75,11 @@ export const selectMyAgent = (agentId: string) =>
   requestOffice<OfficeMembers>("/members/me", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ agent_id: agentId }) });
 export const clearMyAgent = () => requestOffice<OfficeMembers>("/members/me", { method: "DELETE" });
 
+// 다목적 회의실: 들어온 뒤 계속 enterMeeting을 불러야 참석자로 남는다. 지금 회의실에 있는 사람만 돌려준다.
+export const enterMeeting = () => requestOffice<OfficeMembers>("/meeting", { method: "POST" });
+// 응답 본문이 없고, 실패해도 백엔드가 시간이 지나면 퇴장으로 처리하므로 결과를 확인하지 않는다.
+export const leaveMeeting = () => fetch(`${API_BASE_URL}/office/meeting`, { method: "DELETE", credentials: "include" });
+
 // GET /office/events (Server-Sent Events) 구독. 반환한 함수로 연결을 닫는다.
 export function subscribeOfficeEvents(onEvent: (event: OfficeEvent) => void, onStatus: (status: OfficeStreamStatus) => void): () => void {
   const source = new EventSource(`${API_BASE_URL}/office/events`, { withCredentials: true }); // 로그인이 필요한 API라 세션 쿠키를 보낸다.

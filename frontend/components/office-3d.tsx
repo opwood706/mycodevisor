@@ -1055,7 +1055,7 @@ function AgentBubble({
   agent: Agent;
   selected: boolean;
   anchorsRef: AnchorsRef;
-  onEnterMeetingRoom: (agentId: string) => void;
+  onEnterMeetingRoom: () => void;
 }) {
   const state = useOfficeStore((store) => store.agentStates[agent.id]);
   const member = useOfficeStore((store) => memberOf(store.members, agent.id));
@@ -1086,7 +1086,7 @@ function AgentBubble({
           </Button>
         )}
         {selected && (
-          <Button type="button" size="sm" variant="outline" className="mt-1.5 w-full" onClick={() => onEnterMeetingRoom(agent.id)}>
+          <Button type="button" size="sm" variant="outline" className="mt-1.5 w-full" onClick={onEnterMeetingRoom}>
             {MEETING_ROOM_NAME} 이동
             <ArrowRight aria-hidden="true" />
           </Button>
@@ -1098,7 +1098,7 @@ function AgentBubble({
 }
 
 // 원근 카메라는 공유 카메라(목표점 + zoom)에서 VIEW_DIRECTION 방향으로 떨어진 곳에서 시작한다.
-export function Office3D({ onEnterMeetingRoom }: { onEnterMeetingRoom: (agentId?: string) => void }) {
+export function Office3D({ onEnterMeetingRoom }: { onEnterMeetingRoom: () => void }) {
   // .glb 직원 모델 목록을 한 번 읽는다(없으면 기본 캐릭터).
   useEffect(() => {
     useModelStore.getState().loadManifest();
