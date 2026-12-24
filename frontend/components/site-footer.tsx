@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { NotebookPen, Sparkles } from "lucide-react";
+import { CodeXml, GraduationCap, NotebookPen, Sparkles } from "lucide-react";
 import logo from "@/app/apple-icon.png";
 import {
   AwsIcon,
@@ -24,7 +24,7 @@ import {
 import { FooterEmail } from "@/components/footer-email";
 
 const SOCIAL_ICON_CLASS =
-  "flex size-10 items-center justify-center rounded-xl text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-foreground";
+  "flex size-10 items-center justify-center rounded-xl text-brand-indigo transition-colors hover:bg-white hover:text-brand-navy dark:text-brand-sky dark:hover:bg-white/10 dark:hover:text-white";
 
 const SOCIAL_LINKS = [
   {
@@ -83,22 +83,38 @@ const DEV_TOOL_LINKS = [
 ] as const;
 
 const FOOTER_SECTIONS = [
-  { title: "학습", links: LEARNING_LINKS },
-  { title: "개발 도구", links: DEV_TOOL_LINKS },
-  { title: "AI 도구", links: AI_TOOL_LINKS },
+  { title: "학습", TitleIcon: GraduationCap, links: LEARNING_LINKS },
+  { title: "개발 도구", TitleIcon: CodeXml, links: DEV_TOOL_LINKS },
+  { title: "AI 도구", TitleIcon: Sparkles, links: AI_TOOL_LINKS },
 ] as const;
+
+// 위쪽은 본문과 이어지는 물결, 아래쪽은 브랜드 색 물결. 장식이라 글자 뒤에 깔린다.
+function FooterWaves() {
+  return (
+    <>
+      <svg viewBox="0 0 1440 48" preserveAspectRatio="none" aria-hidden="true" className="absolute inset-x-0 top-0 h-6 w-full fill-background">
+        <path d="M0 0H1440V20C1200 56 960 40 720 20S240-8 0 28Z" />
+      </svg>
+      <svg viewBox="0 0 1440 120" preserveAspectRatio="none" aria-hidden="true" className="absolute inset-x-0 bottom-0 h-20 w-full">
+        <path d="M0 40C240 0 420 90 720 80S1200 10 1440 50V120H0Z" className="fill-brand-sky/50" />
+        <path d="M0 80C260 40 480 116 760 104S1220 50 1440 84V120H0Z" className="fill-brand-blue/70" />
+      </svg>
+    </>
+  );
+}
 
 export function SiteFooter() {
   return (
-    <footer className="border-t border-neutral-200 bg-card px-6 py-12 text-neutral-900">
-      <div className="mx-auto grid w-full max-w-6xl grid-cols-2 gap-x-8 gap-y-10 md:grid-cols-[2fr_1fr_1fr_1fr]">
+    <footer className="relative overflow-hidden bg-brand-ice px-6 pt-16 pb-24 text-brand-navy dark:bg-brand-navy dark:text-brand-ice">
+      <FooterWaves />
+      <div className="relative mx-auto grid w-full max-w-6xl grid-cols-2 gap-x-8 gap-y-10 md:grid-cols-[2fr_1fr_1fr_1fr]">
         <div className="col-span-2 md:col-span-1">
           <div className="flex items-center gap-3">
-            <Image src={logo} alt="" width={40} height={40} />
+            <Image src={logo} alt="" width={40} height={40} className="rounded-xl" />
             <span className="text-xl font-bold">Najomdowa</span>
           </div>
           <p className="mt-5 text-sm font-semibold">Your AI Assistant</p>
-          <p className="mt-1 text-sm text-neutral-500">나의 AI 비서</p>
+          <p className="mt-1 text-sm text-brand-indigo dark:text-brand-sky">나의 AI 비서</p>
           <nav aria-label="소셜 링크" className="mt-4 -ml-2 flex gap-1">
             {SOCIAL_LINKS.map(({ label, href, Icon }) => (
               <a
@@ -115,12 +131,15 @@ export function SiteFooter() {
             ))}
             <FooterEmail className={SOCIAL_ICON_CLASS} />
           </nav>
-          <p className="mt-6 text-xs text-neutral-500">© Najomdowa</p>
+          <p className="mt-6 text-xs text-brand-indigo dark:text-brand-sky">© Najomdowa</p>
         </div>
 
-        {FOOTER_SECTIONS.map(({ title, links }) => (
+        {FOOTER_SECTIONS.map(({ title, TitleIcon, links }) => (
           <nav key={title} aria-label={title}>
-            <h2 className="text-sm font-bold">{title}</h2>
+            <h2 className="flex items-center gap-2 text-sm font-bold">
+              <TitleIcon className="size-5 text-brand-blue dark:text-brand-glow" aria-hidden="true" />
+              {title}
+            </h2>
             <ul className="mt-4 flex flex-col gap-4">
               {links.map(({ label, href, Icon, color }) => (
                 <li key={href}>
@@ -128,7 +147,7 @@ export function SiteFooter() {
                     href={href}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex w-fit items-center gap-2 text-sm text-neutral-500 transition-colors hover:text-foreground"
+                    className="flex w-fit items-center gap-2 text-sm text-brand-indigo transition-colors hover:text-brand-navy hover:underline dark:text-brand-sky dark:hover:text-white"
                   >
                     <Icon className={`size-5 shrink-0 ${color}`} aria-hidden="true" />
                     <span>{label}</span>

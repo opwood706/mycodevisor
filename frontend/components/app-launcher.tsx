@@ -21,16 +21,16 @@ export function AppLauncher() {
   const isAdmin = useAppStore((state) => state.isAdmin);
   const loggedIn = useAppStore((state) => state.loggedIn);
   // 관리자모드는 관리자에게만, 제1 사무실은 로그인한 3팀에게만 보여 준다(관리자는 관리자모드로 같은 사무실에 들어간다).
-  // 채팅은 준비되기 전까지 숨긴다.
+  // 채팅은 준비되기 전까지 "준비 중"을 함께 보여 준다.
   const apps = APPS.filter((app) =>
-    app.href === "/chat" ? CHAT_READY : "adminOnly" in app ? isAdmin : "memberOnly" in app ? loggedIn && !isAdmin : true,
+    "adminOnly" in app ? isAdmin : "memberOnly" in app ? loggedIn && !isAdmin : true,
   );
 
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button type="button" variant="ghost" aria-label="앱 런처" title="앱 런처" className="size-9 rounded-full p-0">
-          <Grip className="size-5 text-neutral-600" aria-hidden="true" />
+        <Button type="button" variant="ghost" aria-label="앱 런처" title="앱 런처" className="size-9 rounded-full p-0 text-white hover:bg-white/10 hover:text-white aria-expanded:bg-white/10 aria-expanded:text-white dark:hover:bg-white/10">
+          <Grip className="size-5" aria-hidden="true" />
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" sideOffset={8} aria-label="앱 런처" className="rounded-2xl p-3">
@@ -42,7 +42,10 @@ export function AppLauncher() {
                 className="flex flex-col items-center gap-2 rounded-xl px-1 py-3 text-center text-xs break-keep transition-colors hover:bg-neutral-100"
               >
                 <Icon className={`size-6 ${color}`} aria-hidden="true" />
-                <span>{label}</span>
+                <span>
+                  {label}
+                  {href === "/chat" && !CHAT_READY && <span className="block text-[11px] text-muted-foreground">준비 중</span>}
+                </span>
               </Link>
             </PopoverClose>
           ))}

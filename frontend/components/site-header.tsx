@@ -3,11 +3,24 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { FileSpreadsheet, House, MessageCircle, Moon, Sparkles, Sun } from "lucide-react";
 import { AppLauncher } from "@/components/app-launcher";
 import { AssistantIcon } from "@/components/brand-icons";
 import { Button } from "@/components/ui/button";
 import { API_BASE_URL } from "@/lib/api";
 import { useAppStore } from "@/lib/app-store";
+import { CHAT_READY } from "@/lib/chat-status";
+
+// 넓은 화면에서만 보인다. 좁은 화면에서는 같은 메뉴를 앱 런처로 연다.
+const NAV_ITEMS = [
+  { label: "홈", href: "/", Icon: House },
+  { label: "채팅", href: "/chat", Icon: MessageCircle },
+  { label: "사주풀이", href: "/saju", Icon: Sparkles },
+  { label: "피처작업", href: "/feature-work", Icon: FileSpreadsheet },
+] as const;
+
+const HEADER_BUTTON_CLASS =
+  "h-9 rounded-full border-white/30 bg-white/10 px-4 text-sm font-medium text-white hover:bg-white/20 hover:text-white dark:border-white/30 dark:bg-white/10 dark:hover:bg-white/20";
 
 type SessionResponse = { authenticated: boolean; is_admin: boolean };
 
@@ -58,14 +71,33 @@ export function SiteHeader() {
   }
 
   return (
-    <header className="fixed inset-x-0 top-0 z-40 flex items-center justify-end gap-3 bg-background py-5 px-6">
+    <header className="fixed inset-x-0 top-0 z-40 flex items-center gap-2 bg-brand-navy px-4 py-5 text-white sm:gap-3 sm:px-6">
+      <Link href="/" aria-label="Najomdowa 홈" className="flex h-9 shrink-0 items-center gap-2 rounded-md">
+        <AssistantIcon aria-hidden="true" className="size-8 text-brand-glow [&_circle]:fill-white" />
+        <span className="hidden text-lg font-semibold tracking-tight sm:inline">Najomdowa.com</span>
+      </Link>
+      <nav aria-label="주요 메뉴" className="ml-8 hidden gap-1 min-[1200px]:flex">
+        {NAV_ITEMS.map(({ label, href, Icon }) => (
+          <Link
+            key={href}
+            href={href}
+            aria-current={pathname === href ? "page" : undefined}
+            className="flex h-9 items-center gap-2 rounded-full px-4 text-sm font-medium transition-colors hover:bg-white/10 aria-[current=page]:bg-brand-sky aria-[current=page]:text-brand-navy"
+          >
+            <Icon className="size-4" aria-hidden="true" />
+            {label}
+            {href === "/chat" && !CHAT_READY && <span className="text-xs opacity-80">준비 중</span>}
+          </Link>
+        ))}
+      </nav>
+      <span aria-hidden="true" className="flex-1" />
       {logoutError && (
-        <p role="alert" className="text-sm font-medium text-destructive">
+        <p role="alert" className="text-sm font-medium text-red-300">
           {logoutError}
         </p>
       )}
       {pathname !== "/" && (
-        <Button asChild variant="outline" className="h-9 rounded-md px-4 text-sm font-medium">
+        <Button asChild variant="outline" className={`${HEADER_BUTTON_CLASS} min-[1200px]:hidden`}>
           <Link href="/">Home</Link>
         </Button>
       )}
@@ -73,7 +105,7 @@ export function SiteHeader() {
         <Button
           type="button"
           variant="outline"
-          className="h-9 rounded-md px-4 text-sm font-medium"
+          className={HEADER_BUTTON_CLASS}
           onClick={handleLogout}
         >
           log-out
@@ -81,7 +113,7 @@ export function SiteHeader() {
       ) : (
         <Button
           asChild
-          className="h-9 rounded-md bg-blue-600 px-5 text-sm font-medium text-white hover:bg-blue-700"
+          className="h-9 rounded-full bg-brand-blue px-5 text-sm font-medium text-white hover:bg-blue-700"
         >
           <Link href="/login">log-in</Link>
         </Button>
@@ -92,10 +124,11 @@ export function SiteHeader() {
         variant="ghost"
         aria-label="라이트/다크 모드 전환"
         title="라이트/다크 모드 전환"
-        className="size-9 p-0 text-[#3F6BF2] hover:bg-transparent hover:text-[#3F6BF2] hover:opacity-80 dark:text-[#FBBF24] dark:hover:bg-transparent dark:hover:text-[#FBBF24]"
+        className="size-9 rounded-full p-0 text-white hover:bg-white/10 hover:text-white dark:text-[#FBBF24] dark:hover:bg-white/10 dark:hover:text-[#FBBF24]"
         onClick={toggleTheme}
       >
-        <AssistantIcon className="size-9" aria-hidden="true" />
+        <Moon className="size-5 dark:hidden" aria-hidden="true" />
+        <Sun className="hidden size-5 dark:block" aria-hidden="true" />
       </Button>
     </header>
   );
