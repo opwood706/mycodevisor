@@ -2,6 +2,8 @@ import Link from "next/link";
 import { House } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Chat } from "@/components/chat";
+import { ChatNotice } from "@/components/chat-notice";
+import { CHAT_READY } from "@/lib/chat-status";
 
 export default function ChatPage() {
   return (
@@ -15,7 +17,7 @@ export default function ChatPage() {
         </Button>
       </div>
       <h1 className="my-4 text-2xl font-bold">mycodevisor</h1>
-      <Chat />
+      {CHAT_READY ? <Chat /> : <ChatNotice />}
     </main>
   );
 }

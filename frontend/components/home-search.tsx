@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAppStore } from "@/lib/app-store";
+import { CHAT_READY } from "@/lib/chat-status";
 
 export function HomeSearch() {
   const router = useRouter();
@@ -12,7 +13,7 @@ export function HomeSearch() {
   const setChatQuestion = useAppStore((state) => state.setChatQuestion);
   const [query, setQuery] = useState("");
 
-  if (!loggedIn) return null;
+  if (!loggedIn || !CHAT_READY) return null; // 질문을 받을 채팅이 준비되기 전에는 숨긴다.
 
   return (
     <div className="mb-6 flex w-full max-w-2xl items-center gap-3 rounded-full border border-neutral-300 bg-background px-4 py-2 shadow-xs">
