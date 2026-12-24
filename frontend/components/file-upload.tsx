@@ -52,7 +52,7 @@ async function postFile<T>(
     const response = await fetch(`${API_BASE_URL}${path}?file_name=${encodeURIComponent(file.name)}`, {
       method: "POST",
       headers: { "Content-Type": contentType },
-      credentials: "include", // 저장은 로그인이 필요하므로 세션 쿠키를 보낸다.
+      credentials: "include", // 미리보기와 저장은 로그인이 필요하므로 세션 쿠키를 보낸다.
       body: file,
     });
     if (!response.ok) {

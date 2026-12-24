@@ -7,7 +7,7 @@ from pydantic import BaseModel
 
 from backend.shared.auth.adapter.inbound.api.v1.router.auth_router import create_admin_guard, create_auth_routers, create_member_guard
 from backend.spokes.admin.mail.adapter.inbound.api.v1.router.mail_router import create_mail_router
-from backend.spokes.launcher.feature.controller.feature_controller import file_save_router
+from backend.spokes.launcher.feature.controller.feature_controller import file_router
 from backend.spokes.launcher.feature.controller.feature_controller import router as feature_router
 from backend.spokes.launcher.shortcut.adapter.inbound.api.v1.router.shortcut_router import create_shortcut_router
 from backend.spokes.launcher.shortcut.adapter.outbound.repositories.supabase_shortcut_repository import SupabaseShortcutRepository
@@ -71,8 +71,8 @@ require_admin = create_admin_guard(lambda: load_env_file(ENV_PATH))
 # 사무실은 3팀과 관리자가 함께 쓴다. 직원 추가·삭제·복원은 관리자만 할 수 있다.
 require_member = create_member_guard(lambda: load_env_file(ENV_PATH))
 app.include_router(office_router, dependencies=[Depends(require_member)])
-# 피처작업 파일 저장도 로그인한 회원만 할 수 있다. 저장하지 않는 미리보기는 공개다.
-app.include_router(file_save_router, dependencies=[Depends(require_member)])
+# 피처작업 파일 미리보기와 저장도 로그인한 회원만 할 수 있다.
+app.include_router(file_router, dependencies=[Depends(require_member)])
 app.include_router(create_office_member_router(require_member))
 app.include_router(staff_admin_router, dependencies=[Depends(require_admin)])
 
