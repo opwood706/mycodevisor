@@ -1,7 +1,7 @@
 -- office_agents.sql을 실행한 뒤 Supabase SQL Editor에서 한 번 실행한다. 다시 실행해도 된다.
 -- 제1 사무실 직원 목록을 관리자가 정한 목록 하나로 공유한다. 조회는 로그인한 사용자 모두, 추가·삭제는 관리자만 한다.
 -- 기존 office_agents 행은 지우지 않는다. 관리자가 아닌 계정이 저장한 행은 보이지 않게 될 뿐이다.
--- 실행 전에 아래 admin_email의 값을 Vercel ADMIN_EMAILS에 있는 관리자 이메일로 바꾼다.
+-- 실행 전에 아래 admin_email의 값을 Vercel ADMIN_EMAILS에 있는 관리자 이메일로 바꾼다. 바꾼 내용은 SQL Editor에서만 쓰고 이 파일에는 저장하지 않는다(공개 저장소).
 begin;
 
 create table if not exists public.office_admins (
@@ -19,7 +19,7 @@ create policy "select office admins" on public.office_admins
 -- 직원 목록의 주인은 한 명만 둔다. 이메일이 틀리면 아무것도 바꾸지 않고 멈춘다.
 do $$
 declare
-  admin_email text := 'opwood98@gmail.com'
+  admin_email text := '관리자-이메일을-여기에-입력';
   admin_id uuid;
 begin
   select id into admin_id from auth.users where lower(email) = lower(trim(admin_email));
