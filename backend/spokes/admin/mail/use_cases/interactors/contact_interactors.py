@@ -6,14 +6,16 @@ from backend.spokes.admin.mail.domain.constants.mail_constants import ALLOWED_TY
 from backend.spokes.admin.mail.domain.entities.mail_entity import MailAttachment, MailEntity
 from backend.spokes.admin.mail.domain.entities.mail_error import MailInvalidError
 from backend.spokes.admin.mail.use_cases.dtos.contact_input_dto import ContactInputDto
+from backend.spokes.admin.mail.use_cases.interactors.contact_limiter import ContactLimiter
 from backend.spokes.admin.mail.use_cases.ports.output.mail_sender_port import MailSenderPort
 
 
 class ContactInteractors:
-    def __init__(self, sender: MailSenderPort):
+    def __init__(self, sender: MailSenderPort, limiter: ContactLimiter):
         self.sender = sender
+        self.limiter = limiter
 
-    def send(self, contact: ContactInputDto) -> None:
+    def send(self, contact: ContactInputDto, client_ip: str) -> None:
         """Send the website contact form to RECIPIENT."""
         self.sender.ensure_configured()
 
@@ -35,6 +37,7 @@ class ContactInteractors:
                 MailAttachment(filename=file_name, content=base64.b64encode(data).decode(), content_type=ALLOWED_TYPES[extension])
             )
 
+        self.limiter.check(client_ip)  # 잘못된 첨부로 거절된 요청은 횟수에 넣지 않는다.
         self.sender.send(
             MailEntity(
                 to=[RECIPIENT],

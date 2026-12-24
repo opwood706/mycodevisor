@@ -1,6 +1,6 @@
 from collections.abc import Callable
 
-from fastapi import APIRouter, Cookie, Depends, HTTPException
+from fastapi import APIRouter, Cookie, Depends, HTTPException, Request
 
 from backend.shared.auth.domain.constants.auth_constants import SESSION_COOKIE
 
@@ -16,6 +16,7 @@ from backend.spokes.admin.mail.use_cases.dtos.contact_input_dto import ContactAt
 from backend.spokes.admin.mail.use_cases.dtos.send_email_input_dto import SendEmailInputDto
 from backend.spokes.admin.mail.use_cases.interactors.address_book_interactors import AddressBookInteractors
 from backend.spokes.admin.mail.use_cases.interactors.contact_interactors import ContactInteractors
+from backend.spokes.admin.mail.use_cases.interactors.contact_limiter import ContactLimiter
 from backend.spokes.admin.mail.use_cases.interactors.send_email_interactors import SendEmailInteractors
 
 # 엔드포인트마다 기존 응답 문구를 그대로 유지한다 (프론트가 detail을 화면에 보여 준다).
@@ -36,21 +37,28 @@ def to_http_error(error: Exception, messages: dict) -> HTTPException:
     return HTTPException(status_code=status_code, detail=detail)
 
 
+def client_ip_of(request: Request) -> str:
+    """The visitor's IP. Vercel overwrites X-Forwarded-For, so a visitor cannot forge it there. Run elsewhere, it can be forged."""
+    forwarded = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+    return forwarded or (request.client.host if request.client else "unknown")
+
+
 def create_mail_router(verify_session: Callable[[str], dict]) -> APIRouter:
     """main.py passes its Supabase session check in, so this module does not import main.py."""
     router = APIRouter()
     sender = ResendMailRepository()
+    contact_limiter = ContactLimiter()
     session = CallableSessionVerifier(verify_session)
 
     @router.post("/contact", response_model=ContactResult)  # 메일 보내기 양식을 dowadream@najomdowa.com으로 보냄
-    def send_contact(contact: ContactSchema):
+    def send_contact(contact: ContactSchema, request: Request):
         dto = ContactInputDto(
             reply_email=contact.reply_email,
             message=contact.message,
             attachments=[ContactAttachmentDto(a.file_name, a.content_type, a.data_base64) for a in contact.attachments],
         )
         try:
-            ContactInteractors(sender).send(dto)
+            ContactInteractors(sender, contact_limiter).send(dto, client_ip_of(request))
         except (MailInvalidError, MailNotConfiguredError, MailSendFailedError) as error:
             raise to_http_error(error, CONTACT_MESSAGES)
         return ContactResult(sent=True)
