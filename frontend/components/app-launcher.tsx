@@ -6,6 +6,7 @@ import { FeatureWorkIcon } from "@/components/brand-icons";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverClose, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useAppStore } from "@/lib/app-store";
+import { CHAT_READY } from "@/lib/chat-status";
 
 const APPS = [
   { label: "홈", href: "/", Icon: House, color: "text-blue-600" },
@@ -20,7 +21,10 @@ export function AppLauncher() {
   const isAdmin = useAppStore((state) => state.isAdmin);
   const loggedIn = useAppStore((state) => state.loggedIn);
   // 관리자모드는 관리자에게만, 제1 사무실은 로그인한 3팀에게만 보여 준다(관리자는 관리자모드로 같은 사무실에 들어간다).
-  const apps = APPS.filter((app) => ("adminOnly" in app ? isAdmin : "memberOnly" in app ? loggedIn && !isAdmin : true));
+  // 채팅은 준비되기 전까지 숨긴다.
+  const apps = APPS.filter((app) =>
+    app.href === "/chat" ? CHAT_READY : "adminOnly" in app ? isAdmin : "memberOnly" in app ? loggedIn && !isAdmin : true,
+  );
 
   return (
     <Popover>
