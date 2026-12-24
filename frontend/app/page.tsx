@@ -78,11 +78,6 @@ export default function HomePage() {
               <span>타이타닉</span>
             </Link>
 
-            <Link href="/saju" aria-label="사주풀이 페이지로 이동" className={SHORTCUT_CLASS}>
-              <Image src="/saju.png" alt="현대사주" width={56} height={56} className={SHORTCUT_IMAGE_CLASS} />
-              <span>사주풀이</span>
-            </Link>
-
             <Link href="/seoul" aria-label="서울 CCTV 페이지로 이동" className={SHORTCUT_CLASS}>
               <Image src="/seoul-cctv-icon.png" alt="CCTV가 비추는 순찰차" width={56} height={56} className="size-14 rounded-2xl border border-border object-cover" />
               <span>서울 CCTV</span>

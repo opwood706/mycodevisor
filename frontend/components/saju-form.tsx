@@ -9,7 +9,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
-import { SAJU_API_URL } from "@/lib/api";
+import { PERSONA_API_URL } from "@/lib/api";
 
 type Pillar = {
   name: string;
@@ -70,7 +70,7 @@ export function SajuForm({ header }: { header: ReactNode }) {
     setLoading(true);
 
     try {
-      const response = await fetch(`${SAJU_API_URL}/saju`, {
+      const response = await fetch(`${PERSONA_API_URL}/saju`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -90,7 +90,7 @@ export function SajuForm({ header }: { header: ReactNode }) {
       setActiveId("pillars");
       setTocOpen(true);
     } catch {
-      setError("사주 API 서버에 연결할 수 없습니다.");
+      setError("페르소나 API 서버에 연결할 수 없습니다.");
     } finally {
       setLoading(false);
     }

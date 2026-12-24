@@ -1,20 +1,21 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { RotateCcw, X } from "lucide-react";
+import { Pencil, RotateCcw, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import { addStaff, fetchStaff, removeStaff, restoreStaff, type OfficeStaff } from "@/lib/office";
-import { AGENTS, SPARE_SEATS, agentDuty, agentTitle } from "@/lib/office-layout";
+import { addStaff, fetchStaff, removeStaff, renameStaff, restoreStaff, type OfficeStaff } from "@/lib/office";
+import { AGENTS, SPARE_SEATS, agentDuty, agentTitle, type Agent } from "@/lib/office-layout";
 import { SPRITE_ROLES, type SpriteRole } from "@/lib/office-sprites";
 import { useOfficeStore } from "@/lib/office-store";
 
 const MAX_LENGTH = 20; // 백엔드 OfficeStaffText의 최대 길이와 같아야 한다.
+const isBuiltIn = (agent: Agent) => AGENTS.some((item) => item.id === agent.id);
 
-// 직원 관리 창: 이름·역할을 정해 추가하고, 빼고, 뺀 기본 직원을 복원한다.
+// 직원 관리 창: 이름·역할을 정해 추가하고, 이름을 바꾸고, 빼고, 뺀 기본 직원을 복원한다.
 // 백엔드가 성공으로 답한 뒤에만 사무실에 반영한다.
 export function OfficeStaffDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   return (
@@ -44,6 +45,8 @@ function StaffManager() {
   const [name, setName] = useState("");
   const [role, setRole] = useState("");
   const [sprite, setSprite] = useState<SpriteRole>("secretary");
+  const [editingId, setEditingId] = useState<string | null>(null); // 이름을 고치고 있는 직원
+  const [draftName, setDraftName] = useState("");
 
   // 창을 열 때마다 저장된 목록을 새로 불러온다. 불러오지 못하면 바꿀 수 없게 둔다.
   useEffect(() => {
@@ -85,9 +88,14 @@ function StaffManager() {
     }
   }
 
+  async function handleRename(event: FormEvent<HTMLFormElement>, agentId: string) {
+    event.preventDefault();
+    if (await run(() => renameStaff(agentId, draftName.trim()))) setEditingId(null);
+  }
+
   const disabled = !loaded || pending;
   const removed = AGENTS.filter((agent) => !agents.some((item) => item.id === agent.id));
-  const addedCount = agents.filter((agent) => agent.name).length;
+  const addedCount = agents.filter((agent) => !isBuiltIn(agent)).length;
   const full = addedCount >= SPARE_SEATS.length;
 
   return (
@@ -128,20 +136,61 @@ function StaffManager() {
       <ul className="mt-1 divide-y">
         {agents.map((agent) => (
           <li key={agent.id} className="flex items-center justify-between gap-2 py-1.5 text-sm">
-            <span className="min-w-0 truncate">
-              <span className="font-semibold">{agentTitle(agent)}</span> <span className="text-muted-foreground">· {agentDuty(agent)}</span>
-            </span>
-            {/* 추가한 직원은 되돌릴 수 없으므로 한 번 더 확인한다. */}
-            <Button
-              type="button"
-              size="sm"
-              variant={confirmId === agent.id ? "destructive" : "outline"}
-              disabled={disabled}
-              aria-label={`${agentTitle(agent)} ${!agent.name ? "빼기" : confirmId === agent.id ? "정말 삭제" : "삭제"}`}
-              onClick={() => (agent.name && confirmId !== agent.id ? setConfirmId(agent.id) : void run(() => removeStaff(agent.id)))}
-            >
-              {!agent.name ? "빼기" : confirmId === agent.id ? "정말 삭제?" : "삭제"}
-            </Button>
+            {editingId === agent.id ? (
+              // 이름 수정: 백엔드가 저장한 뒤에만 닫고 화면에 반영한다.
+              <form onSubmit={(event) => void handleRename(event, agent.id)} className="flex min-w-0 flex-1 items-center gap-1.5">
+                <Input
+                  value={draftName}
+                  onChange={(event) => setDraftName(event.target.value)}
+                  maxLength={MAX_LENGTH}
+                  autoComplete="off"
+                  autoFocus
+                  aria-label={`${agentTitle(agent)} 새 이름`}
+                  className="h-8 min-w-0 flex-1"
+                />
+                <Button type="submit" size="sm" disabled={disabled || !draftName.trim()}>
+                  저장
+                </Button>
+                <Button type="button" size="sm" variant="outline" onClick={() => setEditingId(null)}>
+                  취소
+                </Button>
+              </form>
+            ) : (
+              <>
+                <span className="min-w-0 truncate">
+                  <span className="font-semibold">{agentTitle(agent)}</span> <span className="text-muted-foreground">· {agentDuty(agent)}</span>
+                </span>
+                <span className="flex shrink-0 gap-1.5">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={disabled}
+                    aria-label={`${agentTitle(agent)} 이름 수정`}
+                    onClick={() => {
+                      setEditingId(agent.id);
+                      setDraftName(agentTitle(agent));
+                      setConfirmId(null);
+                      setError(null);
+                    }}
+                  >
+                    <Pencil aria-hidden="true" />
+                    이름 수정
+                  </Button>
+                  {/* 추가한 직원은 되돌릴 수 없으므로 한 번 더 확인한다. */}
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={confirmId === agent.id ? "destructive" : "outline"}
+                    disabled={disabled}
+                    aria-label={`${agentTitle(agent)} ${isBuiltIn(agent) ? "빼기" : confirmId === agent.id ? "정말 삭제" : "삭제"}`}
+                    onClick={() => (!isBuiltIn(agent) && confirmId !== agent.id ? setConfirmId(agent.id) : void run(() => removeStaff(agent.id)))}
+                  >
+                    {isBuiltIn(agent) ? "빼기" : confirmId === agent.id ? "정말 삭제?" : "삭제"}
+                  </Button>
+                </span>
+              </>
+            )}
           </li>
         ))}
       </ul>

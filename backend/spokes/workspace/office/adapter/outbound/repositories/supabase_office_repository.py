@@ -7,6 +7,8 @@ from backend.spokes.workspace.office.domain.entities.office_staff_error import O
 from backend.spokes.workspace.office.use_cases.ports.output.office_repository_port import OfficeRepositoryPort
 
 STAFF_FIELDS = "agent_id,name,role,sprite,seat_index,is_removed"
+ROOM_FIELDS = "agent_id,room_id,seat_index"
+NAME_FIELDS = "agent_id,name"
 MEMBER_FIELDS = "user_id,agent_id,display_name"
 MEETING_FIELDS = f"{MEMBER_FIELDS},meeting_seat_id"
 MISSING_COLUMN_CODES = ("42703", "PGRST204") # 조회·저장할 컬럼이 표에 없을 때의 오류 코드
@@ -26,6 +28,26 @@ class SupabaseOfficeRepository(OfficeRepositoryPort):
 
     def delete_row(self, agent_id: str) -> bool:
         return bool(self._request("DELETE", "office_agents", params={"agent_id": f"eq.{agent_id}", "select": STAFF_FIELDS}))
+
+    def update_row(self, agent_id: str, values: dict) -> bool:
+        return bool(self._request("PATCH", "office_agents", params={"agent_id": f"eq.{agent_id}", "select": STAFF_FIELDS}, json=values))
+
+    def list_names(self) -> list[dict]:
+        return self._request("GET", "office_agent_names", params={"select": NAME_FIELDS}) or []
+
+    def save_name(self, values: dict) -> None:
+        params = {"select": NAME_FIELDS, "on_conflict": "user_id,agent_id"} # 이미 바꾼 이름이 있으면 그 행을 바꾼다.
+        self._request("POST", "office_agent_names", prefer="resolution=merge-duplicates", params=params, json=values)
+
+    def list_rooms(self) -> list[dict]:
+        return self._request("GET", "office_agent_rooms", params={"select": ROOM_FIELDS}) or []
+
+    def save_room(self, values: dict) -> bool:
+        params = {"select": ROOM_FIELDS, "on_conflict": "user_id,agent_id"} # 이미 다른 공간에 있던 직원이면 그 행을 바꾼다.
+        return self._request("POST", "office_agent_rooms", prefer="resolution=merge-duplicates", params=params, json=values) is not None
+
+    def delete_room(self, agent_id: str) -> None:
+        self._request("DELETE", "office_agent_rooms", params={"agent_id": f"eq.{agent_id}", "select": ROOM_FIELDS})
 
     def list_members(self, in_meeting_since: datetime | None = None) -> list[dict]:
         params = {"select": MEMBER_FIELDS}

@@ -6,6 +6,9 @@ import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { canOpenPage, useAppStore } from "@/lib/app-store";
 import {
+  AGENT_ROOM_DOOR,
+  AGENT_ROOM_DOOR_SIGN,
+  AGENT_ROOM_NAME,
   BANNER,
   COLORS,
   FLOOR_SIZE,
@@ -510,14 +513,36 @@ function MovePath({ path, color }: { path: Point3[]; color: string }) {
   );
 }
 
-export function Office2D({ onEnterMeetingRoom }: { onEnterMeetingRoom: () => void }) {
+// 누르면 다른 공간으로 들어가는 벽의 문과 문패
+function Door({ name, boxes, sign, onEnter }: { name: string; boxes: Box[]; sign: Banner; onEnter: () => void }) {
+  return (
+    <g
+      role="button"
+      tabIndex={0}
+      aria-label={`${name} 들어가기`}
+      className="cursor-pointer"
+      onPointerDown={(event) => event.stopPropagation()}
+      onClick={onEnter}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" || event.key === " ") onEnter();
+      }}
+    >
+      {boxes.map((box, index) => (
+        <FurnitureBox key={index} {...box} />
+      ))}
+      <WallBanner {...sign} />
+    </g>
+  );
+}
+
+export function Office2D({ onEnterMeetingRoom, onEnterAgentRoom }: { onEnterMeetingRoom: () => void; onEnterAgentRoom: () => void }) {
   const camera = useOfficeStore((state) => state.camera);
   const setCamera = useOfficeStore((state) => state.setCamera);
   const selectedAgentId = useOfficeStore((state) => state.selectedAgentId);
   const selectAgent = useOfficeStore((state) => state.selectAgent);
   const bubbleOpen = useOfficeStore((state) => state.bubbleOpen);
   const closeBubble = useOfficeStore((state) => state.closeBubble);
-  const agents = useOfficeStore((state) => state.agents);
+  const agents = useOfficeStore((state) => state.officeAgents);
   const agentStates = useOfficeStore((state) => state.agentStates);
   const statusChanges = useOfficeStore((state) => state.statusChanges);
   const poses = useMotion();
@@ -604,22 +629,8 @@ export function Office2D({ onEnterMeetingRoom }: { onEnterMeetingRoom: () => voi
         </linearGradient>
       </defs>
       <OfficeScene />
-      <g
-        role="button"
-        tabIndex={0}
-        aria-label={`${MEETING_ROOM_NAME} 들어가기`}
-        className="cursor-pointer"
-        onPointerDown={(event) => event.stopPropagation()}
-        onClick={() => onEnterMeetingRoom()}
-        onKeyDown={(event) => {
-          if (event.key === "Enter" || event.key === " ") onEnterMeetingRoom();
-        }}
-      >
-        {MEETING_DOOR.map((box, index) => (
-          <FurnitureBox key={index} {...box} />
-        ))}
-        <WallBanner {...MEETING_DOOR_SIGN} />
-      </g>
+      <Door name={MEETING_ROOM_NAME} boxes={MEETING_DOOR} sign={MEETING_DOOR_SIGN} onEnter={onEnterMeetingRoom} />
+      <Door name={AGENT_ROOM_NAME} boxes={AGENT_ROOM_DOOR} sign={AGENT_ROOM_DOOR_SIGN} onEnter={onEnterAgentRoom} />
       {agents.map((agent) => {
         // 업무 상태 때문에 이동할 때만 남은 경로를 표시한다(산책은 표시하지 않음).
         const pose = poses[agent.id];

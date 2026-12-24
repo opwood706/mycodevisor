@@ -52,11 +52,45 @@ class OfficeAddedAgent(BaseModel):
     seat_index: int
 
 
+# 직원이 있는 공간. 프론트엔드 lib/office.ts의 OfficeRoomId와 같아야 한다.
+OfficeRoomId = Literal["office", "agent_room", "meeting_room"]
+
+
+class OfficeAgentRoom(BaseModel):
+    """A staff member placed outside their own desk in 제1 사무실. seat_index is their desk in the agent room."""
+
+    agent_id: str
+    room_id: OfficeRoomId
+    seat_index: Optional[int] = None
+
+
+class OfficeRoomInput(BaseModel):
+    """PUT /office/staff/{agent_id}/room request: the room to move the staff member to."""
+
+    room_id: OfficeRoomId
+
+
+class OfficeStaffNameInput(BaseModel):
+    """PUT /office/staff/{agent_id}/name request: the staff member's new name."""
+
+    name: OfficeStaffText
+
+
+class OfficeRenamedAgent(BaseModel):
+    """A built-in staff member the admin renamed. The name replaces their role as the title."""
+
+    agent_id: str
+    name: str
+
+
 class OfficeStaffSchema(BaseModel):
-    """Response of every /office/staff API: added staff and removed built-in staff."""
+    """Response of every /office/staff API: added staff, removed built-in staff, and staff placed in other rooms
+    (staff not listed in agent_rooms are at their own desk in 제1 사무실)."""
 
     added_agents: list[OfficeAddedAgent]
     removed_agent_ids: list[str]
+    agent_rooms: list[OfficeAgentRoom]
+    renamed_agents: list[OfficeRenamedAgent]
 
 
 class OfficeMemberInput(BaseModel):

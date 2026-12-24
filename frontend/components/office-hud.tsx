@@ -4,6 +4,7 @@ import { useState, type MouseEvent, type ReactNode } from "react";
 import Link from "next/link";
 import type { LucideIcon } from "lucide-react";
 import {
+  ArrowLeftRight,
   Bot,
   BrainCircuit,
   Calculator,
@@ -32,6 +33,7 @@ import {
   X,
 } from "lucide-react";
 import { OfficeMemberDialog } from "@/components/office-member-dialog";
+import { OfficeMoveDialog } from "@/components/office-move-dialog";
 import { OfficeStaffDialog } from "@/components/office-staff-dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Progress } from "@/components/ui/progress";
@@ -134,7 +136,7 @@ function MiniMap() {
   const camera = useOfficeStore((state) => state.camera);
   const focusOn = useOfficeStore((state) => state.focusOn);
   const selectedAgentId = useOfficeStore((state) => state.selectedAgentId);
-  const agents = useOfficeStore((state) => state.agents);
+  const agents = useOfficeStore((state) => state.officeAgents);
   const poses = useMotion();
   const frustum = cameraRect(camera);
 
@@ -459,6 +461,7 @@ export function Dock() {
   const togglePanel = useOfficeStore((state) => state.togglePanel);
   const [menuOpen, setMenuOpen] = useState(false);
   const [staffOpen, setStaffOpen] = useState(false);
+  const [moveOpen, setMoveOpen] = useState(false);
   const memberDialogOpen = useOfficeStore((state) => state.memberDialogOpen);
   const setMemberDialogOpen = useOfficeStore((state) => state.setMemberDialogOpen);
   const pick = (action: () => void) => () => {
@@ -503,6 +506,12 @@ export function Dock() {
                 직원 관리
               </button>
             )}
+            {isAdmin && (
+              <button type="button" onClick={pick(() => setMoveOpen(true))} className={TOOL_CLASS}>
+                <ArrowLeftRight className="size-4" aria-hidden="true" />
+                직원 위치 옮기기
+              </button>
+            )}
             {PANEL_TOOLS.map(({ panel, label, Icon }) => (
               <button key={panel} type="button" aria-pressed={panels[panel]} onClick={pick(() => togglePanel(panel))} className={TOOL_CLASS}>
                 <Icon className="size-4" aria-hidden="true" />
@@ -524,6 +533,7 @@ export function Dock() {
       </Popover>
       <OfficeMemberDialog open={memberDialogOpen} onClose={() => setMemberDialogOpen(false)} />
       {isAdmin && <OfficeStaffDialog open={staffOpen} onClose={() => setStaffOpen(false)} />}
+      {isAdmin && <OfficeMoveDialog open={moveOpen} onClose={() => setMoveOpen(false)} />}
     </>
   );
 }

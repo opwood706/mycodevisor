@@ -19,6 +19,30 @@ class OfficeRepositoryPort(ABC):
         """Delete one row. False if it does not exist."""
 
     @abstractmethod
+    def update_row(self, agent_id: str, values: dict) -> bool:
+        """Update one added staff member's row. False if it does not exist."""
+
+    @abstractmethod
+    def list_names(self) -> list[dict]:
+        """Built-in staff the admin renamed: agent_id, name."""
+
+    @abstractmethod
+    def save_name(self, values: dict) -> None:
+        """Save a built-in staff member's name, replacing their previous one."""
+
+    @abstractmethod
+    def list_rooms(self) -> list[dict]:
+        """Staff placed outside their own desk in 제1 사무실: agent_id, room_id, seat_index."""
+
+    @abstractmethod
+    def save_room(self, values: dict) -> bool:
+        """Save where the staff member is, replacing their previous room. False if the seat is already taken."""
+
+    @abstractmethod
+    def delete_room(self, agent_id: str) -> None:
+        """Send the staff member back to their own desk in 제1 사무실, if they were elsewhere."""
+
+    @abstractmethod
     def list_members(self, in_meeting_since: datetime | None = None) -> list[dict]:
         """Every account's choice: user_id, agent_id, display_name. With in_meeting_since, only accounts
         seen in the meeting room at or after that time, plus their meeting_seat_id (None: standing)."""

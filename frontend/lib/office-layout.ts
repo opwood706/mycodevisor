@@ -1,4 +1,4 @@
-import type { OfficeAgentStatus, OfficeStaff } from "@/lib/office";
+import type { OfficeAgentStatus, OfficeRoomId, OfficeStaff } from "@/lib/office";
 import type { SpriteRole } from "@/lib/office-sprites";
 
 // 관리자 사무실 단일 레이아웃 데이터. 2D(SVG 아이소메트릭)와 3D(React Three Fiber) 뷰가 같은 데이터를 그린다.
@@ -10,8 +10,8 @@ export type Team = { id: TeamId; title: string; color: string };
 export type Point3 = { x: number; y: number; z: number };
 
 export type Agent = {
-  id: string; // 백엔드 office_service.py의 AGENT_SCRIPTS 키와 같아야 한다.
-  name?: string; // 관리자가 추가한 직원의 이름
+  id: string; // 백엔드 office_interactors.py의 AGENT_SCRIPTS 키와 같아야 한다.
+  name?: string; // 직원 이름: 추가한 직원의 이름, 또는 관리자가 바꾼 기본 직원의 이름(없으면 역할이 이름 자리에 보인다)
   role: string;
   desk?: string; // 기본 직원의 담당 업무
   greeting: string;
@@ -23,6 +23,8 @@ export type Agent = {
   href?: string; // 말풍선의 "작업장 이동" 버튼이 여는 페이지(없으면 버튼도 없다)
   hair?: string; // 사람 직원 머리색(스프라이트 폴백용)
   glasses?: boolean;
+  room?: OfficeRoomId; // 직원이 있는 공간(없으면 제1 사무실 자기 자리)
+  roomSeat?: number; // 에이전트실에서 앉은 자리(AGENT_ROOM_SEATS 번호)
 };
 
 // 벽면·가구 앞면에 붙는 사각형(창문, 화면, 책 등). plane "y"는 y=at 면, "x"는 x=at 면.
@@ -113,10 +115,18 @@ export const SPARE_SEATS: Pick<Agent, "home" | "facing">[] = [
   { home: { x: 12.95, y: 14.25, z: 0 }, facing: "+y" },
 ];
 
-// 지금 사무실에 있는 직원: 빼지 않은 기본 직원 + 추가한 직원
+// 지금 있는 직원: 빼지 않은 기본 직원 + 추가한 직원. 다른 공간으로 옮긴 직원은 room에 그 공간을 적는다.
 export function agentsOf(staff: OfficeStaff): Agent[] {
+  const placed = (agent: Agent): Agent => {
+    const place = staff.agent_rooms.find((item) => item.agent_id === agent.id);
+    return place ? { ...agent, room: place.room_id, roomSeat: place.seat_index ?? undefined } : agent;
+  };
+  const named = (agent: Agent): Agent => {
+    const renamed = staff.renamed_agents.find((item) => item.agent_id === agent.id);
+    return renamed ? { ...agent, name: renamed.name } : agent;
+  };
   return [
-    ...AGENTS.filter((agent) => !staff.removed_agent_ids.includes(agent.id)),
+    ...AGENTS.filter((agent) => !staff.removed_agent_ids.includes(agent.id)).map(named),
     ...staff.added_agents.map(({ agent_id, name, role, sprite, seat_index }): Agent => ({
       id: agent_id,
       name,
@@ -126,8 +136,11 @@ export function agentsOf(staff: OfficeStaff): Agent[] {
       sprite,
       ...SPARE_SEATS[seat_index],
     })),
-  ];
+  ].map(placed);
 }
+
+// 이 공간에 있는 직원인지
+export const isInRoom = (agent: Agent, room: OfficeRoomId) => (agent.room ?? "office") === room;
 
 // 이름표에 굵게 쓰는 글자와 그 옆 설명. 추가한 직원은 이름·역할, 기본 직원은 역할·담당 업무다.
 export const agentTitle = (agent: Agent) => agent.name ?? agent.role;
@@ -363,6 +376,36 @@ export const WALL_DECALS: Decal[] = [
   { plane: "x", at: 0.01, from: BANNER.from + 0.06, to: BANNER.to + 0.06, z1: BANNER.z1 - 0.06, z2: BANNER.z2 - 0.06, color: "#ddd3c2" },
 ];
 
+// 에이전트실 문(왼쪽 벽, 배너와 "제1 사무실" 이름표 사이. 원래 큰 화분이 있던 자리). 누르면 에이전트실로 들어간다.
+export const AGENT_ROOM_NAME = "에이전트실";
+const AGENT_DOOR = { y: 9.75, d: 1.4, h: 2.35 };
+export const AGENT_ROOM_DOOR: Box[] = [
+  {
+    x: 0,
+    y: AGENT_DOOR.y,
+    w: 0.1,
+    d: AGENT_DOOR.d,
+    h: AGENT_DOOR.h,
+    color: COLORS.woodDark,
+    decals: [
+      { plane: "x", at: 0.1, from: AGENT_DOOR.y + 0.1, to: AGENT_DOOR.y + AGENT_DOOR.d - 0.1, z1: 0.04, z2: AGENT_DOOR.h - 0.1, color: COLORS.wood },
+      { plane: "x", at: 0.1, from: AGENT_DOOR.y + 0.35, to: AGENT_DOOR.y + AGENT_DOOR.d - 0.35, z1: 1.3, z2: 2.0, color: "#c7d2fe", glow: true },
+    ],
+  },
+  { x: 0.1, y: AGENT_DOOR.y + 0.22, z: 0.95, w: 0.1, d: 0.1, h: 0.12, color: COLORS.monitor },
+];
+export const AGENT_ROOM_DOOR_SIGN: Banner = {
+  plane: "x",
+  at: 0.02,
+  from: AGENT_DOOR.y - 0.2,
+  to: AGENT_DOOR.y + AGENT_DOOR.d + 0.2,
+  z1: 2.5,
+  z2: 2.95,
+  color: COLORS.banner,
+  text: AGENT_ROOM_NAME,
+  textColor: "#26231f",
+};
+
 // 다목적 회의실 문(뒤쪽 벽, 모서리와 책장 사이). 누르면 회의실로 들어간다. 두 뷰가 클릭을 직접 처리하므로 FURNITURE에 넣지 않는다.
 const DOOR = { x: 1.1, w: 1.4, h: 2.35 };
 export const MEETING_DOOR: Box[] = [
@@ -381,6 +424,8 @@ export const MEETING_DOOR: Box[] = [
   { x: DOOR.x + DOOR.w - 0.32, y: 0.1, z: 0.95, w: 0.1, d: 0.1, h: 0.12, color: COLORS.monitor },
 ];
 export const MEETING_ROOM_NAME = "다목적 회의실";
+// 직원 위치 옮기기에서 고르는 공간
+export const ROOM_NAMES: Record<OfficeRoomId, string> = { office: OFFICE_SIGN.text, agent_room: AGENT_ROOM_NAME, meeting_room: MEETING_ROOM_NAME };
 export const MEETING_DOOR_SIGN: Banner = {
   plane: "y",
   at: 0.02,
@@ -489,8 +534,7 @@ const FURNITURE_ITEMS: Box[] = [
   prop(13.75, 14.85, 0.22, 0.28, "#fda4af"),
   ...chair(12.6, 13.55, "-y"),
 
-  // 큰 화분들
-  plant(0.25, 9.6, 0, 1.0),
+  // 큰 화분들(왼쪽 벽 화분 자리에는 에이전트실 문이 있다)
   plant(14.8, 12.4, 0, 0.9),
   plant(4.0, 14.8, 0, 0.7),
 ];

@@ -5,7 +5,7 @@ import { Canvas, useFrame, type RootState } from "@react-three/fiber";
 import { Billboard, OrbitControls, Sparkles } from "@react-three/drei";
 import * as THREE from "three";
 import { BannerMesh, BoxMesh, CLICK_SLOP, DecalMesh, HEIGHT_SCALE, MeetingAgent, usePointerCursor } from "@/components/office-3d";
-import { agentTitle } from "@/lib/office-layout";
+import { agentDuty, agentTitle } from "@/lib/office-layout";
 import {
   BACK_FURNITURE,
   BACK_WALL,
@@ -70,12 +70,12 @@ function Chair({ seat, selected, onSelect }: { seat: Seat; selected: boolean; on
 
 // 카메라 쪽을 보는 이름표. 너비는 글자 수에 맞춘다.
 function Attendee({ participant: { agent, member } }: { participant: Participant }) {
-  const title = `${member.display_name} · ${agentTitle(agent)}`;
+  const title = member ? `${member.display_name} · ${agentTitle(agent)}` : `${agentTitle(agent)} · ${agentDuty(agent)}`;
   const half = title.length * 0.08 + 0.15;
   return (
     <MeetingAgent agent={agent} getPose={() => getMeetingPoses()[agent.id] ?? null}>
       <Billboard lockX lockZ>
-        <BannerMesh plane="y" at={0} from={-half} to={half} z1={2.2} z2={2.52} color="#ffffff" text={title} textColor={member.is_me ? "#0369a1" : "#334155"} />
+        <BannerMesh plane="y" at={0} from={-half} to={half} z1={2.2} z2={2.52} color="#ffffff" text={title} textColor={member?.is_me ? "#0369a1" : "#334155"} />
       </Billboard>
     </MeetingAgent>
   );

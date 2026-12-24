@@ -10,6 +10,8 @@ import { Environment, Lightformer, Line, OrbitControls, RoundedBox, useAnimation
 import * as THREE from "three";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import {
+  AGENT_ROOM_DOOR,
+  AGENT_ROOM_DOOR_SIGN,
   BANNER,
   COLORS,
   FLOOR_SIZE,
@@ -213,8 +215,8 @@ export function usePointerCursor(hovered: boolean) {
   }, [hovered]);
 }
 
-// 다목적 회의실 문
-function MeetingDoor({ onEnter }: { onEnter: () => void }) {
+// 누르면 다른 공간으로 들어가는 벽의 문(다목적 회의실·에이전트실)
+function Door({ boxes, sign, onEnter }: { boxes: Box[]; sign: Banner; onEnter: () => void }) {
   const [hovered, setHovered] = useState(false);
   usePointerCursor(hovered);
   return (
@@ -229,10 +231,10 @@ function MeetingDoor({ onEnter }: { onEnter: () => void }) {
       }}
       onPointerOut={() => setHovered(false)}
     >
-      {MEETING_DOOR.map((box, index) => (
+      {boxes.map((box, index) => (
         <BoxMesh key={index} {...box} />
       ))}
-      <BannerMesh {...MEETING_DOOR_SIGN} />
+      <BannerMesh {...sign} />
     </group>
   );
 }
@@ -1078,23 +1080,26 @@ function Scene({
   projectOverlay,
   onHover,
   onEnterMeetingRoom,
+  onEnterAgentRoom,
   initialTarget,
 }: {
   registerAgent: RegisterAgent;
   projectOverlay: ProjectOverlay;
   onHover: (agentId: string | null) => void;
   onEnterMeetingRoom: () => void;
+  onEnterAgentRoom: () => void;
   initialTarget: THREE.Vector3;
 }) {
   const selectedAgentId = useOfficeStore((state) => state.selectedAgentId);
-  const agents = useOfficeStore((state) => state.agents);
+  const agents = useOfficeStore((state) => state.officeAgents);
   const agentStates = useOfficeStore((state) => state.agentStates);
   return (
     <>
       <color attach="background" args={["#ece6dc"]} />
       <Lights />
       <OfficeModel />
-      <MeetingDoor onEnter={onEnterMeetingRoom} />
+      <Door boxes={MEETING_DOOR} sign={MEETING_DOOR_SIGN} onEnter={onEnterMeetingRoom} />
+      <Door boxes={AGENT_ROOM_DOOR} sign={AGENT_ROOM_DOOR_SIGN} onEnter={onEnterAgentRoom} />
       {agents.map((agent) => {
         const state = agentStates[agent.id];
         const target = state?.status === "connected" && state.target_agent_id ? agentById(agents, state.target_agent_id) : undefined;
@@ -1211,7 +1216,7 @@ function AgentBubble({
 }
 
 // 원근 카메라는 공유 카메라(목표점 + zoom)에서 VIEW_DIRECTION 방향으로 떨어진 곳에서 시작한다.
-export function Office3D({ onEnterMeetingRoom }: { onEnterMeetingRoom: () => void }) {
+export function Office3D({ onEnterMeetingRoom, onEnterAgentRoom }: { onEnterMeetingRoom: () => void; onEnterAgentRoom: () => void }) {
   // .glb 직원 모델 목록을 한 번 읽는다(없으면 기본 캐릭터).
   useEffect(() => {
     useModelStore.getState().loadManifest();
@@ -1243,7 +1248,7 @@ export function Office3D({ onEnterMeetingRoom }: { onEnterMeetingRoom: () => voi
   };
   const selectedAgentId = useOfficeStore((state) => state.selectedAgentId);
   const bubbleOpen = useOfficeStore((state) => state.bubbleOpen);
-  const agents = useOfficeStore((state) => state.agents);
+  const agents = useOfficeStore((state) => state.officeAgents);
   const closeBubble = useOfficeStore((state) => state.closeBubble);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const bubbleIds = [...new Set([bubbleOpen ? selectedAgentId : null, hoveredId].filter((id): id is string => id !== null))];
@@ -1251,7 +1256,7 @@ export function Office3D({ onEnterMeetingRoom }: { onEnterMeetingRoom: () => voi
     <div className="absolute inset-0" aria-label="관리자 사무실 3D 뷰 (드래그로 회전, 휠로 확대)">
       {/* 직원이 아닌 곳을 클릭하면(회전 드래그 제외) 말풍선을 닫는다. */}
       <Canvas shadows="soft" dpr={[1, 2]} camera={{ position: start.position, fov: 36, near: 0.1, far: 200 }} onPointerMissed={closeBubble}>
-        <Scene registerAgent={registerAgent} projectOverlay={projectOverlay} onHover={setHoveredId} onEnterMeetingRoom={onEnterMeetingRoom} initialTarget={start.target} />
+        <Scene registerAgent={registerAgent} projectOverlay={projectOverlay} onHover={setHoveredId} onEnterMeetingRoom={onEnterMeetingRoom} onEnterAgentRoom={onEnterAgentRoom} initialTarget={start.target} />
       </Canvas>
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
         {agents.filter((agent) => !bubbleIds.includes(agent.id)).map((agent) => (

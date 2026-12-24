@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { AgentSprite, DecalShape, FurnitureBox, SHEET_DRAW_H, SheetSprite, WallBanner } from "@/components/office-2d";
 import { CLICK_SLOP } from "@/components/office-3d";
-import { LIFT, TILE_H, TILE_W, agentTitle, iso, type Box } from "@/lib/office-layout";
+import { LIFT, TILE_H, TILE_W, agentDuty, agentTitle, iso, type Box } from "@/lib/office-layout";
 import {
   BACK_FURNITURE,
   BACK_WALL,
@@ -124,8 +124,8 @@ function NameTag({ participant: { agent, member }, pose: { position, seated } }:
   const [x, y] = iso(position.x, position.y);
   const top = y - SHEET_DRAW_H + 1 + (seated ? SIT_DROP : 0);
   return (
-    <text x={x} y={top} textAnchor="middle" fontSize={8} fontWeight={700} fill={member.is_me ? "#0369a1" : "#334155"} stroke="#fff" strokeWidth={3} paintOrder="stroke" className="pointer-events-none">
-      {member.display_name} · {agentTitle(agent)}
+    <text x={x} y={top} textAnchor="middle" fontSize={8} fontWeight={700} fill={member?.is_me ? "#0369a1" : "#334155"} stroke="#fff" strokeWidth={3} paintOrder="stroke" className="pointer-events-none">
+      {member ? `${member.display_name} · ${agentTitle(agent)}` : `${agentTitle(agent)} · ${agentDuty(agent)}`}
     </text>
   );
 }

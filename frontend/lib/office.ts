@@ -19,7 +19,12 @@ export type OfficeSnapshot = { agents: OfficeAgentState[] };
 // 백엔드 OfficeStaffInput, OfficeAddedAgent, OfficeStaffSchema와 필드명이 같아야 한다.
 export type OfficeStaffInput = { name: string; role: string; sprite: SpriteRole };
 export type OfficeAddedAgent = OfficeStaffInput & { agent_id: string; seat_index: number };
-export type OfficeStaff = { added_agents: OfficeAddedAgent[]; removed_agent_ids: string[] };
+// 백엔드 OfficeRoomId, OfficeAgentRoom과 필드명이 같아야 한다. agent_rooms에 없는 직원은 제1 사무실 자기 자리에 있다.
+export type OfficeRoomId = "office" | "agent_room" | "meeting_room";
+export type OfficeAgentRoom = { agent_id: string; room_id: OfficeRoomId; seat_index: number | null };
+// 백엔드 OfficeRenamedAgent와 필드명이 같아야 한다. 관리자가 이름을 바꾼 기본 직원이다.
+export type OfficeRenamedAgent = { agent_id: string; name: string };
+export type OfficeStaff = { added_agents: OfficeAddedAgent[]; removed_agent_ids: string[]; agent_rooms: OfficeAgentRoom[]; renamed_agents: OfficeRenamedAgent[] };
 
 // 백엔드 OfficeMember, OfficeMembersSchema와 필드명이 같아야 한다. 계정마다 고른 직원이다.
 // meeting_seat_id: 회의실에서 앉은 의자(서 있거나 회의실 밖이면 null)
@@ -70,6 +75,10 @@ export const addStaff = (input: OfficeStaffInput) =>
   requestOffice<OfficeStaff>("/staff", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input) });
 export const removeStaff = (agentId: string) => requestOffice<OfficeStaff>(`/staff/${encodeURIComponent(agentId)}`, { method: "DELETE" });
 export const restoreStaff = (agentId: string) => requestOffice<OfficeStaff>(`/staff/${encodeURIComponent(agentId)}/restore`, { method: "POST" });
+export const renameStaff = (agentId: string, name: string) =>
+  requestOffice<OfficeStaff>(`/staff/${encodeURIComponent(agentId)}/name`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name }) });
+export const moveStaff = (agentId: string, roomId: OfficeRoomId) =>
+  requestOffice<OfficeStaff>(`/staff/${encodeURIComponent(agentId)}/room`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ room_id: roomId }) });
 
 export const fetchMembers = () => requestOffice<OfficeMembers>("/members", {});
 export const selectMyAgent = (agentId: string) =>

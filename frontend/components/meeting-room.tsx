@@ -5,7 +5,7 @@ import { ArrowLeft } from "lucide-react";
 import { MeetingRoom2D } from "@/components/meeting-room-2d";
 import { MeetingRoom3D } from "@/components/meeting-room-3d";
 import { Button } from "@/components/ui/button";
-import { MEETING_ROOM_NAME, agentById, type Agent } from "@/lib/office-layout";
+import { MEETING_ROOM_NAME, agentById, isInRoom, type Agent } from "@/lib/office-layout";
 import { SEATS, SPOTS, type Point } from "@/lib/meeting-layout";
 import { subscribeMeeting, syncMeeting } from "@/lib/meeting-motion";
 import { SLIDE_COUNT, drawSlide } from "@/lib/meeting-slides";
@@ -15,7 +15,8 @@ import { useOfficeStore } from "@/lib/office-store";
 // 다목적 회의실: 지금 들어와 있는 계정들의 직원이 서 있고, 의자를 고르면 내 직원이 걸어가 앉는다.
 // 2D·3D 보기는 사무실과 같은 설정(viewMode)을 쓴다. 앉은 자리는 백엔드가 저장해 모든 참석자에게 보인다.
 
-export type Participant = { agent: Agent; member: OfficeMember; spot: Point };
+// member: 회의실에 들어온 계정. 없으면 관리자가 회의실에 둔 직원(직원 위치 옮기기)이다.
+export type Participant = { agent: Agent; member: OfficeMember | undefined; spot: Point };
 export type MeetingViewProps = {
   participants: Participant[];
   slide: HTMLCanvasElement;
@@ -79,7 +80,7 @@ function useSlide(participants: Participant[], agents: Agent[]) {
     return () => clearInterval(timer);
   }, []);
   // 참석자 목록은 5초마다 새로 받으므로, 이름이 그대로면 다시 그리지 않는다.
-  const names = participants.map(({ member }) => member.display_name).join("\n");
+  const names = participants.flatMap(({ member }) => (member ? [member.display_name] : [])).join("\n");
   return useMemo(() => drawSlide(index, names ? names.split("\n") : [], agents), [agents, index, names]);
 }
 
@@ -134,17 +135,18 @@ export function MeetingRoom({ onExit }: { onExit: () => void }) {
   const [selectedSeatId, setSelectedSeatId] = useState<string | null>(null);
 
   // 서는 자리는 직원 목록 순서로 정해 누가 드나들어도 남은 사람은 움직이지 않는다.
+  // 관리자가 회의실에 둔 직원은 들어온 계정이 없어도 서 있다. 그 직원으로 계정이 들어오면 그 계정으로 보인다.
   const participants = useMemo(
     () =>
       agents.flatMap((agent, index): Participant[] => {
         const member = attendees.find((item) => item.agent_id === agent.id);
-        return member ? [{ agent, member, spot: SPOTS[index] }] : [];
+        return member || isInRoom(agent, "meeting_room") ? [{ agent, member, spot: SPOTS[index] }] : [];
       }),
     [agents, attendees],
   );
-  const me = participants.find(({ member }) => member.is_me);
+  const me = participants.find(({ member }) => member?.is_me);
   useEffect(() => {
-    syncMeeting(Object.fromEntries(participants.map(({ agent, member, spot }) => [agent.id, { spot, seatId: member.meeting_seat_id }])));
+    syncMeeting(Object.fromEntries(participants.map(({ agent, member, spot }) => [agent.id, { spot, seatId: member?.meeting_seat_id ?? null }])));
   }, [participants]);
   useEffect(() => {
     const unsubscribe = subscribeMeeting(() => {});

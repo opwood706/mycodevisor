@@ -27,7 +27,7 @@ export const SEATS: Seat[] = [
 ];
 
 // 자리 기준 상자: ahead는 바라보는 쪽으로, side는 옆으로 떨어진 거리다.
-function seatBox({ x, y, facing }: Seat, ahead: number, side: number, depth: number, width: number, rest: Pick<Box, "z" | "h" | "color" | "round">): Box {
+export function seatBox({ x, y, facing }: Seat, ahead: number, side: number, depth: number, width: number, rest: Pick<Box, "z" | "h" | "color" | "round">): Box {
   const w = facing.x !== 0 ? depth : width;
   const d = facing.x !== 0 ? width : depth;
   return { x: x + facing.x * ahead + facing.y * side - w / 2, y: y + facing.y * ahead + facing.x * side - d / 2, w, d, ...rest };

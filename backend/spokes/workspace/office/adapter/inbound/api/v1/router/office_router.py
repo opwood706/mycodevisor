@@ -4,8 +4,10 @@ from fastapi.responses import StreamingResponse
 from backend.shared.auth.domain.constants.auth_constants import SESSION_COOKIE
 from backend.spokes.workspace.office.adapter.inbound.api.v1.schema.office_schema import (
     OfficeAgentState,
+    OfficeRoomInput,
     OfficeSchema,
     OfficeStaffInput,
+    OfficeStaffNameInput,
     OfficeStaffSchema,
 )
 from backend.spokes.workspace.office.adapter.outbound.repositories.supabase_office_repository import SupabaseOfficeRepository
@@ -60,6 +62,22 @@ def remove_staff(agent_id: str, access_token: str | None = Cookie(default=None, 
 def restore_staff(agent_id: str, access_token: str | None = Cookie(default=None, alias=SESSION_COOKIE)):
     try:
         return OfficeStaffInteractors(SupabaseOfficeRepository(access_token)).restore_agent(agent_id)
+    except OfficeStaffError as error:
+        raise HTTPException(status_code=error.status_code, detail=error.detail)
+
+
+@staff_admin_router.put("/staff/{agent_id}/name", response_model=OfficeStaffSchema) # 직원 이름을 바꿈(기본 직원은 역할 대신 이 이름이 보임)
+def rename_staff(agent_id: str, data: OfficeStaffNameInput, access_token: str | None = Cookie(default=None, alias=SESSION_COOKIE)):
+    try:
+        return OfficeStaffInteractors(SupabaseOfficeRepository(access_token)).rename_agent(agent_id, data.name)
+    except OfficeStaffError as error:
+        raise HTTPException(status_code=error.status_code, detail=error.detail)
+
+
+@staff_admin_router.put("/staff/{agent_id}/room", response_model=OfficeStaffSchema) # 직원을 제1 사무실·에이전트실·다목적 회의실 중 한 곳으로 옮김
+def move_staff(agent_id: str, data: OfficeRoomInput, access_token: str | None = Cookie(default=None, alias=SESSION_COOKIE)):
+    try:
+        return OfficeStaffInteractors(SupabaseOfficeRepository(access_token)).move_agent(agent_id, data.room_id)
     except OfficeStaffError as error:
         raise HTTPException(status_code=error.status_code, detail=error.detail)
 

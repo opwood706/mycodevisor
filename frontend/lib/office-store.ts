@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { AGENTS, DEFAULT_CAMERA, agentsOf, type Agent, type Point3 } from "@/lib/office-layout";
+import { AGENTS, DEFAULT_CAMERA, agentsOf, isInRoom, type Agent, type Point3 } from "@/lib/office-layout";
 import { getMotionSnapshot, setMotionAgents } from "@/lib/office-motion";
 import type { OfficeAgentState, OfficeEvent, OfficeMember, OfficeMembers, OfficeSnapshot, OfficeStaff, OfficeStreamStatus } from "@/lib/office";
 import type { StatusChange } from "@/lib/office-sprites";
@@ -16,6 +16,8 @@ type OfficeState = {
   viewMode: OfficeViewMode;
   // 지금 사무실에 있는 직원(기본 직원에서 뺀 사람을 제외하고 추가한 사람을 더한 목록)
   agents: Agent[];
+  // 그중 제1 사무실에 있는 직원(사무실 화면·이동 시뮬레이션·미니맵이 그린다)
+  officeAgents: Agent[];
   // 계정마다 고른 직원
   members: OfficeMember[];
   memberDialogOpen: boolean; // 직원 선택 창
@@ -52,6 +54,7 @@ export const memberOf = (members: OfficeMember[], agentId: string) => members.fi
 export const useOfficeStore = create<OfficeState>((set, get) => ({
   viewMode: "3d",
   agents: AGENTS,
+  officeAgents: AGENTS,
   members: [],
   memberDialogOpen: false,
   selectedAgentId: AGENTS[0].id,
@@ -72,6 +75,7 @@ export const useOfficeStore = create<OfficeState>((set, get) => ({
     const agent = get().agents.find((item) => item.id === agentId);
     if (!agent) return;
     set({ selectedAgentId: agentId, bubbleOpen: true });
+    if (!get().officeAgents.includes(agent)) return; // 다른 공간에 있는 직원은 선택만 한다.
     const spot = getMotionSnapshot()[agentId].position;
     get().focusOn({ ...spot, zoom: Math.max(get().camera.zoom, FOCUS_ZOOM) });
   },
@@ -91,9 +95,12 @@ export const useOfficeStore = create<OfficeState>((set, get) => ({
     }),
   applyStaff: (staff) => {
     const agents = agentsOf(staff);
-    setMotionAgents(agents); // 새 직원의 위치가 화면보다 먼저 있어야 한다.
+    const officeAgents = agents.filter((agent) => isInRoom(agent, "office"));
+    setMotionAgents(officeAgents); // 새 직원의 위치가 화면보다 먼저 있어야 한다.
     set((state) =>
-      agents.some((agent) => agent.id === state.selectedAgentId) ? { agents } : { agents, selectedAgentId: agents[0]?.id ?? "", bubbleOpen: false },
+      agents.some((agent) => agent.id === state.selectedAgentId)
+        ? { agents, officeAgents }
+        : { agents, officeAgents, selectedAgentId: agents[0]?.id ?? "", bubbleOpen: false },
     );
   },
   applyMembers: ({ members }) => set({ members }),
