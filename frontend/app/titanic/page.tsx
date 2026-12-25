@@ -9,7 +9,7 @@ import { TitanicView } from "@/components/titanic-view";
 export default function TitanicPage() {
   return (
     <div className="min-h-svh bg-background pt-19 pb-14">
-      <PageBanner title="타이타닉 생존자 예측" description="Titanic · Machine Learning Project" fox="thinking" />
+      <PageBanner title="타이타닉 생존자 예측" description="Titanic · Machine Learning Project" art="/banners/titanic-captain-fox.webp" />
       <div className="mx-auto max-w-5xl px-6 pt-6">
         <TitanicView
           steps={<TitanicSteps />}
