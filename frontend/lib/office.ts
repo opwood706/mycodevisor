@@ -31,6 +31,10 @@ export type OfficeStaff = { added_agents: OfficeAddedAgent[]; removed_agent_ids:
 export type OfficeMember = { agent_id: string; display_name: string; is_me: boolean; meeting_seat_id: string | null };
 export type OfficeMembers = { members: OfficeMember[] };
 
+// 백엔드 MeetingApproval, MeetingApprovalsSchema와 필드명이 같아야 한다. 직원을 고른 계정마다 제1회의실에 들어갈 수 있는지다.
+export type MeetingApproval = { agent_id: string; display_name: string; is_approved: boolean };
+export type MeetingApprovals = { members: MeetingApproval[] };
+
 export type OfficeStreamStatus = "connecting" | "live" | "offline";
 
 const STATUSES: OfficeAgentStatus[] = ["idle", "working", "mail", "training", "connected"];
@@ -85,7 +89,12 @@ export const selectMyAgent = (agentId: string) =>
   requestOffice<OfficeMembers>("/members/me", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ agent_id: agentId }) });
 export const clearMyAgent = () => requestOffice<OfficeMembers>("/members/me", { method: "DELETE" });
 
-// 다목적 회의실: 들어온 뒤 계속 enterMeeting을 불러야 참석자로 남는다. 지금 회의실에 있는 사람만 돌려준다.
+// 제1회의실 인증(관리자 전용)
+export const fetchMeetingApprovals = () => requestOffice<MeetingApprovals>("/meeting/approvals", {});
+export const setMeetingApproval = (agentId: string, isApproved: boolean) =>
+  requestOffice<MeetingApprovals>(`/meeting/approvals/${encodeURIComponent(agentId)}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ is_approved: isApproved }) });
+
+// 제1회의실: 관리자와 인증된 팀원만 들어갈 수 있다(아니면 실패한다). 들어온 뒤 계속 enterMeeting을 불러야 참석자로 남는다. 지금 회의실에 있는 사람만 돌려준다.
 export const enterMeeting = () => requestOffice<OfficeMembers>("/meeting", { method: "POST" });
 // 의자에 앉거나 일어난다. 다른 사람이 앉은 의자면 실패한다.
 export const takeMeetingSeat = (seatId: string) =>

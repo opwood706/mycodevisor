@@ -5,7 +5,7 @@ import type { OfficeAgentState, OfficeEvent, OfficeMember, OfficeMembers, Office
 import type { StatusChange } from "@/lib/office-sprites";
 
 export type OfficeViewMode = "2d" | "3d";
-export type OfficePanel = "skillTree" | "agents" | "minimap" | "console" | "sprites";
+export type OfficePanel = "skillTree" | "agents" | "minimap" | "console";
 export type OfficeCamera = Point3 & { zoom: number };
 
 const MAX_EVENTS = 50;
@@ -62,7 +62,7 @@ export const useOfficeStore = create<OfficeState>((set, get) => ({
   memberDialogOpen: false,
   selectedAgentId: AGENTS[0].id,
   bubbleOpen: false,
-  panels: { skillTree: true, agents: true, minimap: true, console: false, sprites: false },
+  panels: { skillTree: true, agents: true, minimap: true, console: false },
   camera: DEFAULT_CAMERA,
   focusNonce: 0,
   agentStates: {},

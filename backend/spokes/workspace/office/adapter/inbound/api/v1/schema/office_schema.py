@@ -123,3 +123,23 @@ class OfficeMembersSchema(BaseModel):
     """Response of every /office/members API, and of the /office/meeting APIs (only members in the meeting room)."""
 
     members: list[OfficeMember]
+
+
+class MeetingApprovalInput(BaseModel):
+    """PUT /office/meeting/approvals/{agent_id} request: whether this account may enter 제1회의실."""
+
+    is_approved: bool
+
+
+class MeetingApproval(BaseModel):
+    """One account that chose a staff member, and whether it may enter 제1회의실."""
+
+    agent_id: str
+    display_name: str
+    is_approved: bool
+
+
+class MeetingApprovalsSchema(BaseModel):
+    """Response of the /office/meeting/approvals APIs."""
+
+    members: list[MeetingApproval]

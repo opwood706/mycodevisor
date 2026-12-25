@@ -3,6 +3,8 @@ from fastapi.responses import StreamingResponse
 
 from backend.shared.auth.domain.constants.auth_constants import SESSION_COOKIE
 from backend.spokes.workspace.office.adapter.inbound.api.v1.schema.office_schema import (
+    MeetingApprovalInput,
+    MeetingApprovalsSchema,
     OfficeAgentState,
     OfficeRoomInput,
     OfficeSchema,
@@ -13,6 +15,7 @@ from backend.spokes.workspace.office.adapter.inbound.api.v1.schema.office_schema
 from backend.spokes.workspace.office.adapter.outbound.repositories.supabase_office_repository import SupabaseOfficeRepository
 from backend.spokes.workspace.office.domain.entities.office_staff_error import OfficeStaffError
 from backend.spokes.workspace.office.use_cases.interactors.office_interactors import OfficeInteractors
+from backend.spokes.workspace.office.use_cases.interactors.office_meeting_approval_interactors import OfficeMeetingApprovalInteractors
 from backend.spokes.workspace.office.use_cases.interactors.office_staff_interactors import OfficeStaffInteractors
 
 router = APIRouter(prefix="/office")
@@ -74,10 +77,26 @@ def rename_staff(agent_id: str, data: OfficeStaffNameInput, access_token: str | 
         raise HTTPException(status_code=error.status_code, detail=error.detail)
 
 
-@staff_admin_router.put("/staff/{agent_id}/room", response_model=OfficeStaffSchema) # 직원을 제1 사무실·에이전트실·다목적 회의실 중 한 곳으로 옮김
+@staff_admin_router.put("/staff/{agent_id}/room", response_model=OfficeStaffSchema) # 직원을 사무실 자기 자리·제2회의실·제1회의실 중 한 곳으로 옮김
 def move_staff(agent_id: str, data: OfficeRoomInput, access_token: str | None = Cookie(default=None, alias=SESSION_COOKIE)):
     try:
         return OfficeStaffInteractors(SupabaseOfficeRepository(access_token)).move_agent(agent_id, data.room_id)
+    except OfficeStaffError as error:
+        raise HTTPException(status_code=error.status_code, detail=error.detail)
+
+
+@staff_admin_router.get("/meeting/approvals", response_model=MeetingApprovalsSchema) # 직원을 고른 계정마다 제1회의실 인증 여부
+def list_meeting_approvals(access_token: str | None = Cookie(default=None, alias=SESSION_COOKIE)):
+    try:
+        return OfficeMeetingApprovalInteractors(SupabaseOfficeRepository(access_token)).list_approvals()
+    except OfficeStaffError as error:
+        raise HTTPException(status_code=error.status_code, detail=error.detail)
+
+
+@staff_admin_router.put("/meeting/approvals/{agent_id}", response_model=MeetingApprovalsSchema) # 이 직원을 쓰는 계정을 제1회의실에 인증하거나 해제함
+def set_meeting_approval(agent_id: str, data: MeetingApprovalInput, access_token: str | None = Cookie(default=None, alias=SESSION_COOKIE)):
+    try:
+        return OfficeMeetingApprovalInteractors(SupabaseOfficeRepository(access_token)).set_approval(agent_id, data.is_approved)
     except OfficeStaffError as error:
         raise HTTPException(status_code=error.status_code, detail=error.detail)
 

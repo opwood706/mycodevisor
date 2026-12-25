@@ -1,8 +1,7 @@
-import { useSyncExternalStore } from "react";
 import { SEATS, walkPath, type Point } from "@/lib/meeting-layout";
 
 // 회의실 참석자가 의자로 걸어가 앉거나 일어나 돌아오는 움직임(화면 연출 전용). 누가 어디 앉는지는 백엔드가 정한다.
-// office-motion처럼 프레임마다 바뀌는 위치는 이 모듈의 스냅샷에 두고, 2D는 구독하고 3D는 useFrame에서 읽는다.
+// office-motion처럼 프레임마다 바뀌는 위치는 이 모듈의 스냅샷에 두고 화면이 useFrame에서 읽는다.
 
 export type MeetingPose = { position: Point; heading: Point; moving: boolean; seated: boolean };
 export type MeetingPoses = Record<string, MeetingPose>; // 직원 id별
@@ -80,7 +79,7 @@ function tick(time: number) {
   frame = requestAnimationFrame(tick);
 }
 
-// 구독하는 동안 프레임 루프가 돈다. 3D 뷰는 구독하지 않고 읽기만 하므로 회의실 화면이 늘 구독한다.
+// 구독하는 동안 프레임 루프가 돈다. 3D 화면은 읽기만 하므로 회의실 화면이 늘 구독한다.
 export function subscribeMeeting(listener: () => void) {
   listeners.add(listener);
   if (listeners.size === 1) {
@@ -94,6 +93,3 @@ export function subscribeMeeting(listener: () => void) {
 }
 
 export const getMeetingPoses = () => poses;
-
-// 프레임마다 다시 그린다(2D용).
-export const useMeetingPoses = () => useSyncExternalStore(subscribeMeeting, getMeetingPoses, () => EMPTY);

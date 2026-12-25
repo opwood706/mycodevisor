@@ -61,5 +61,17 @@ class OfficeRepositoryPort(ABC):
         """Delete the account's choice, if any."""
 
     @abstractmethod
+    def list_approved_ids(self) -> set[str]:
+        """user_ids approved for 제1회의실 that the signed-in account may see: all for the admin, only its own for others."""
+
+    @abstractmethod
+    def approve_member(self, user_id: str) -> None:
+        """Allow the account into 제1회의실. Does nothing if it is already approved."""
+
+    @abstractmethod
+    def revoke_member(self, user_id: str) -> None:
+        """Take the approval back, if any."""
+
+    @abstractmethod
     def find_user(self, email: str) -> dict | None:
         """The signed-in user's own name in public.users, or None if they are not registered there."""

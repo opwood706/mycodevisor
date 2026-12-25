@@ -114,7 +114,7 @@ function StaffManager() {
           <NativeSelect id="staff-sprite" value={sprite} onChange={(event) => setSprite(event.target.value as SpriteRole)} className="mt-1.5 w-full">
             {SPRITE_ROLES.map((item) => (
               <NativeSelectOption key={item.role} value={item.role}>
-                {item.label.split(" / ")[0]}
+                {item.label}
               </NativeSelectOption>
             ))}
           </NativeSelect>

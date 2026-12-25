@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft } from "lucide-react";
-import { AgentRoom2D } from "@/components/agent-room-2d";
 import { AgentRoom3D } from "@/components/agent-room-3d";
 import { Button } from "@/components/ui/button";
 import { AGENT_ROOM_SEATS, occupantTitle, type Occupant } from "@/lib/agent-room-layout";
@@ -10,7 +9,7 @@ import { fetchStaff } from "@/lib/office";
 import { AGENT_ROOM_NAME, isInRoom } from "@/lib/office-layout";
 import { memberOf, useOfficeStore } from "@/lib/office-store";
 
-// 에이전트실: 관리자가 이 공간에 둔 직원이 자기 자리에 앉아 일한다. 누가 어느 자리에 있는지는 백엔드가 정한다.
+// 제2회의실: 누구나 들어올 수 있다. 관리자가 이 공간에 둔 직원이 자기 자리에 앉아 일한다. 누가 어느 자리에 있는지는 백엔드가 정한다.
 // 2D·3D 보기는 사무실과 같은 설정(viewMode)을 쓴다.
 
 export function AgentRoom({ onExit }: { onExit: () => void }) {
@@ -42,7 +41,7 @@ export function AgentRoom({ onExit }: { onExit: () => void }) {
 
   return (
     <div className="relative size-full overflow-hidden" aria-label={`${AGENT_ROOM_NAME} (드래그로 ${viewMode === "2d" ? "이동" : "회전"}, 휠로 확대)`}>
-      {viewMode === "2d" ? <AgentRoom2D occupants={occupants} /> : <AgentRoom3D occupants={occupants} />}
+      <AgentRoom3D flat={viewMode === "2d"} occupants={occupants} />
       <div className="absolute top-4 left-4 flex flex-wrap gap-2">
         <Button type="button" variant="outline" onClick={onExit}>
           <ArrowLeft className="size-4" aria-hidden="true" />

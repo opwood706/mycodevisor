@@ -16,7 +16,7 @@ def create_office_member_router(require_member: Callable[..., dict]) -> APIRoute
     def member_interactors(
         user: dict = Depends(require_member), access_token: str | None = Cookie(default=None, alias=SESSION_COOKIE)
     ) -> OfficeMemberInteractors:
-        return OfficeMemberInteractors(SupabaseOfficeRepository(access_token), user["id"], user["email"])
+        return OfficeMemberInteractors(SupabaseOfficeRepository(access_token), user["id"], user["email"], user["is_admin"])
 
     @router.get("/members", response_model=OfficeMembersSchema)  # 누가 어떤 직원을 골랐는지
     def list_members(members: OfficeMemberInteractors = Depends(member_interactors)):

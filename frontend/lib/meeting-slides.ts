@@ -1,12 +1,11 @@
 import { SCREEN } from "@/lib/meeting-layout";
 import { MEETING_ROOM_NAME, SKILL_TRACKS, agentById, agentTitle, type Agent } from "@/lib/office-layout";
 
-// 대형 스크린에 비추는 화면. 캔버스에 한 번 그려 3D는 텍스처로, 2D는 이미지로 쓴다.
+// 대형 스크린에 비추는 화면. 캔버스에 한 번 그려 텍스처로 쓴다.
 
 export const SLIDE_COUNT = 2;
 const WIDTH = 1280;
-// 3D에서 높이 1칸은 0.75라서 그 비율로 그려야 글자가 눌리지 않는다.
-const HEIGHT = Math.round((WIDTH * (SCREEN.z2 - SCREEN.z1) * 0.75) / (SCREEN.to - SCREEN.from));
+const HEIGHT = Math.round((WIDTH * (SCREEN.z2 - SCREEN.z1)) / (SCREEN.to - SCREEN.from));
 const FONT = "'Pretendard', 'Noto Sans KR', 'Malgun Gothic', sans-serif";
 
 function fitText(context: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, weight: number, color: string, maxWidth: number) {

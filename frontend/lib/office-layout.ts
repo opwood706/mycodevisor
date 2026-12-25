@@ -1,7 +1,7 @@
 import type { OfficeAgentStatus, OfficeRoomId, OfficeStaff } from "@/lib/office";
 import type { SpriteRole } from "@/lib/office-sprites";
 
-// 관리자 사무실의 직원·색·회의실 가구 부품. 사무실 두 층의 모양은 public/office의 3D 파일이고, 층별 이름표·문·통로는 office-floors.ts에 있다.
+// 관리자 사무실의 직원과 자리. 사무실 두 층의 모양은 public/office의 3D 파일이고, 층별 이름표·문·통로는 office-floors.ts에 있다.
 // 좌표: x는 오른쪽 벽(창문 벽)을 따라, y는 왼쪽 벽(배너 벽)을 따라, z는 높이. 바닥은 FLOOR_SIZE x FLOOR_SIZE칸이다.
 
 export type TeamId = "ops" | "cctv" | "ml" | "content" | "llm" | "manager";
@@ -30,60 +30,8 @@ export type Agent = {
   roomSeat?: number; // 에이전트실에서 앉은 자리(AGENT_ROOM_SEATS 번호)
 };
 
-// 벽면·가구 앞면에 붙는 사각형(창문, 화면, 책 등). plane "y"는 y=at 면, "x"는 x=at 면.
-// src: 색 대신 그림을 면에 꽉 채워 붙인다(창밖 풍경, 벽 물결).
-// back: 카메라 반대쪽(-y/-x)을 보는 면에 붙는다. 2D에서는 보이지 않아 그리지 않고, 3D에서만 그린다.
-export type Decal = { plane: "x" | "y"; at: number; from: number; to: number; z1: number; z2: number; color: string; glow?: boolean; back?: boolean; src?: string };
-// round: 원기둥(화분·인형·컵). 지름은 w를 쓴다. leafScale: 화분 잎 크기 배율.
-// walkable: 의자처럼 직원이 지나가도 되는 가구(길찾기에서 막지 않는다).
-export type Box = {
-  x: number;
-  y: number;
-  z?: number;
-  w: number;
-  d: number;
-  h: number;
-  color: string;
-  opacity?: number;
-  decals?: Decal[];
-  leaves?: boolean;
-  leafScale?: number;
-  round?: boolean;
-  walkable?: boolean;
-};
-export type Patch = { x: number; y: number; w: number; d: number; color: string };
-// 벽에 걸린 글자 현수막(2D는 기울인 SVG 글자, 3D는 캔버스 텍스처)
-export type Banner = Decal & { text: string; textColor: string; mark?: boolean; sub?: string }; // mark: 글자 앞에 D 로고를 그린다. sub: 아래 작은 글자
-
 export const FLOOR_SIZE = 16;
 export const DECK_Z = 1.1; // 2층 덱 높이(현재 배치에는 덱이 없지만 길찾기 기준값으로 남겨 둔다)
-export const SKY = "sky"; // 창밖 하늘: 2D는 그라데이션, 3D는 단색으로 그린다.
-
-// 홈페이지 브랜드 색(globals.css의 --color-brand-*)에 맞춘 사무실 색
-export const COLORS = {
-  outline: "#5b78b5",
-  wall: "#eef4ff",
-  wallTrim: "#a7c7ff",
-  floor: "#bfd2f6",
-  floorSide: "#7fa3ea",
-  carpetLine: "#94b1e8",
-  wood: "#fbfdff",
-  woodDark: "#2d4373",
-  door: "#557bfa",
-  deskLeg: "#8fb4ff",
-  monitor: "#17233f",
-  screen: "#dbeafe",
-  keyboard: "#e3ecff",
-  chair: "#6488fb",
-  chairDark: "#17233f",
-  plant: "#4f9a5c",
-  pot: "#ffffff",
-  frame: "#ffffff",
-  banner: "#17233f",
-  bannerLine: "#6ba4ff",
-  bannerText: "#ffffff",
-};
-
 export const TEAMS: Team[] = [
   { id: "ops", title: "운영", color: "#d97706" },
   { id: "cctv", title: "서울 CCTV", color: "#0284c7" },
@@ -248,12 +196,6 @@ export function cameraRect(camera: Point3 & { zoom: number }) {
   const w = VIEW.w / camera.zoom;
   const h = VIEW.h / camera.zoom;
   return { x: cx - w / 2, y: cy - h / 2, w, h };
-}
-
-// ---- 가구 부품 ----
-
-export function plant(x: number, y: number, z = 0, size = 0.7): Box {
-  return { x, y, z, w: size, d: size, h: size, color: COLORS.pot, leaves: true, leafScale: size / 0.7, round: true };
 }
 
 // ---- 공간 이름 ----

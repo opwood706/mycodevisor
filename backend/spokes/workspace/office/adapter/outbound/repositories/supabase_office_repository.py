@@ -69,6 +69,15 @@ class SupabaseOfficeRepository(OfficeRepositoryPort):
     def delete_member(self, user_id: str) -> None:
         self._request("DELETE", "office_members", params={"user_id": f"eq.{user_id}", "select": MEMBER_FIELDS})
 
+    def list_approved_ids(self) -> set[str]:
+        return {row["member_id"] for row in self._request("GET", "office_meeting_approvals", params={"select": "member_id"}) or []}
+
+    def approve_member(self, user_id: str) -> None:
+        self._request("POST", "office_meeting_approvals", params={"select": "member_id"}, json={"member_id": user_id}) # 이미 인증했으면 그대로 둔다.
+
+    def revoke_member(self, user_id: str) -> None:
+        self._request("DELETE", "office_meeting_approvals", params={"member_id": f"eq.{user_id}", "select": "member_id"})
+
     def find_user(self, email: str) -> dict | None:
         rows = self._request("GET", "users", params={"select": "name", "email": f"eq.{email}", "limit": "1"})
         return rows[0] if rows else None

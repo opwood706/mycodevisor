@@ -56,7 +56,8 @@ def create_member_guard(reload_env: Callable[[], None]) -> Callable[..., dict]:
 
     def require_member(access_token: str | None = Cookie(default=None, alias=SESSION_COOKIE)) -> dict:
         try:
-            return asdict(session.require_member(access_token))
+            user = session.require_member(access_token)
+            return {**asdict(user), "is_admin": session.is_admin(user)}
         except AuthError as error:
             raise http_error(error)
 

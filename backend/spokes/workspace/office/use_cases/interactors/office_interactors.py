@@ -65,6 +65,48 @@ AGENT_SCRIPTS: dict[str, list[tuple[str, str, Optional[str]]]] = {
         ("connected", "캐릭터 설정을 사주풀이 관리자에게 전달", "fortune"),
         ("idle", "대기 중", None),
     ],
+    # 2층 LLM 임원
+    "claude_code": [
+        ("working", "기능 개발과 실행 확인", None),
+        ("connected", "완성한 코드를 검토로 전달", "codex"),
+        ("idle", "대기 중", None),
+    ],
+    "claude_duet": [
+        ("working", "맡은 개발을 자동으로 진행", None),
+        ("connected", "진행한 개발을 클로드 코드에게 전달", "claude_code"),
+        ("idle", "대기 중", None),
+    ],
+    "codex": [
+        ("working", "올라온 코드 검토", None),
+        ("mail", "검토 결과를 메일로 공유", None),
+        ("idle", "대기 중", None),
+    ],
+    "gemini": [
+        ("working", "디자인 초안 제작", None),
+        ("connected", "완성한 디자인을 SNS 담당에게 전달", "muse"),
+        ("idle", "대기 중", None),
+    ],
+    "muse": [
+        ("working", "SNS에 올릴 소식 준비", None),
+        ("mail", "SNS 반응을 메일로 공유", None),
+        ("idle", "대기 중", None),
+    ],
+    "pickle_adotall": [
+        ("working", "주식·경제·뉴스 정리", None),
+        ("mail", "오늘의 뉴스를 메일로 공유", None),
+        ("idle", "대기 중", None),
+    ],
+    # 2층 매니저
+    "titanic_manager": [
+        ("working", "타이타닉 업무 총괄", None),
+        ("mail", "생존 예측 결과 보고", None),
+        ("idle", "대기 중", None),
+    ],
+    "persona_manager": [
+        ("working", "페르소나 업무 총괄", None),
+        ("mail", "캐릭터 설계 결과 보고", None),
+        ("idle", "대기 중", None),
+    ],
 }
 
 EVENT_INTERVAL_SECONDS = 2.0

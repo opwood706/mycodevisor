@@ -26,6 +26,8 @@ ADMIN_APIS = [
     ("POST", f"/office/staff/{AGENT}/restore", None),
     ("PUT", f"/office/staff/{AGENT}/name", {"name": "새 이름"}),
     ("PUT", f"/office/staff/{AGENT}/room", {"room_id": "office"}),
+    ("GET", "/office/meeting/approvals", None),
+    ("PUT", f"/office/meeting/approvals/{AGENT}", {"is_approved": True}),
     ("POST", "/send-email", MAIL),
     ("GET", "/address-book", None),
 ]
@@ -71,7 +73,7 @@ def test_public_api_stays_public(client, path):
 def test_api_paths_are_unchanged(client):
     """화면이 쓰는 API 주소가 사라지지 않았는지 확인한다."""
     paths = client.get("/openapi.json").json()["paths"]
-    assert len(paths) == 43
+    assert len(paths) == 45
     assert {
         "/login", "/logout", "/session", "/login/google/start", "/login/google", "/auth/google/callback",
         "/signup/code", "/signup/verify", "/signup/password", "/shortcuts", "/shortcuts/{shortcut_id}",

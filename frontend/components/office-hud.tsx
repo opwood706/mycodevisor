@@ -15,7 +15,6 @@ import {
   Clapperboard,
   Cpu,
   Database,
-  Images,
   Layers,
   Mail,
   Map as MapIcon,
@@ -23,7 +22,7 @@ import {
   Menu,
   MousePointerClick,
   Radio,
-  RefreshCw,
+  ShieldCheck,
   SquareTerminal,
   UserRound,
   UserRoundCheck,
@@ -32,13 +31,13 @@ import {
   WandSparkles,
   X,
 } from "lucide-react";
+import { OfficeApprovalDialog } from "@/components/office-approval-dialog";
 import { OfficeMemberDialog } from "@/components/office-member-dialog";
 import { OfficeMoveDialog } from "@/components/office-move-dialog";
 import { OfficeStaffDialog } from "@/components/office-staff-dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Progress } from "@/components/ui/progress";
 import {
-  COLORS,
   FLOOR_SIZE,
   SKILL_TRACKS,
   STATUS_COLORS,
@@ -59,7 +58,6 @@ import type { OfficeStreamStatus } from "@/lib/office";
 import { useOfficeStore, type OfficePanel } from "@/lib/office-store";
 import { useAppStore } from "@/lib/app-store";
 import { useMotion } from "@/lib/office-motion";
-import { SPRITE_ROLES, useSpriteStore, type SpriteLoadStatus } from "@/lib/office-sprites";
 
 const PANEL_CLASS = "rounded-lg border border-slate-300 bg-white/95 text-slate-800 shadow-sm";
 const TOOL_CLASS =
@@ -161,7 +159,7 @@ function MiniMap() {
           <rect x={-410} y={-40} width={820} height={470} />
         </clipPath>
       </defs>
-      <polygon points={[iso(0, 0), iso(FLOOR_SIZE, 0), iso(FLOOR_SIZE, FLOOR_SIZE), iso(0, FLOOR_SIZE)].map((p) => p.join(",")).join(" ")} fill={floor.minimap.ground} stroke={COLORS.outline} strokeWidth={4} />
+      <polygon points={[iso(0, 0), iso(FLOOR_SIZE, 0), iso(FLOOR_SIZE, FLOOR_SIZE), iso(0, FLOOR_SIZE)].map((p) => p.join(",")).join(" ")} fill={floor.minimap.ground} stroke="#5b78b5" strokeWidth={4} />
       {floor.colliders.map(([x, y, w, d]) => (
         <polygon
           key={`${x}-${y}`}
@@ -397,54 +395,11 @@ export function ConsolePanel() {
   );
 }
 
-const SPRITE_STATUS_LABELS: Record<SpriteLoadStatus, { text: string; color: string }> = {
-  idle: { text: "대기", color: "text-slate-500" },
-  loading: { text: "로딩 중", color: "text-amber-600" },
-  ready: { text: "로드됨", color: "text-emerald-600" },
-  error: { text: "폴백", color: "text-red-600" },
-};
-
-// 스프라이트 시트 상태 확인(로드됨/폴백)과 캐시 버스팅 재로드
-export function SpritesPanel() {
-  const togglePanel = useOfficeStore((state) => state.togglePanel);
-  const agents = useOfficeStore((state) => state.agents);
-  const status = useSpriteStore((state) => state.status);
-  const loadSprites = useSpriteStore((state) => state.loadSprites);
-  return (
-    <section aria-label="스프라이트 시트 상태" className={`${PANEL_CLASS} absolute bottom-24 left-1/2 z-[1000] w-96 -translate-x-1/2`}>
-      <PanelHeader title="스프라이트 시트 상태" onClose={() => togglePanel("sprites")} />
-      <ul className="grid gap-1.5 px-3 py-2 text-[11px]">
-        {SPRITE_ROLES.map(({ role, label, path }) => {
-          const badge = SPRITE_STATUS_LABELS[status[role]];
-          const members = agents.filter((agent) => agent.sprite === role).map(agentTitle);
-          return (
-            <li key={role} className="flex items-start justify-between gap-2">
-              <span className="leading-tight">
-                <span className="block font-bold">{label}</span>
-                <span className="block font-mono text-[10px] text-slate-500">{path}</span>
-                <span className="block text-[10px] text-slate-500">{members.join(", ")}</span>
-              </span>
-              <span className={`shrink-0 font-bold ${badge.color}`}>{badge.text}</span>
-            </li>
-          );
-        })}
-      </ul>
-      <div className="border-t border-slate-200 px-3 py-2">
-        <button type="button" onClick={() => loadSprites(true)} className={TOOL_CLASS}>
-          <RefreshCw className="size-4" aria-hidden="true" />
-          에셋 경로 새로고침
-        </button>
-      </div>
-    </section>
-  );
-}
-
 const PANEL_TOOLS: { panel: OfficePanel; label: string; Icon: LucideIcon }[] = [
   { panel: "skillTree", label: "스킬 트리", Icon: Layers },
   { panel: "agents", label: "에이전트", Icon: Users },
   { panel: "minimap", label: "미니맵", Icon: MapIcon },
   { panel: "console", label: "콘솔", Icon: SquareTerminal },
-  { panel: "sprites", label: "스프라이트", Icon: Images },
 ];
 
 // 층 전환 버튼. 엘리베이터를 눌러도 똑같이 바뀐다.
@@ -480,6 +435,7 @@ export function Dock() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [staffOpen, setStaffOpen] = useState(false);
   const [moveOpen, setMoveOpen] = useState(false);
+  const [approvalOpen, setApprovalOpen] = useState(false);
   const memberDialogOpen = useOfficeStore((state) => state.memberDialogOpen);
   const setMemberDialogOpen = useOfficeStore((state) => state.setMemberDialogOpen);
   const pick = (action: () => void) => () => {
@@ -530,6 +486,12 @@ export function Dock() {
                 직원 위치 옮기기
               </button>
             )}
+            {isAdmin && (
+              <button type="button" onClick={pick(() => setApprovalOpen(true))} className={TOOL_CLASS}>
+                <ShieldCheck className="size-4" aria-hidden="true" />
+                회의실 인증
+              </button>
+            )}
             {PANEL_TOOLS.map(({ panel, label, Icon }) => (
               <button key={panel} type="button" aria-pressed={panels[panel]} onClick={pick(() => togglePanel(panel))} className={TOOL_CLASS}>
                 <Icon className="size-4" aria-hidden="true" />
@@ -551,6 +513,7 @@ export function Dock() {
       </Popover>
       <OfficeMemberDialog open={memberDialogOpen} onClose={() => setMemberDialogOpen(false)} />
       {isAdmin && <OfficeStaffDialog open={staffOpen} onClose={() => setStaffOpen(false)} />}
+      {isAdmin && <OfficeApprovalDialog open={approvalOpen} onClose={() => setApprovalOpen(false)} />}
       {isAdmin && <OfficeMoveDialog open={moveOpen} onClose={() => setMoveOpen(false)} />}
     </>
   );

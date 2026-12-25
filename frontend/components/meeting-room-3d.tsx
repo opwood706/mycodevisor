@@ -1,82 +1,68 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Canvas, useFrame, type RootState } from "@react-three/fiber";
-import { Billboard, OrbitControls, Sparkles } from "@react-three/drei";
+import { useFrame } from "@react-three/fiber";
+import { Sparkles } from "@react-three/drei";
 import * as THREE from "three";
-import { BannerMesh, BoxMesh, CLICK_SLOP, DecalMesh, HEIGHT_SCALE, MeetingAgent, usePointerCursor } from "@/components/office-3d";
+import { CLICK_SLOP, usePointerCursor, type BakedRoomFiles } from "@/components/baked-room";
+import { MeetingAgent } from "@/components/office-3d";
+import { NameTag, RoomCanvas } from "@/components/room-canvas";
 import { agentDuty, agentTitle } from "@/lib/office-layout";
-import {
-  BACK_FURNITURE,
-  BACK_WALL,
-  FRONT_FURNITURE,
-  GLASS,
-  LENS,
-  PROJECTOR,
-  REFLECTION_DEPTH,
-  ROOM,
-  SCREEN,
-  SCREEN_CASE,
-  SCREEN_X,
-  SEATS,
-  SHELL,
-  SIGN,
-  TABLE_BOXES,
-  chairBoxes,
-  type Seat,
-} from "@/lib/meeting-layout";
+import { LENS, REFLECTION_DEPTH, SCREEN, SCREEN_X, SEATS, type Seat } from "@/lib/meeting-layout";
 import { getMeetingPoses } from "@/lib/meeting-motion";
 import type { MeetingViewProps, Participant } from "@/components/meeting-room";
 
-const STATIC_BOXES = [...SHELL, ...SCREEN_CASE, ...BACK_FURNITURE, ...TABLE_BOXES, ...FRONT_FURNITURE, ...PROJECTOR, ...GLASS];
-const SCREEN_MIDDLE = { y: ((SCREEN.z1 + SCREEN.z2) / 2) * HEIGHT_SCALE, z: (SCREEN.from + SCREEN.to) / 2 };
-const SCREEN_SIZE = { w: SCREEN.to - SCREEN.from, h: (SCREEN.z2 - SCREEN.z1) * HEIGHT_SCALE };
+const ROOM_FILES: BakedRoomFiles = {
+  model: "/office/room-1.glb",
+  lightMap: "/office/room-1-light.webp",
+  figures: [{ src: "/office/fox-captain.webp", ratio: 0.67, height: 0.78, at: { x: 6.98, y: 0.33, z: 0.7 } }],
+};
+const SCREEN_MIDDLE = { y: (SCREEN.z1 + SCREEN.z2) / 2, z: (SCREEN.from + SCREEN.to) / 2 };
+const SCREEN_SIZE = { w: SCREEN.to - SCREEN.from, h: SCREEN.z2 - SCREEN.z1 };
 const SCREEN_CORNERS: [number, number, number][] = [
-  [SCREEN_X, SCREEN.z2 * HEIGHT_SCALE, SCREEN.to],
-  [SCREEN_X, SCREEN.z2 * HEIGHT_SCALE, SCREEN.from],
-  [SCREEN_X, SCREEN.z1 * HEIGHT_SCALE, SCREEN.from],
-  [SCREEN_X, SCREEN.z1 * HEIGHT_SCALE, SCREEN.to],
+  [SCREEN_X, SCREEN.z2, SCREEN.to],
+  [SCREEN_X, SCREEN.z2, SCREEN.from],
+  [SCREEN_X, SCREEN.z1, SCREEN.from],
+  [SCREEN_X, SCREEN.z1, SCREEN.to],
 ];
-const LENS_POINT: [number, number, number] = [LENS.x, LENS.z * HEIGHT_SCALE, LENS.y];
+const LENS_POINT: [number, number, number] = [LENS.x, LENS.z, LENS.y];
 
+// 의자 모양은 방에 들어 있고, 여기서는 보이지 않는 상자로 클릭만 받는다.
 function Chair({ seat, selected, onSelect }: { seat: Seat; selected: boolean; onSelect: () => void }) {
   const [hovered, setHovered] = useState(false);
   usePointerCursor(hovered);
-  const boxes = useMemo(() => chairBoxes(seat), [seat]);
   return (
-    <group
-      onClick={(event) => {
-        event.stopPropagation();
-        if (event.delta <= CLICK_SLOP) onSelect();
-      }}
-      onPointerOver={(event) => {
-        event.stopPropagation();
-        setHovered(true);
-      }}
-      onPointerOut={() => setHovered(false)}
-    >
-      {boxes.map((box, index) => (
-        <BoxMesh key={index} {...box} />
-      ))}
+    <group position={[seat.x, 0, seat.y]}>
+      <mesh
+        position={[0, 0.55, 0]}
+        onClick={(event) => {
+          event.stopPropagation();
+          if (event.delta <= CLICK_SLOP) onSelect();
+        }}
+        onPointerOver={(event) => {
+          event.stopPropagation();
+          setHovered(true);
+        }}
+        onPointerOut={() => setHovered(false)}
+      >
+        <boxGeometry args={[0.8, 1.1, 0.8]} />
+        <meshBasicMaterial colorWrite={false} depthWrite={false} />
+      </mesh>
       {(selected || hovered) && (
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[seat.x, 0.03, seat.y]}>
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, 0]}>
           <ringGeometry args={[0.48, 0.58, 40]} />
-          <meshBasicMaterial color={selected ? "#0284c7" : "#fbbf24"} />
+          <meshBasicMaterial color={selected ? "#4267f5" : "#fbbf24"} />
         </mesh>
       )}
     </group>
   );
 }
 
-// 카메라 쪽을 보는 이름표. 너비는 글자 수에 맞춘다.
 function Attendee({ participant: { agent, member } }: { participant: Participant }) {
   const title = member ? `${member.display_name} · ${agentTitle(agent)}` : `${agentTitle(agent)} · ${agentDuty(agent)}`;
-  const half = title.length * 0.08 + 0.15;
   return (
     <MeetingAgent agent={agent} getPose={() => getMeetingPoses()[agent.id] ?? null}>
-      <Billboard lockX lockZ>
-        <BannerMesh plane="y" at={0} from={-half} to={half} z1={2.2} z2={2.52} color="#ffffff" text={title} textColor={member?.is_me ? "#0369a1" : "#334155"} />
-      </Billboard>
+      <NameTag text={title} highlighted={member?.is_me ?? false} />
     </MeetingAgent>
   );
 }
@@ -131,13 +117,11 @@ function Projection({ slide }: { slide: HTMLCanvasElement }) {
   }, [slide]);
   useEffect(() => () => texture.dispose(), [texture]);
   const imageRef = useRef<THREE.MeshBasicMaterial>(null);
-  const lightRef = useRef<THREE.PointLight>(null);
   // 프로젝터 램프처럼 밝기가 아주 조금 흔들린다.
   useFrame(({ clock }) => {
     const t = clock.elapsedTime;
     const lamp = 1 + Math.sin(t * 13) * 0.012 + Math.sin(t * 2.3) * 0.02;
     imageRef.current?.color.setScalar(lamp);
-    if (lightRef.current) lightRef.current.intensity = 9 * lamp;
   });
   return (
     <>
@@ -148,8 +132,6 @@ function Projection({ slide }: { slide: HTMLCanvasElement }) {
       <FloorReflection map={texture} />
       <Beam />
       <Sparkles count={45} position={[2.6, 2.3, SCREEN_MIDDLE.z]} scale={[4, 1.3, 2]} size={1.6} speed={0.25} opacity={0.55} color="#ffffff" />
-      {/* 스크린에서 되돌아 나오는 푸른 빛과 렌즈 불빛 */}
-      <pointLight ref={lightRef} position={[1.1, SCREEN_MIDDLE.y, SCREEN_MIDDLE.z]} intensity={9} distance={7} decay={1.6} color="#8fd0ff" />
       <mesh position={LENS_POINT}>
         <sphereGeometry args={[0.07, 16, 12]} />
         <meshBasicMaterial color="#f0f9ff" toneMapped={false} />
@@ -158,26 +140,9 @@ function Projection({ slide }: { slide: HTMLCanvasElement }) {
   );
 }
 
-const VIEW_TARGET = new THREE.Vector3(ROOM.w / 2 - 0.4, 1, 4.6);
-const VIEW_ASPECT = 1.6; // 이보다 좁은 화면에서는 방이 잘리지 않게 카메라를 물린다.
-function fitRoom({ camera, size }: RootState) {
-  const back = Math.max(1, VIEW_ASPECT / (size.width / size.height));
-  camera.position.sub(VIEW_TARGET).multiplyScalar(back).add(VIEW_TARGET);
-}
-
-export function MeetingRoom3D({ participants, slide, selectedSeatId, onSelectSeat }: MeetingViewProps) {
+export function MeetingRoom3D({ flat, participants, slide, selectedSeatId, onSelectSeat }: MeetingViewProps) {
   return (
-    <Canvas shadows="soft" dpr={[1, 2]} camera={{ position: [15.8, 8.6, 15.4], fov: 36 }} onCreated={fitRoom} onPointerMissed={() => onSelectSeat(null)}>
-      <color attach="background" args={["#e6dfd4"]} />
-      <hemisphereLight args={["#fff7ec", "#9d978c", 1.35]} />
-      <directionalLight position={[10, 13, 13]} intensity={1.5} color="#fff3e2" castShadow shadow-mapSize={[2048, 2048]} shadow-camera-left={-11} shadow-camera-right={11} shadow-camera-top={11} shadow-camera-bottom={-11} shadow-normalBias={0.03} />
-      {STATIC_BOXES.map((box, index) => (
-        <BoxMesh key={index} {...box} />
-      ))}
-      {BACK_WALL.map((decal, index) => (
-        <DecalMesh key={index} {...decal} offset={0.008 + index * 0.0015} />
-      ))}
-      <BannerMesh {...SIGN} />
+    <RoomCanvas flat={flat} room={ROOM_FILES} onPointerMissed={() => onSelectSeat(null)}>
       <Projection slide={slide} />
       {SEATS.map((seat) => (
         <Chair key={seat.id} seat={seat} selected={seat.id === selectedSeatId} onSelect={() => onSelectSeat(seat.id)} />
@@ -185,8 +150,6 @@ export function MeetingRoom3D({ participants, slide, selectedSeatId, onSelectSea
       {participants.map((participant) => (
         <Attendee key={participant.agent.id} participant={participant} />
       ))}
-      {/* 벽 뒤로 돌아가 방이 가려지지 않는 각도까지만 돌린다. */}
-      <OrbitControls target={VIEW_TARGET} minDistance={5} maxDistance={40} minAzimuthAngle={-0.1} maxAzimuthAngle={Math.PI / 2 + 0.1} maxPolarAngle={Math.PI / 2.15} />
-    </Canvas>
+    </RoomCanvas>
   );
 }

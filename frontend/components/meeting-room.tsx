@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft } from "lucide-react";
-import { MeetingRoom2D } from "@/components/meeting-room-2d";
 import { MeetingRoom3D } from "@/components/meeting-room-3d";
 import { Button } from "@/components/ui/button";
 import { MEETING_ROOM_NAME, agentById, isInRoom, type Agent } from "@/lib/office-layout";
@@ -12,12 +11,13 @@ import { SLIDE_COUNT, drawSlide } from "@/lib/meeting-slides";
 import { enterMeeting, fetchStaff, leaveMeeting, leaveMeetingSeat, takeMeetingSeat, type OfficeMember, type OfficeMembers } from "@/lib/office";
 import { useOfficeStore } from "@/lib/office-store";
 
-// 다목적 회의실: 지금 들어와 있는 계정들의 직원이 서 있고, 의자를 고르면 내 직원이 걸어가 앉는다.
+// 제1회의실: 지금 들어와 있는 계정들의 직원이 서 있고, 의자를 고르면 내 직원이 걸어가 앉는다.
 // 2D·3D 보기는 사무실과 같은 설정(viewMode)을 쓴다. 앉은 자리는 백엔드가 저장해 모든 참석자에게 보인다.
 
 // member: 회의실에 들어온 계정. 없으면 관리자가 회의실에 둔 직원(직원 위치 옮기기)이다.
 export type Participant = { agent: Agent; member: OfficeMember | undefined; spot: Point };
 export type MeetingViewProps = {
+  flat: boolean; // 2D: 고정된 각도
   participants: Participant[];
   slide: HTMLCanvasElement;
   selectedSeatId: string | null;
@@ -157,10 +157,10 @@ export function MeetingRoom({ onExit }: { onExit: () => void }) {
   }, []);
 
   const slide = useSlide(participants, agents);
-  const view: MeetingViewProps = { participants, slide, selectedSeatId, onSelectSeat: setSelectedSeatId };
+  const view: MeetingViewProps = { flat: viewMode === "2d", participants, slide, selectedSeatId, onSelectSeat: setSelectedSeatId };
   return (
     <div className="relative size-full overflow-hidden" aria-label={`${MEETING_ROOM_NAME} (드래그로 ${viewMode === "2d" ? "이동" : "회전"}, 휠로 확대)`}>
-      {viewMode === "2d" ? <MeetingRoom2D {...view} /> : <MeetingRoom3D {...view} />}
+      <MeetingRoom3D {...view} />
       <div className="absolute top-4 left-4 flex flex-wrap gap-2">
         <Button type="button" variant="outline" onClick={onExit}>
           <ArrowLeft className="size-4" aria-hidden="true" />

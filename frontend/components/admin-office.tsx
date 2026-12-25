@@ -3,12 +3,11 @@
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { AgentsPanel, ConsolePanel, Dock, FloorSwitch, SkillTreePanel, SpritesPanel, TopLeftHud, TopRightHud } from "@/components/office-hud";
-import { fetchMembers, fetchOfficeSnapshot, fetchStaff, subscribeOfficeEvents } from "@/lib/office";
+import { AgentsPanel, ConsolePanel, Dock, FloorSwitch, SkillTreePanel, TopLeftHud, TopRightHud } from "@/components/office-hud";
+import { enterMeeting, fetchMembers, fetchOfficeSnapshot, fetchStaff, subscribeOfficeEvents } from "@/lib/office";
 import type { DoorId } from "@/lib/office-floors";
 import { agentById } from "@/lib/office-layout";
 import { useOfficeStore } from "@/lib/office-store";
-import { useSpriteStore } from "@/lib/office-sprites";
 import { setMotionStatusSource, subscribeMotion } from "@/lib/office-motion";
 
 // three.js는 브라우저에서만 동작하고 용량이 커서, 3D 뷰를 고를 때만 불러온다.
@@ -58,14 +57,24 @@ export function AdminOffice() {
   // 제1회의실은 문이나 말풍선 버튼 어느 쪽으로 들어가도 내가 고른 직원으로 들어간다. 고르지 않았으면 직원 선택 창을 연다.
   // 제2회의실은 둘러보기만 하므로 직원을 고르지 않아도 들어갈 수 있다.
   const [room, setRoom] = useState<"office" | "meeting" | "agent">("office");
-  const enterMeetingRoom = () => {
+  const [notice, setNotice] = useState<string | null>(null); // 제1회의실에 들어가지 못한 이유
+  const enterMeetingRoom = async () => {
     const { agents, members, setMemberDialogOpen } = useOfficeStore.getState();
-    if (members.some((member) => member.is_me && agentById(agents, member.agent_id))) setRoom("meeting");
-    else setMemberDialogOpen(true);
+    if (!members.some((member) => member.is_me && agentById(agents, member.agent_id))) {
+      setMemberDialogOpen(true);
+      return;
+    }
+    setNotice(null);
+    try {
+      await enterMeeting(); // 인증된 팀원인지는 백엔드가 정한다. 받아들인 뒤에만 화면을 바꾼다.
+      setRoom("meeting");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "제1회의실에 들어가지 못했습니다.");
+    }
   };
   const enter = (door: DoorId) => {
     const { floor, setFloor } = useOfficeStore.getState();
-    if (door === "meeting") enterMeetingRoom();
+    if (door === "meeting") void enterMeetingRoom();
     else if (door === "agent") setRoom("agent");
     else if (door === "elevator") setFloor(floor === "1f" ? "2f" : "1f");
     else router.push("/");
@@ -81,12 +90,6 @@ export function AdminOffice() {
     fetchStaff().then(useOfficeStore.getState().applyStaff, () => {});
     fetchMembers().then(useOfficeStore.getState().applyMembers, () => {});
   }, []);
-  // 캐릭터 스프라이트 시트를 한 번 미리 불러온다. 실패한 역할은 기존 캐릭터로 폴백한다.
-  useEffect(() => {
-    const { status, loadSprites } = useSpriteStore.getState();
-    if (Object.values(status).every((value) => value === "idle")) loadSprites(false);
-  }, []);
-
   if (room === "meeting") {
     return (
       <div className="h-svh pt-[76px]">
@@ -108,12 +111,19 @@ export function AdminOffice() {
       <div className="relative h-full min-w-[1024px] overflow-hidden bg-linear-to-b from-[#b9d3ff] via-brand-ice to-white">
         {/* 2D는 같은 방을 원근 없이 고정된 각도로 본다. key로 바꿔 끼워 카메라를 새로 만든다. */}
         <Office3D key={viewMode} flat={viewMode === "2d"} onEnter={enter} />
+        {notice && (
+          <div role="alert" className="absolute top-24 left-1/2 z-[1050] flex -translate-x-1/2 items-center gap-3 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-800 shadow-lg">
+            {notice}
+            <button type="button" onClick={() => setNotice(null)} className="cursor-pointer rounded px-2 py-1 text-xs font-bold text-brand-blue hover:bg-slate-100">
+              확인
+            </button>
+          </div>
+        )}
         <TopLeftHud />
         <TopRightHud />
         {panels.skillTree && <SkillTreePanel />}
         {panels.agents && <AgentsPanel />}
         {panels.console && <ConsolePanel />}
-        {panels.sprites && <SpritesPanel />}
         <FloorSwitch />
         <Dock />
       </div>

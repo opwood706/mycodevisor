@@ -6,7 +6,7 @@ from backend.spokes.workspace.office.use_cases.ports.output.office_repository_po
 
 # 추가한 직원이 앉을 빈자리 수. 프론트엔드 lib/office-layout.ts의 SPARE_SEATS 개수, office_agents.sql의 seat_index 범위와 같아야 한다.
 SPARE_SEAT_COUNT = 7
-# 에이전트실 자리 수. 프론트엔드 lib/agent-room-layout.ts의 AGENT_ROOM_SEATS 개수, office_agent_rooms.sql의 seat_index 범위와 같아야 한다.
+# 제2회의실(agent_room) 자리 수. 프론트엔드 lib/agent-room-layout.ts의 AGENT_ROOM_SEATS 개수, office_agent_rooms.sql의 seat_index 범위와 같아야 한다.
 AGENT_ROOM_SEAT_COUNT = 12
 
 
@@ -39,7 +39,7 @@ class OfficeStaffInteractors:
         }
 
     def add_agent(self, name: str, role: str, sprite: str) -> dict:
-        """Reserve an empty desk in 제1 사무실 for a new staff member and seat them in the agent room."""
+        """Seat a new staff member at an empty desk in 제1 사무실."""
         staff = self.list_staff()
         taken = {agent["seat_index"] for agent in staff["added_agents"]}
         seat_index = next((seat for seat in range(SPARE_SEAT_COUNT) if seat not in taken), None)
@@ -48,9 +48,6 @@ class OfficeStaffInteractors:
         agent_id = str(uuid.uuid4())
         if not self.repository.insert_row({"agent_id": agent_id, "name": name, "role": role, "sprite": sprite, "seat_index": seat_index}):
             raise OfficeStaffError(409, "다른 화면에서 같은 자리에 직원을 추가했습니다. 다시 시도해 주세요.")
-        agent_seat = self._free_agent_room_seat(staff)
-        if agent_seat is not None: # 에이전트실이 꽉 찼으면 제1 사무실의 예약한 자리에 앉는다.
-            self.repository.save_room({"agent_id": agent_id, "room_id": "agent_room", "seat_index": agent_seat})
         return self.list_staff()
 
     def remove_agent(self, agent_id: str) -> dict:
@@ -93,7 +90,7 @@ class OfficeStaffInteractors:
         if room_id == "agent_room":
             seat_index = self._free_agent_room_seat(staff)
             if seat_index is None:
-                raise OfficeStaffError(409, f"에이전트실에 빈자리가 없습니다. 에이전트실에는 {AGENT_ROOM_SEAT_COUNT}명까지 앉을 수 있습니다.")
+                raise OfficeStaffError(409, f"제2회의실에 빈자리가 없습니다. 제2회의실에는 {AGENT_ROOM_SEAT_COUNT}명까지 앉을 수 있습니다.")
         if not self.repository.save_room({"agent_id": agent_id, "room_id": room_id, "seat_index": seat_index}):
             raise OfficeStaffError(409, "다른 화면에서 같은 자리에 직원을 옮겼습니다. 다시 시도해 주세요.")
         return self.list_staff()
