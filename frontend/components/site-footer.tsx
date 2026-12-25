@@ -1,6 +1,6 @@
 import Image from "next/image";
 import { CodeXml, GraduationCap, NotebookPen, Sparkles } from "lucide-react";
-import logo from "@/app/apple-icon.png";
+import logo from "@/public/brand-logo.png";
 import {
   AwsIcon,
   ClaudeIcon,

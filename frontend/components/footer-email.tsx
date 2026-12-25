@@ -3,7 +3,7 @@
 import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import Image from "next/image";
 import { Check, Copy, FileText, Mail, Paperclip, X } from "lucide-react";
-import logo from "@/app/apple-icon.png";
+import logo from "@/public/brand-logo.png";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
