@@ -1,10 +1,11 @@
 import { useSyncExternalStore } from "react";
-import { AGENTS, FLOOR_SIZE, FURNITURE, STAIR_BOTTOM, STAIR_TOP, WANDER_SPOTS, agentSpot, type Agent, type Point3 } from "@/lib/office-layout";
+import { FLOORS } from "@/lib/office-floors";
+import { AGENTS, FLOOR_SIZE, STAIR_BOTTOM, STAIR_TOP, agentSpot, agentsOnFloor, type Agent, type Box, type FloorId, type Point3 } from "@/lib/office-layout";
 import type { OfficeAgentState } from "@/lib/office";
 
 // 사무실 직원 이동 시뮬레이션(화면 연출 전용, 백엔드와 무관).
 // 백엔드 상태가 정한 장소(자리·메일·학습)를 따르고, 대기 중에는 가끔 사무실을 산책하고 돌아온다.
-// 1층 바닥을 0.5칸 격자로 나눠 가구 칸을 막고 A*로 통로를 찾는다. 덱(2층)은 계단으로 오르내린다.
+// 지금 보는 층의 바닥을 0.5칸 격자로 나눠 가구 칸을 막고 A*로 통로를 찾는다. 덱(2층)은 계단으로 오르내린다.
 // 위치는 프레임마다 바뀌므로 Zustand 대신 이 모듈의 스냅샷을 구독한다(2D는 리렌더, 3D는 useFrame에서 직접 읽기).
 
 export type AgentPose = {
@@ -28,20 +29,54 @@ const COWORKER_OFFSET = { x: 0.7, y: 0.4 };
 
 // ---- 격자와 길찾기 ----
 
-const blocked = new Uint8Array(GRID * GRID);
-for (const box of FURNITURE) {
-  if ((box.z ?? 0) >= 0.79 || box.walkable) continue; // 책상 위 소품·의자는 바닥을 막지 않는다
-  for (let j = 0; j < GRID; j++) {
-    for (let i = 0; i < GRID; i++) {
-      const overlapX = box.x - PAD < (i + 1) * CELL && box.x + box.w + PAD > i * CELL;
-      const overlapY = box.y - PAD < (j + 1) * CELL && box.y + box.d + PAD > j * CELL;
-      if (overlapX && overlapY) blocked[j * GRID + i] = 1;
-    }
-  }
-}
-
 const clampCell = (value: number) => Math.min(GRID - 1, Math.max(0, Math.floor(value / CELL)));
 const cellOf = (point: { x: number; y: number }) => clampCell(point.y) * GRID + clampCell(point.x);
+let currentFloor: FloorId = "1f";
+let blocked = blockedCells(currentFloor);
+
+// 부채꼴 가구는 띠가 지나는 칸만 막는다(가운데와 트인 쪽은 드나들 수 있다).
+function inArc(box: Box, x: number, y: number): boolean {
+  if (!box.arc) return false;
+  const [dx, dy] = [x - box.x - box.w / 2, y - box.y - box.d / 2];
+  const distance = Math.hypot(dx, dy);
+  const turn = ((((Math.atan2(dy, dx) * 180) / Math.PI - box.arc.from) % 360) + 360) % 360;
+  return distance > box.arc.inner - CELL / 2 && distance < box.w / 2 + CELL / 2 && turn <= box.arc.to - box.arc.from;
+}
+
+function blockedCells(floor: FloorId): Uint8Array {
+  const cells = new Uint8Array(GRID * GRID);
+  const doors = FLOORS[floor].doors.filter((door) => !door.front).flatMap((door) => door.boxes);
+  for (const box of [...FLOORS[floor].furniture, ...doors]) {
+    if ((box.z ?? 0) >= 0.79 || box.walkable) continue; // 책상 위 소품·의자는 바닥을 막지 않는다
+    for (let j = 0; j < GRID; j++) {
+      for (let i = 0; i < GRID; i++) {
+        const overlapX = box.x - PAD < (i + 1) * CELL && box.x + box.w + PAD > i * CELL;
+        const overlapY = box.y - PAD < (j + 1) * CELL && box.y + box.d + PAD > j * CELL;
+        if (box.arc ? inArc(box, (i + 0.5) * CELL, (j + 0.5) * CELL) : overlapX && overlapY) cells[j * GRID + i] = 1;
+      }
+    }
+  }
+  return closePockets(cells, FLOORS[floor].wanderSpots[0]);
+}
+
+// 가구에 둘러싸여 걸어서 갈 수 없는 빈칸도 막는다. 목적지로 뽑히면 가구를 뚫고 가게 되기 때문이다.
+function closePockets(cells: Uint8Array, open: Point3): Uint8Array {
+  const closed = new Uint8Array(GRID * GRID).fill(1);
+  const queue = [cellOf(open)];
+  closed[queue[0]] = 0;
+  while (queue.length > 0) {
+    const cell = queue.pop() as number;
+    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const [i, j] = [(cell % GRID) + di, Math.floor(cell / GRID) + dj];
+      const next = j * GRID + i;
+      if (i < 0 || j < 0 || i >= GRID || j >= GRID || cells[next] === 1 || closed[next] === 0) continue;
+      closed[next] = 0;
+      queue.push(next);
+    }
+  }
+  return closed;
+}
+
 const centerOf = (cell: number): Point3 => ({ x: ((cell % GRID) + 0.5) * CELL, y: (Math.floor(cell / GRID) + 0.5) * CELL, z: 0 });
 const free = (cell: number) => blocked[cell] === 0;
 
@@ -158,13 +193,19 @@ function initialPose(agent: Agent): AgentPose {
 }
 
 const createRuntime = (agent: Agent): Runtime => ({ agent, pose: initialPose(agent), mode: "rest", goal: agent.home, until: 0 });
-let runtimes: Runtime[] = AGENTS.map(createRuntime);
+let runtimes: Runtime[] = agentsOnFloor(AGENTS, currentFloor).map(createRuntime);
 const INITIAL_SNAPSHOT: MotionSnapshot = Object.fromEntries(runtimes.map((runtime) => [runtime.agent.id, runtime.pose]));
 let snapshot = INITIAL_SNAPSHOT;
 
 // 직원 목록이 바뀌면 부른다. 남은 직원은 하던 움직임을 이어 간다.
 // 빠진 직원의 마지막 위치는 스냅샷에 남겨 두어, 화면에서 사라지기 직전의 렌더가 위치를 읽어도 문제없게 한다.
-export function setMotionAgents(agents: Agent[]) {
+// 층이 바뀌면 그 층의 가구로 길을 다시 막고, 모두 자기 자리에서 새로 시작한다.
+export function setMotionAgents(agents: Agent[], floor: FloorId) {
+  if (floor !== currentFloor) {
+    currentFloor = floor;
+    blocked = blockedCells(floor);
+    runtimes = [];
+  }
   runtimes = agents.map((agent) => runtimes.find((runtime) => runtime.agent.id === agent.id) ?? createRuntime(agent));
   mergeSnapshot();
 }
@@ -181,10 +222,10 @@ function pickWanderSpot(self: Runtime): Point3 {
     z: 0,
   }));
   const taken = runtimes.filter((other) => other !== self && (other.mode === "wander" || other.mode === "dwell")).map((other) => cellOf(other.goal));
-  const candidates = [...WANDER_SPOTS.map((spot) => spot.point), ...coworkers].filter(
+  const candidates = [...FLOORS[currentFloor].wanderSpots, ...coworkers].filter(
     (point) => !taken.includes(cellOf(point)) && Math.hypot(point.x - self.pose.position.x, point.y - self.pose.position.y) > 2,
   );
-  const choice = candidates[Math.floor(Math.random() * candidates.length)] ?? WANDER_SPOTS[0].point;
+  const choice = candidates[Math.floor(Math.random() * candidates.length)] ?? FLOORS[currentFloor].wanderSpots[0];
   const jittered = { x: choice.x + (Math.random() - 0.5) * 0.6, y: choice.y + (Math.random() - 0.5) * 0.6 };
   return centerOf(nearestFree(cellOf(jittered)));
 }

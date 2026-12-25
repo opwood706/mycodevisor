@@ -9,33 +9,28 @@ import { Canvas, useFrame } from "@react-three/fiber";
 import { Environment, Lightformer, Line, OrbitControls, RoundedBox, useAnimations, useGLTF, useTexture } from "@react-three/drei";
 import * as THREE from "three";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
+import { FLOORS } from "@/lib/office-floors";
 import {
-  AGENT_ROOM_DOOR,
-  AGENT_ROOM_DOOR_SIGN,
-  BANNER,
   COLORS,
+  FLOOR_EDGE,
   FLOOR_SIZE,
-  FURNITURE,
-  MEETING_DOOR,
-  MEETING_DOOR_SIGN,
   MEETING_ROOM_NAME,
-  OFFICE_SIGN,
-  RUG,
   SKY,
   STATUS_COLORS,
   STATUS_LABELS,
-  WALL_DECALS,
-  WALLS,
   agentById,
   agentDuty,
   agentSpot,
   agentTitle,
   teamOf,
   type Agent,
+  type Arc,
   type Banner,
   type Box,
   type Decal,
+  type DoorId,
   type Figure,
+  type OfficeFloor,
   type Point3,
 } from "@/lib/office-layout";
 import { D_MARK_PATH, D_MARK_WIDTH } from "@/lib/brand-mark";
@@ -119,14 +114,35 @@ const LEAF_BLOBS: [number, number, number, number][] = [
   [0, 1.08, 0.02, 0.24],
 ];
 
-export function BoxMesh({ x, y, z = 0, w, d, h, color, opacity = 1, decals = [], leaves = false, leafScale = 1, round = false, figure }: Box) {
+// 부채꼴 띠: 위에서 본 모양을 h만큼 밀어 올린다.
+function ArcGeometry({ radius, height, arc }: { radius: number; height: number; arc: Arc }) {
+  const geometry = useMemo(() => {
+    const [from, to] = [(arc.from * Math.PI) / 180, (arc.to * Math.PI) / 180];
+    const shape = new THREE.Shape();
+    shape.absarc(0, 0, radius, from, to, false);
+    shape.absarc(0, 0, arc.inner, to, from, true);
+    const result = new THREE.ExtrudeGeometry(shape, { depth: height, bevelEnabled: false, curveSegments: 32 });
+    result.rotateX(Math.PI / 2); // 모양의 y가 바닥 y(월드 z)가 되고, 두께는 아래로 향한다.
+    result.translate(0, height / 2, 0);
+    return result;
+  }, [arc, height, radius]);
+  useEffect(() => () => geometry.dispose(), [geometry]);
+  return <primitive object={geometry} attach="geometry" />;
+}
+
+export function BoxMesh({ x, y, z = 0, w, d, h, color, opacity = 1, decals = [], leaves = false, leafScale = 1, round = false, figure, arc, glow = false, sign }: Box) {
   const transparent = opacity < 1;
   const height = h * HEIGHT_SCALE;
   const position: [number, number, number] = [x + w / 2, (z + h / 2) * HEIGHT_SCALE, y + d / 2];
-  const material = <meshStandardMaterial color={color} transparent={transparent} opacity={opacity} roughness={0.62} />;
+  const material = <meshStandardMaterial color={color} transparent={transparent} opacity={opacity} roughness={0.62} emissive={glow ? color : "#000"} emissiveIntensity={glow ? 0.75 : 0} depthWrite={!transparent} />;
   return (
     <group>
-      {round ? (
+      {arc ? (
+        <mesh position={position} castShadow={!glow} receiveShadow>
+          <ArcGeometry radius={w / 2} height={height} arc={arc} />
+          {material}
+        </mesh>
+      ) : round ? (
         <mesh position={position} castShadow={!transparent} receiveShadow>
           <cylinderGeometry args={[w / 2, w / 2.25, height, 28]} />
           {material}
@@ -151,6 +167,7 @@ export function BoxMesh({ x, y, z = 0, w, d, h, color, opacity = 1, decals = [],
           <FigureMesh x={x + w / 2} y={y + d / 2} z={z + h} figure={figure} />
         </Suspense>
       )}
+      {sign && <BannerMesh {...sign} />}
       {leaves &&
         LEAF_BLOBS.map(([dx, dy, dz, r], index) => (
           <mesh
@@ -167,8 +184,8 @@ export function BoxMesh({ x, y, z = 0, w, d, h, color, opacity = 1, decals = [],
   );
 }
 
-// 카펫: 캔버스로 만든 회색 타일 + 잔결 텍스처
-function useCarpetTexture() {
+// 바닥: 캔버스로 만든 타일(잔결 + 줄눈) 또는 원목 마루(판자마다 조금씩 다른 색)
+function useGroundTexture(ground: OfficeFloor["ground"]) {
   const texture = useMemo(() => {
     const size = 256;
     const canvas = document.createElement("canvas");
@@ -176,7 +193,7 @@ function useCarpetTexture() {
     canvas.height = size;
     const context = canvas.getContext("2d");
     if (context) {
-      context.fillStyle = COLORS.floor;
+      context.fillStyle = ground.color;
       context.fillRect(0, 0, size, size);
       // 결정적인 잔결(같은 화면이 매번 같게 보이도록 간단한 해시 사용)
       for (let i = 0; i < 9000; i++) {
@@ -187,24 +204,36 @@ function useCarpetTexture() {
         context.fillStyle = i % 2 === 0 ? "rgba(255,255,255,0.14)" : "rgba(45,67,115,0.07)";
         context.fillRect(px, py, 1.5, 1.5);
       }
-      context.strokeStyle = "rgba(66,103,245,0.28)";
-      context.lineWidth = 2;
-      context.strokeRect(0, 0, size, size);
+      context.strokeStyle = ground.line;
+      if (ground.plank) {
+        const plank = size / 8;
+        for (let row = 0; row < 8; row++) {
+          const joint = ((row * 3) % 8) * plank;
+          context.fillStyle = `rgba(60,28,8,${((row * 5) % 4) * 0.06})`;
+          context.fillRect(0, row * plank, size, plank);
+          context.lineWidth = 1.2;
+          context.strokeRect(-2, row * plank, size + 4, plank);
+          context.strokeRect(joint, row * plank, size, plank);
+        }
+      } else {
+        context.lineWidth = 2;
+        context.strokeRect(0, 0, size, size);
+      }
     }
     const map = new THREE.CanvasTexture(canvas);
     map.colorSpace = THREE.SRGBColorSpace;
     map.wrapS = THREE.RepeatWrapping;
     map.wrapT = THREE.RepeatWrapping;
-    map.repeat.set(FLOOR_SIZE / 2, FLOOR_SIZE / 2);
+    map.repeat.set(FLOOR_SIZE / (ground.plank ? 4 : 2), FLOOR_SIZE / (ground.plank ? 4 : 2));
     map.anisotropy = 4;
     return map;
-  }, []);
+  }, [ground]);
   useEffect(() => () => texture.dispose(), [texture]);
   return texture;
 }
 
 // 벽 현수막: 캔버스에 글자를 그려 텍스처로 붙인다(외부 폰트 파일 없이 시스템 한글 글꼴 사용).
-export function BannerMesh({ plane, at, from, to, z1, z2, color, text, textColor, mark }: Banner) {
+export function BannerMesh({ plane, at, from, to, z1, z2, color, text, textColor, mark, sub }: Banner) {
   const texture = useMemo(() => {
     const canvas = document.createElement("canvas");
     canvas.width = 1024;
@@ -217,11 +246,22 @@ export function BannerMesh({ plane, at, from, to, z1, z2, color, text, textColor
       context.lineWidth = 6;
       context.strokeRect(14, 14, canvas.width - 28, canvas.height - 28);
       context.fillStyle = textColor;
-      context.font = `800 ${Math.round(canvas.height * 0.62)}px 'Pretendard', 'Noto Sans KR', 'Malgun Gothic', sans-serif`;
+      const font = (size: number) => `800 ${Math.round(canvas.height * size)}px 'Pretendard', 'Noto Sans KR', 'Malgun Gothic', sans-serif`;
+      // 글자가 판보다 길면 줄인다.
+      const size = sub ? 0.44 : 0.62;
+      context.font = font(size);
+      const room = canvas.width * (mark ? 0.74 : 0.88);
+      const fitted = size * Math.min(1, room / context.measureText(text).width);
+      context.font = font(fitted);
       context.textAlign = "center";
       context.textBaseline = "middle";
       const shift = mark ? canvas.height * 0.36 : 0;
-      context.fillText(text, canvas.width / 2 + shift, canvas.height * 0.54);
+      context.fillText(text, canvas.width / 2 + shift, canvas.height * (sub ? 0.38 : 0.54));
+      if (sub) {
+        context.font = font(0.24);
+        context.fillText(sub, canvas.width / 2, canvas.height * 0.76);
+        context.font = font(fitted);
+      }
       if (mark) {
         const scale = (canvas.height * 0.5) / 100;
         const left = canvas.width / 2 + shift - context.measureText(text).width / 2 - canvas.height * 0.25 - D_MARK_WIDTH * scale;
@@ -233,7 +273,7 @@ export function BannerMesh({ plane, at, from, to, z1, z2, color, text, textColor
     const result = new THREE.CanvasTexture(canvas);
     result.colorSpace = THREE.SRGBColorSpace;
     return result;
-  }, [color, from, mark, text, textColor, to, z1, z2]);
+  }, [color, from, mark, sub, text, textColor, to, z1, z2]);
   useEffect(() => () => texture.dispose(), [texture]);
   const width = to - from;
   const height = (z2 - z1) * HEIGHT_SCALE;
@@ -261,8 +301,8 @@ export function usePointerCursor(hovered: boolean) {
   }, [hovered]);
 }
 
-// 누르면 다른 공간으로 들어가는 벽의 문(다목적 회의실·에이전트실)
-function Door({ boxes, sign, onEnter }: { boxes: Box[]; sign: Banner; onEnter: () => void }) {
+// 누르면 다른 공간으로 가는 문(회의실, 엘리베이터, 메인화면)
+function Door({ boxes, onEnter }: { boxes: Box[]; onEnter: () => void }) {
   const [hovered, setHovered] = useState(false);
   usePointerCursor(hovered);
   return (
@@ -280,40 +320,48 @@ function Door({ boxes, sign, onEnter }: { boxes: Box[]; sign: Banner; onEnter: (
       {boxes.map((box, index) => (
         <BoxMesh key={index} {...box} />
       ))}
-      <BannerMesh {...sign} />
     </group>
   );
 }
 
-function OfficeModel() {
-  const carpet = useCarpetTexture();
+function OfficeModel({ floor }: { floor: OfficeFloor }) {
+  const carpet = useGroundTexture(floor.ground);
   return (
     <group>
-      {WALLS.map((wall) => (
+      {floor.walls.map((wall) => (
         <BoxMesh key={`${wall.x}-${wall.y}`} {...wall} />
       ))}
       <mesh position={[FLOOR_SIZE / 2, -0.2, FLOOR_SIZE / 2]} receiveShadow>
         <boxGeometry args={[FLOOR_SIZE, 0.4, FLOOR_SIZE]} />
-        <meshStandardMaterial color={COLORS.floorSide} />
+        <meshStandardMaterial color={floor.ground.side} />
       </mesh>
       <mesh position={[FLOOR_SIZE / 2, 0.002, FLOOR_SIZE / 2]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
         <planeGeometry args={[FLOOR_SIZE, FLOOR_SIZE]} />
         <meshStandardMaterial map={carpet} roughness={0.95} />
       </mesh>
-      <mesh position={[RUG.x, 0.012, RUG.y]} rotation={[-Math.PI / 2, 0, Math.PI / 4]}>
-        <circleGeometry args={[RUG.radius, 64]} />
-        <Suspense fallback={<meshStandardMaterial color={COLORS.banner} />}>
-          <PictureMaterial src={RUG.src} />
-        </Suspense>
-      </mesh>
-      {WALL_DECALS.map((decal, index) => (
+      {floor.patches.map(({ x, y, w, d, color }) => (
+        <mesh key={`${x}-${y}`} position={[x + w / 2, 0.008, y + d / 2]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+          <planeGeometry args={[w, d]} />
+          <meshStandardMaterial color={color} roughness={0.95} />
+        </mesh>
+      ))}
+      {floor.rugs.map((rug) => (
+        <mesh key={rug.src} position={[rug.x, 0.014, rug.y]} rotation={[-Math.PI / 2, 0, Math.PI / 4]}>
+          <circleGeometry args={[rug.radius, 64]} />
+          <Suspense fallback={<meshStandardMaterial color={COLORS.banner} />}>
+            <PictureMaterial src={rug.src} />
+          </Suspense>
+        </mesh>
+      ))}
+      {[...FLOOR_EDGE, ...floor.wallDecals].map((decal, index) => (
         <DecalMesh key={index} {...decal} offset={0.01 + index * 0.002} />
       ))}
-      {FURNITURE.map((box, index) => (
+      {floor.furniture.map((box, index) => (
         <BoxMesh key={index} {...box} />
       ))}
-      <BannerMesh {...BANNER} />
-      <BannerMesh {...OFFICE_SIGN} />
+      {floor.banners.map((banner) => (
+        <BannerMesh key={banner.text} {...banner} />
+      ))}
     </group>
   );
 }
@@ -1131,26 +1179,27 @@ function Scene({
   registerAgent,
   projectOverlay,
   onHover,
-  onEnterMeetingRoom,
-  onEnterAgentRoom,
+  onEnter,
   initialTarget,
 }: {
   registerAgent: RegisterAgent;
   projectOverlay: ProjectOverlay;
   onHover: (agentId: string | null) => void;
-  onEnterMeetingRoom: () => void;
-  onEnterAgentRoom: () => void;
+  onEnter: (door: DoorId) => void;
   initialTarget: THREE.Vector3;
 }) {
+  const floor = useOfficeStore((state) => FLOORS[state.floor]);
   const selectedAgentId = useOfficeStore((state) => state.selectedAgentId);
   const agents = useOfficeStore((state) => state.officeAgents);
   const agentStates = useOfficeStore((state) => state.agentStates);
   return (
     <>
       <Lights />
-      <OfficeModel />
-      <Door boxes={MEETING_DOOR} sign={MEETING_DOOR_SIGN} onEnter={onEnterMeetingRoom} />
-      <Door boxes={AGENT_ROOM_DOOR} sign={AGENT_ROOM_DOOR_SIGN} onEnter={onEnterAgentRoom} />
+      {/* 층이 바뀌면 방과 직원을 모두 새로 만든다(key). */}
+      <OfficeModel key={floor.id} floor={floor} />
+      {floor.doors.map((door) => (
+        <Door key={`${floor.id}-${door.id}`} boxes={door.boxes} onEnter={() => onEnter(door.id)} />
+      ))}
       {agents.map((agent) => {
         const state = agentStates[agent.id];
         const target = state?.status === "connected" && state.target_agent_id ? agentById(agents, state.target_agent_id) : undefined;
@@ -1159,7 +1208,7 @@ function Scene({
       })}
       {agents.map((agent) => (
         <Agent3D
-          key={agent.id}
+          key={`${floor.id}-${agent.id}`}
           agent={agent}
           state={agentStates[agent.id]}
           selected={agent.id === selectedAgentId}
@@ -1267,7 +1316,7 @@ function AgentBubble({
 }
 
 // 원근 카메라는 공유 카메라(목표점 + zoom)에서 VIEW_DIRECTION 방향으로 떨어진 곳에서 시작한다.
-export function Office3D({ onEnterMeetingRoom, onEnterAgentRoom }: { onEnterMeetingRoom: () => void; onEnterAgentRoom: () => void }) {
+export function Office3D({ onEnter }: { onEnter: (door: DoorId) => void }) {
   // .glb 직원 모델 목록을 한 번 읽는다(없으면 기본 캐릭터).
   useEffect(() => {
     useModelStore.getState().loadManifest();
@@ -1307,7 +1356,7 @@ export function Office3D({ onEnterMeetingRoom, onEnterAgentRoom }: { onEnterMeet
     <div className="absolute inset-0 bg-linear-to-b from-[#b9d3ff] via-brand-ice to-white" aria-label="관리자 사무실 3D 뷰 (드래그로 회전, 휠로 확대)">
       {/* 직원이 아닌 곳을 클릭하면(회전 드래그 제외) 말풍선을 닫는다. */}
       <Canvas shadows="soft" dpr={[1, 2]} camera={{ position: start.position, fov: 36, near: 0.1, far: 200 }} onPointerMissed={closeBubble}>
-        <Scene registerAgent={registerAgent} projectOverlay={projectOverlay} onHover={setHoveredId} onEnterMeetingRoom={onEnterMeetingRoom} onEnterAgentRoom={onEnterAgentRoom} initialTarget={start.target} />
+        <Scene registerAgent={registerAgent} projectOverlay={projectOverlay} onHover={setHoveredId} onEnter={onEnter} initialTarget={start.target} />
       </Canvas>
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
         {agents.filter((agent) => !bubbleIds.includes(agent.id)).map((agent) => (
@@ -1315,7 +1364,7 @@ export function Office3D({ onEnterMeetingRoom, onEnterAgentRoom }: { onEnterMeet
         ))}
         {bubbleIds.map((id) => {
           const agent = agentById(agents, id);
-          return agent ? <AgentBubble key={id} agent={agent} selected={id === selectedAgentId} anchorsRef={anchorsRef} onEnterMeetingRoom={onEnterMeetingRoom} /> : null;
+          return agent ? <AgentBubble key={id} agent={agent} selected={id === selectedAgentId} anchorsRef={anchorsRef} onEnterMeetingRoom={() => onEnter("meeting")} /> : null;
         })}
       </div>
     </div>

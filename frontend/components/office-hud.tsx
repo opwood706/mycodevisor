@@ -40,8 +40,6 @@ import { Progress } from "@/components/ui/progress";
 import {
   COLORS,
   FLOOR_SIZE,
-  FURNITURE,
-  PATCHES,
   SKILL_TRACKS,
   STATUS_COLORS,
   STATUS_LABELS,
@@ -54,7 +52,9 @@ import {
   iso,
   teamOf,
   type Agent,
+  type FloorId,
 } from "@/lib/office-layout";
+import { FLOORS } from "@/lib/office-floors";
 import type { OfficeStreamStatus } from "@/lib/office";
 import { useOfficeStore, type OfficePanel } from "@/lib/office-store";
 import { useAppStore } from "@/lib/app-store";
@@ -109,6 +109,7 @@ function PanelHeader({ title, onClose, children }: { title: string; onClose: () 
 export function TopLeftHud() {
   const isAdmin = useAppStore((state) => state.isAdmin);
   const exp = useOfficeStore((state) => state.exp);
+  const floor = useOfficeStore((state) => FLOORS[state.floor]);
   const agents = useOfficeStore((state) => state.agents);
   const agentStates = useOfficeStore((state) => state.agentStates);
   const connected = agents.filter((agent) => agentStates[agent.id]?.status === "connected").length;
@@ -117,6 +118,7 @@ export function TopLeftHud() {
     <div className={`${PANEL_CLASS} absolute top-3 left-3 z-[1000] px-3 py-2`}>
       <p className="text-[13px] font-extrabold tracking-wide">
         NAJOMDOWA / MULTI-AGENT ORCHESTRATION PLATFORM{isAdmin && <span className="text-sky-700"> [ADMIN MODE]</span>}
+        <span className="ml-2 rounded border border-slate-300 bg-slate-50 px-1.5 py-0.5 text-[10px] font-bold text-slate-700">{floor.badge}</span>
       </p>
       <div className="mt-1.5 flex items-center gap-2 text-[10px] text-slate-600">
         <span className="rounded border border-slate-300 bg-slate-50 px-1.5 py-px font-bold text-slate-800">LVL {level}</span>
@@ -137,6 +139,7 @@ function MiniMap() {
   const focusOn = useOfficeStore((state) => state.focusOn);
   const selectedAgentId = useOfficeStore((state) => state.selectedAgentId);
   const agents = useOfficeStore((state) => state.officeAgents);
+  const floor = useOfficeStore((state) => FLOORS[state.floor]);
   const poses = useMotion();
   const frustum = cameraRect(camera);
 
@@ -158,8 +161,8 @@ function MiniMap() {
           <rect x={-410} y={-40} width={820} height={470} />
         </clipPath>
       </defs>
-      <polygon points={[iso(0, 0), iso(FLOOR_SIZE, 0), iso(FLOOR_SIZE, FLOOR_SIZE), iso(0, FLOOR_SIZE)].map((p) => p.join(",")).join(" ")} fill={COLORS.floor} stroke={COLORS.outline} strokeWidth={4} />
-      {PATCHES.map((patch) => (
+      <polygon points={[iso(0, 0), iso(FLOOR_SIZE, 0), iso(FLOOR_SIZE, FLOOR_SIZE), iso(0, FLOOR_SIZE)].map((p) => p.join(",")).join(" ")} fill={floor.ground.color} stroke={COLORS.outline} strokeWidth={4} />
+      {floor.patches.map((patch) => (
         <polygon
           key={`${patch.x}-${patch.y}`}
           points={[iso(patch.x, patch.y), iso(patch.x + patch.w, patch.y), iso(patch.x + patch.w, patch.y + patch.d), iso(patch.x, patch.y + patch.d)].map((p) => p.join(",")).join(" ")}
@@ -167,7 +170,7 @@ function MiniMap() {
         />
       ))}
       {/* 책상·책장 등 바닥을 차지하는 가구의 윤곽 */}
-      {FURNITURE.filter((box) => (box.z ?? 0) === 0 && !box.walkable && !box.round).map((box, index) => (
+      {floor.furniture.filter((box) => (box.z ?? 0) === 0 && !box.walkable && !box.round && !box.arc).map((box, index) => (
         <polygon
           key={index}
           points={[iso(box.x, box.y), iso(box.x + box.w, box.y), iso(box.x + box.w, box.y + box.d), iso(box.x, box.y + box.d)].map((p) => p.join(",")).join(" ")}
@@ -451,6 +454,29 @@ const PANEL_TOOLS: { panel: OfficePanel; label: string; Icon: LucideIcon }[] = [
   { panel: "console", label: "콘솔", Icon: SquareTerminal },
   { panel: "sprites", label: "스프라이트", Icon: Images },
 ];
+
+// 층 전환 버튼. 엘리베이터를 눌러도 똑같이 바뀐다.
+const FLOOR_IDS = Object.keys(FLOORS) as FloorId[];
+export function FloorSwitch() {
+  const floor = useOfficeStore((state) => state.floor);
+  const setFloor = useOfficeStore((state) => state.setFloor);
+  return (
+    <div role="group" aria-label="층 전환" className="absolute bottom-16 left-1/2 z-[1000] flex -translate-x-1/2 rounded-full border border-white/70 bg-white/80 p-1 shadow-sm backdrop-blur-sm">
+      {FLOOR_IDS.map((id) => (
+        <button
+          key={id}
+          type="button"
+          aria-pressed={floor === id}
+          title={FLOORS[id].name}
+          onClick={() => setFloor(id)}
+          className="cursor-pointer rounded-full px-4 py-1 text-xs font-bold text-slate-600 uppercase aria-pressed:bg-brand-blue aria-pressed:text-white"
+        >
+          {id}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 // 사무실 메뉴: 햄버거 버튼을 누르면 위로 펼쳐지고, 항목을 고르거나 바깥을 누르면 접힌다.
 export function Dock() {

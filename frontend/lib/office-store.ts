@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { AGENTS, DEFAULT_CAMERA, agentsOf, isInRoom, type Agent, type Point3 } from "@/lib/office-layout";
+import { AGENTS, DEFAULT_CAMERA, agentsOf, agentsOnFloor, isInRoom, type Agent, type FloorId, type Point3 } from "@/lib/office-layout";
 import { getMotionSnapshot, setMotionAgents } from "@/lib/office-motion";
 import type { OfficeAgentState, OfficeEvent, OfficeMember, OfficeMembers, OfficeSnapshot, OfficeStaff, OfficeStreamStatus } from "@/lib/office";
 import type { StatusChange } from "@/lib/office-sprites";
@@ -16,7 +16,8 @@ type OfficeState = {
   viewMode: OfficeViewMode;
   // 지금 사무실에 있는 직원(기본 직원에서 뺀 사람을 제외하고 추가한 사람을 더한 목록)
   agents: Agent[];
-  // 그중 제1 사무실에 있는 직원(사무실 화면·이동 시뮬레이션·미니맵이 그린다)
+  floor: FloorId; // 지금 보는 층
+  // 그중 지금 층에 있는 직원(사무실 화면·이동 시뮬레이션·미니맵이 그린다)
   officeAgents: Agent[];
   // 계정마다 고른 직원
   members: OfficeMember[];
@@ -34,6 +35,7 @@ type OfficeState = {
   exp: number;
   streamStatus: OfficeStreamStatus;
   setViewMode: (viewMode: OfficeViewMode) => void;
+  setFloor: (floor: FloorId) => void;
   togglePanel: (panel: OfficePanel) => void;
   selectAgent: (agentId: string) => void;
   closeBubble: () => void;
@@ -54,7 +56,8 @@ export const memberOf = (members: OfficeMember[], agentId: string) => members.fi
 export const useOfficeStore = create<OfficeState>((set, get) => ({
   viewMode: "3d",
   agents: AGENTS,
-  officeAgents: AGENTS,
+  floor: "1f",
+  officeAgents: agentsOnFloor(AGENTS, "1f"),
   members: [],
   memberDialogOpen: false,
   selectedAgentId: AGENTS[0].id,
@@ -68,14 +71,23 @@ export const useOfficeStore = create<OfficeState>((set, get) => ({
   exp: 0,
   streamStatus: "connecting",
   setViewMode: (viewMode) => set({ viewMode }),
+  setFloor: (floor) => {
+    if (floor === get().floor) return;
+    const officeAgents = agentsOnFloor(get().agents, floor);
+    setMotionAgents(officeAgents, floor); // 새 층 직원의 위치가 화면보다 먼저 있어야 한다.
+    set({ floor, officeAgents, bubbleOpen: false });
+    get().focusOn(DEFAULT_CAMERA);
+  },
   togglePanel: (panel) => set((state) => ({ panels: { ...state.panels, [panel]: !state.panels[panel] } })),
   selectAgent: (selectedAgentId) => set({ selectedAgentId, bubbleOpen: true }),
   closeBubble: () => set({ bubbleOpen: false }),
   focusAgent: (agentId) => {
     const agent = get().agents.find((item) => item.id === agentId);
     if (!agent) return;
+    // 다른 층에 있는 직원이면 그 층으로 간다(총괄 비서는 모든 층에 있다).
+    if (isInRoom(agent, "office") && !agent.seats) get().setFloor(agent.floor ?? "1f");
     set({ selectedAgentId: agentId, bubbleOpen: true });
-    if (!get().officeAgents.includes(agent)) return; // 다른 공간에 있는 직원은 선택만 한다.
+    if (!get().officeAgents.some((item) => item.id === agentId)) return; // 다른 공간에 있는 직원은 선택만 한다.
     const spot = getMotionSnapshot()[agentId].position;
     get().focusOn({ ...spot, zoom: Math.max(get().camera.zoom, FOCUS_ZOOM) });
   },
@@ -95,8 +107,9 @@ export const useOfficeStore = create<OfficeState>((set, get) => ({
     }),
   applyStaff: (staff) => {
     const agents = agentsOf(staff);
-    const officeAgents = agents.filter((agent) => isInRoom(agent, "office"));
-    setMotionAgents(officeAgents); // 새 직원의 위치가 화면보다 먼저 있어야 한다.
+    const { floor } = get();
+    const officeAgents = agentsOnFloor(agents, floor);
+    setMotionAgents(officeAgents, floor); // 새 직원의 위치가 화면보다 먼저 있어야 한다.
     set((state) =>
       agents.some((agent) => agent.id === state.selectedAgentId)
         ? { agents, officeAgents }

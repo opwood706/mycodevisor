@@ -5,26 +5,18 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { canOpenPage, useAppStore } from "@/lib/app-store";
+import { FLOORS } from "@/lib/office-floors";
 import {
-  AGENT_ROOM_DOOR,
-  AGENT_ROOM_DOOR_SIGN,
-  AGENT_ROOM_NAME,
-  BANNER,
   COLORS,
+  FLOOR_EDGE,
   FLOOR_SIZE,
-  FURNITURE,
-  MEETING_DOOR,
-  MEETING_DOOR_SIGN,
+  LIFT,
   MEETING_ROOM_NAME,
-  OFFICE_SIGN,
-  PATCHES,
-  RUG,
   SKY,
   STATUS_COLORS,
   STATUS_LABELS,
-  WALL_DECALS,
-  WALLS,
-  ZONES,
+  TILE_H,
+  TILE_W,
   agentById,
   agentDuty,
   agentSpot,
@@ -32,16 +24,17 @@ import {
   cameraRect,
   fromIso,
   iso,
-  LIFT,
-  TILE_H,
-  TILE_W,
   teamOf,
   type Agent,
   type Banner,
   type Box,
   type Decal,
+  type DoorId,
+  type OfficeDoor,
+  type OfficeFloor,
   type Patch,
   type Point3,
+  type Rug,
 } from "@/lib/office-layout";
 import { D_MARK_PATH, D_MARK_WIDTH } from "@/lib/brand-mark";
 import type { OfficeAgentState } from "@/lib/office";
@@ -67,13 +60,14 @@ const LIFT_PX = LIFT;
 // 직원이 가구보다 앞(카메라 쪽)에 있는지: 가구 바닥 면의 앞쪽 끝(x+w 또는 y+d)을 넘어서 있으면 앞이다.
 const EDGE = 0.02;
 function inFrontOf(point: Point3, box: Box) {
+  if (box.arc) return point.x + point.y >= (box.depth ?? 0); // 부채꼴은 띠가 직원의 앞쪽인지 뒤쪽인지로 정한다
   return point.x >= box.x + box.w - EDGE || point.y >= box.y + box.d - EDGE;
 }
 
 // 직원을 끼워 그릴 위치: 직원보다 뒤에 있는 가구 중 가장 나중에 그리는 것의 번호(-1이면 맨 앞)
-function drawSlot(point: Point3) {
+function drawSlot(furniture: Box[], point: Point3) {
   let slot = -1;
-  FURNITURE.forEach((box, index) => {
+  furniture.forEach((box, index) => {
     if (inFrontOf(point, box)) slot = index;
   });
   return slot;
@@ -127,8 +121,39 @@ function IsoCylinder({ x, y, z = 0, w, h, color }: Box) {
   );
 }
 
+// 색을 amount(0~1)만큼 어둡게 한다. 곡면 조각의 이음매가 보이지 않게 덧칠 대신 색을 직접 계산한다.
+function darken(color: string, amount: number) {
+  const channels = [1, 3, 5].map((i) => Math.round(parseInt(color.slice(i, i + 2), 16) * (1 - amount)));
+  return `rgb(${channels.join(" ")})`;
+}
+
+// 부채꼴 띠: 카메라(+x, +y) 쪽을 보는 안쪽·바깥쪽 옆면과 윗면
+const ARC_STEP = 4; // 한 조각의 각도
+function IsoArc({ x, y, z = 0, w, h, color, arc }: Box & { arc: NonNullable<Box["arc"]> }) {
+  const [cx, cy, outer] = [x + w / 2, y + w / 2, w / 2];
+  const count = Math.max(2, Math.round((arc.to - arc.from) / ARC_STEP));
+  const angles = Array.from({ length: count + 1 }, (_, i) => ((arc.from + ((arc.to - arc.from) * i) / count) * Math.PI) / 180);
+  const at = (radius: number, angle: number, height: number): [number, number, number] => [cx + radius * Math.cos(angle), cy + radius * Math.sin(angle), height];
+  const side = (radius: number, inward: boolean) =>
+    angles.slice(1).map((end, i) => {
+      const start = angles[i];
+      const facing = Math.cos((start + end) / 2) + Math.sin((start + end) / 2);
+      if (inward ? facing >= 0 : facing <= 0) return null;
+      const corners = points([at(radius, start, z), at(radius, end, z), at(radius, end, z + h), at(radius, start, z + h)]);
+      const shade = darken(color, 0.05 + 0.1 * Math.abs(Math.cos(start)));
+      return <polygon key={`${radius}-${i}`} points={corners} fill={shade} stroke={shade} strokeWidth={0.6} />;
+    });
+  return (
+    <g strokeLinejoin="round">
+      {side(arc.inner, true)}
+      {side(outer, false)}
+      <polygon points={points([...angles.map((angle) => at(outer, angle, z + h)), ...[...angles].reverse().map((angle) => at(arc.inner, angle, z + h))])} fill={color} stroke={COLORS.outline} strokeWidth={0.8} />
+    </g>
+  );
+}
+
 function IsoBox(box: Box) {
-  const { x, y, z = 0, w, d, h, color, opacity = 1, decals = [], leaves = false, leafScale = 1, round = false, figure } = box;
+  const { x, y, z = 0, w, d, h, color, opacity = 1, decals = [], leaves = false, leafScale = 1, round = false, figure, arc, sign } = box;
   const leftFace = points([[x, y + d, z], [x + w, y + d, z], [x + w, y + d, z + h], [x, y + d, z + h]]);
   const rightFace = points([[x + w, y, z], [x + w, y + d, z], [x + w, y + d, z + h], [x + w, y, z + h]]);
   const top = points([[x, y, z + h], [x + w, y, z + h], [x + w, y + d, z + h], [x, y + d, z + h]]);
@@ -136,7 +161,9 @@ function IsoBox(box: Box) {
   const [leafX, leafY] = iso(x + w / 2, y + d / 2, z + h + 0.7 * leafScale);
   return (
     <g opacity={opacity}>
-      {round ? (
+      {arc ? (
+        <IsoArc {...box} arc={arc} />
+      ) : round ? (
         <IsoCylinder {...box} />
       ) : (
         <g stroke={COLORS.outline} strokeWidth={1.5} strokeLinejoin="round">
@@ -148,6 +175,7 @@ function IsoBox(box: Box) {
         </g>
       )}
       {decals.map((decal, index) => (decal.back ? null : <DecalShape key={index} {...decal} />))}
+      {sign && <WallBanner {...sign} />}
       {leaves && (
         <g fill={COLORS.plant} stroke="#2f5d38" strokeWidth={1.2} transform={`translate(${leafX} ${leafY}) scale(${leafScale})`}>
           <circle cx={-9} cy={6} r={11} />
@@ -174,12 +202,15 @@ export const FurnitureBox = memo(IsoBox);
 
 // 벽에 걸린 현수막: 벽면(x=at 또는 y=at)에 맞춰 기울인 사각형과 글자
 export function WallBanner(banner: Banner) {
-  const { from, to, z1, z2, color, text, textColor, mark } = banner;
+  const { from, to, z1, z2, color, text, textColor, mark, sub } = banner;
   const width = to - from;
   const height = z2 - z1;
   // D 로고는 글자 높이에 맞춰 왼쪽에 두고, 글자는 그만큼 오른쪽으로 옮긴다.
   const markScale = (height * 0.5) / 100;
   const shift = mark ? height * 0.42 : 0;
+  // 글자가 판보다 길면 줄인다. 한글은 1칸, 나머지는 0.6칸 폭으로 어림한다.
+  const units = [...text].reduce((sum, letter) => sum + (letter >= "가" ? 1 : 0.6), 0);
+  const fontSize = Math.min(height * (sub ? 0.46 : 0.66), (width * 0.86) / units);
   return (
     <g transform={wallMatrix(banner)}>
       <rect x={0} y={0} width={width} height={height} rx={0.06} fill={color} stroke={COLORS.outline} strokeWidth={0.03} />
@@ -187,9 +218,14 @@ export function WallBanner(banner: Banner) {
       {mark && (
         <path d={D_MARK_PATH} fill={COLORS.bannerLine} transform={`translate(${width / 2 - height * 1.62 - (D_MARK_WIDTH * markScale) / 2} ${height * 0.25}) scale(${markScale})`} />
       )}
-      <text x={width / 2 + shift} y={height * 0.74} textAnchor="middle" fontSize={height * 0.66} fontWeight={800} fill={textColor} style={{ fontFamily: "'Pretendard', 'Noto Sans KR', 'Malgun Gothic', sans-serif" }}>
+      <text x={width / 2 + shift} y={height * (sub ? 0.56 : 0.74)} textAnchor="middle" fontSize={fontSize} fontWeight={800} fill={textColor} style={{ fontFamily: "'Pretendard', 'Noto Sans KR', 'Malgun Gothic', sans-serif" }}>
         {text}
       </text>
+      {sub && (
+        <text x={width / 2} y={height * 0.84} textAnchor="middle" fontSize={height * 0.24} fontWeight={600} fill={textColor} style={{ fontFamily: "'Pretendard', 'Noto Sans KR', 'Malgun Gothic', sans-serif" }}>
+          {sub}
+        </text>
+      )}
     </g>
   );
 }
@@ -199,47 +235,51 @@ function FloorPatch({ x, y, w, d, color }: Patch) {
 }
 
 // 바닥 러그: 글자 위쪽이 방 안쪽 모서리를 향하게 눕힌다.
-function FloorRug() {
-  const [cx, cy] = iso(RUG.x, RUG.y);
+function FloorRug({ x, y, radius, src }: Rug) {
+  const [cx, cy] = iso(x, y);
   return (
     <image
-      href={RUG.src}
-      x={-RUG.radius}
-      y={-RUG.radius}
-      width={RUG.radius * 2}
-      height={RUG.radius * 2}
+      href={src}
+      x={-radius}
+      y={-radius}
+      width={radius * 2}
+      height={radius * 2}
       transform={`matrix(${TILE_W * Math.SQRT1_2} 0 0 ${TILE_H * Math.SQRT1_2} ${cx} ${cy})`}
     />
   );
 }
 
 // 벽·바닥·벽 장식만 정적으로 그린다. 가구는 직원과 앞뒤를 맞춰 Office2D에서 섞어 그린다.
-const OfficeScene = memo(function OfficeScene() {
-  const lines = Array.from({ length: FLOOR_SIZE + 1 }, (_, i) => i);
+const OfficeScene = memo(function OfficeScene({ floor }: { floor: OfficeFloor }) {
+  const { ground } = floor;
+  // 타일은 가로세로 줄눈, 마루는 x 방향으로 긴 판자와 어긋난 이음매
+  const lines = Array.from({ length: FLOOR_SIZE * (ground.plank ? 2 : 1) + 1 }, (_, i) => (ground.plank ? i / 2 : i));
   return (
     <g>
-      {WALLS.map((wall) => (
+      {floor.walls.map((wall) => (
         <IsoBox key={`${wall.x}-${wall.y}`} {...wall} />
       ))}
-      <IsoBox x={0} y={0} z={-0.4} w={FLOOR_SIZE} d={FLOOR_SIZE} h={0.4} color={COLORS.floor} />
-      {PATCHES.map((patch) => (
-        <FloorPatch key={`${patch.x}-${patch.y}`} {...patch} />
-      ))}
-      {/* 카펫 타일 줄눈 */}
-      <g stroke={COLORS.carpetLine} strokeOpacity={0.45} strokeWidth={0.8}>
+      <IsoBox x={0} y={0} z={-0.4} w={FLOOR_SIZE} d={FLOOR_SIZE} h={0.4} color={ground.color} />
+      <g stroke={ground.line} strokeOpacity={0.45} strokeWidth={0.8}>
         {lines.map((i) => (
           <polygon key={`x${i}`} points={points([[0, i, 0], [FLOOR_SIZE, i, 0]])} />
         ))}
-        {lines.map((i) => (
-          <polygon key={`y${i}`} points={points([[i, 0, 0], [i, FLOOR_SIZE, 0]])} />
-        ))}
+        {ground.plank
+          ? lines.slice(1).flatMap((i) => [1, 5, 9, 13].map((x) => <polygon key={`j${i}-${x}`} points={points([[x + ((i * 6) % 4), i - 0.5, 0], [x + ((i * 6) % 4), i, 0]])} />))
+          : lines.map((i) => <polygon key={`y${i}`} points={points([[i, 0, 0], [i, FLOOR_SIZE, 0]])} />)}
       </g>
-      <FloorRug />
-      {WALL_DECALS.map((decal, index) => (
+      {floor.patches.map((patch) => (
+        <FloorPatch key={`${patch.x}-${patch.y}`} {...patch} />
+      ))}
+      {floor.rugs.map((rug) => (
+        <FloorRug key={rug.src} {...rug} />
+      ))}
+      {[...FLOOR_EDGE, ...floor.wallDecals].map((decal, index) => (
         <DecalShape key={index} {...decal} />
       ))}
-      <WallBanner {...BANNER} />
-      <WallBanner {...OFFICE_SIGN} />
+      {floor.banners.map((banner) => (
+        <WallBanner key={banner.text} {...banner} />
+      ))}
     </g>
   );
 });
@@ -508,22 +548,6 @@ function AgentBubble({
   );
 }
 
-function ZoneLabel({ en, ko, label, zoom }: { en: string; ko: string; label: Point3; zoom: number }) {
-  const [sx, sy] = iso(label.x, label.y, label.z);
-  return (
-    <g transform={`translate(${sx} ${sy}) scale(${1 / zoom})`} className="pointer-events-none">
-      <foreignObject x={-130} y={-22} width={260} height={44}>
-        <div className="flex h-full items-center justify-center">
-          <span className="rounded border border-slate-400 bg-white px-1.5 py-0.5 text-center leading-tight whitespace-nowrap text-slate-800 shadow-sm">
-            <span className="block text-[10px] font-extrabold tracking-wide">{en}</span>
-            <span className="block text-[9px] text-slate-500">{ko}</span>
-          </span>
-        </div>
-      </foreignObject>
-    </g>
-  );
-}
-
 // 업무 연결(데이터 파이프라인): 두 에이전트 사이를 흐르는 점선 + 이동하는 데이터 점
 function PipelineLine({ from, to }: { from: Point3; to: Point3 }) {
   const [x1, y1] = iso(from.x, from.y, from.z + 1.2);
@@ -555,13 +579,13 @@ function MovePath({ path, color }: { path: Point3[]; color: string }) {
   );
 }
 
-// 누르면 다른 공간으로 들어가는 벽의 문과 문패
-function Door({ name, boxes, sign, onEnter }: { name: string; boxes: Box[]; sign: Banner; onEnter: () => void }) {
+// 누르면 다른 공간으로 가는 문(회의실, 엘리베이터, 메인화면)
+function Door({ label, boxes, onEnter }: OfficeDoor & { onEnter: () => void }) {
   return (
     <g
       role="button"
       tabIndex={0}
-      aria-label={`${name} 들어가기`}
+      aria-label={label}
       className="cursor-pointer"
       onPointerDown={(event) => event.stopPropagation()}
       onClick={onEnter}
@@ -572,12 +596,12 @@ function Door({ name, boxes, sign, onEnter }: { name: string; boxes: Box[]; sign
       {boxes.map((box, index) => (
         <FurnitureBox key={index} {...box} />
       ))}
-      <WallBanner {...sign} />
     </g>
   );
 }
 
-export function Office2D({ onEnterMeetingRoom, onEnterAgentRoom }: { onEnterMeetingRoom: () => void; onEnterAgentRoom: () => void }) {
+export function Office2D({ onEnter }: { onEnter: (door: DoorId) => void }) {
+  const floor = useOfficeStore((state) => FLOORS[state.floor]);
   const camera = useOfficeStore((state) => state.camera);
   const setCamera = useOfficeStore((state) => state.setCamera);
   const selectedAgentId = useOfficeStore((state) => state.selectedAgentId);
@@ -634,7 +658,7 @@ export function Office2D({ onEnterMeetingRoom, onEnterAgentRoom }: { onEnterMeet
   };
   const slots = new Map<number, Agent[]>();
   for (const agent of [...agents].sort((a, b) => depth(a) - depth(b))) {
-    const slot = drawSlot(poses[agent.id].position);
+    const slot = drawSlot(floor.furniture, poses[agent.id].position);
     slots.set(slot, [...(slots.get(slot) ?? []), agent]);
   }
   const renderAgent = (agent: Agent) => (
@@ -670,17 +694,15 @@ export function Office2D({ onEnterMeetingRoom, onEnterAgentRoom }: { onEnterMeet
           <stop offset="1" stopColor="#eef6fc" />
         </linearGradient>
       </defs>
-      <OfficeScene />
-      <Door name={MEETING_ROOM_NAME} boxes={MEETING_DOOR} sign={MEETING_DOOR_SIGN} onEnter={onEnterMeetingRoom} />
-      <Door name={AGENT_ROOM_NAME} boxes={AGENT_ROOM_DOOR} sign={AGENT_ROOM_DOOR_SIGN} onEnter={onEnterAgentRoom} />
+      <OfficeScene floor={floor} />
+      {floor.doors.filter((door) => !door.front).map((door) => (
+        <Door key={door.id} {...door} onEnter={() => onEnter(door.id)} />
+      ))}
       {agents.map((agent) => {
         // 업무 상태 때문에 이동할 때만 남은 경로를 표시한다(산책은 표시하지 않음).
         const pose = poses[agent.id];
         return pose.moving && !pose.errand ? <MovePath key={agent.id} path={[pose.position, ...pose.path]} color={teamOf(agent.team).color} /> : null;
       })}
-      {ZONES.map((zone) => (
-        <ZoneLabel key={zone.id} {...zone} zoom={camera.zoom} />
-      ))}
       {agents.map((agent) => {
         const state = agentStates[agent.id];
         const target = state?.status === "connected" && state.target_agent_id ? agentById(agents, state.target_agent_id) : undefined;
@@ -688,15 +710,18 @@ export function Office2D({ onEnterMeetingRoom, onEnterAgentRoom }: { onEnterMeet
         return <PipelineLine key={agent.id} from={agentSpot(agent, state?.status)} to={agentSpot(target, agentStates[target.id]?.status)} />;
       })}
       {(slots.get(-1) ?? []).map(renderAgent)}
-      {FURNITURE.map((box, index) => (
+      {floor.furniture.map((box, index) => (
         <g key={index}>
           <FurnitureBox {...box} />
           {(slots.get(index) ?? []).map(renderAgent)}
         </g>
       ))}
+      {floor.doors.filter((door) => door.front).map((door) => (
+        <Door key={door.id} {...door} onEnter={() => onEnter(door.id)} />
+      ))}
       {bubbleIds.map((id) => {
         const agent = agentById(agents, id);
-        return agent ? <AgentBubble key={id} agent={agent} state={agentStates[id]} pose={poses[id]} selected={id === selectedAgentId} zoom={camera.zoom} onEnterMeetingRoom={onEnterMeetingRoom} /> : null;
+        return agent ? <AgentBubble key={id} agent={agent} state={agentStates[id]} pose={poses[id]} selected={id === selectedAgentId} zoom={camera.zoom} onEnterMeetingRoom={() => onEnter("meeting")} /> : null;
       })}
     </svg>
   );
