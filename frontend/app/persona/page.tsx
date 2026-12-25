@@ -21,7 +21,7 @@ const PERSONA_ITEMS: { title: string; description: string; image: string; href?:
 export default function PersonaPage() {
   return (
     <main className="min-h-svh bg-background pt-19 pb-14">
-      <PageBanner title="페르소나" description="사주팔자로 시작하는 AI 자기 탐색" fox="guide" />
+      <PageBanner title="페르소나" description="사주팔자로 시작하는 AI 자기 탐색" art="persona" />
       <div className="mx-auto max-w-5xl px-6 pt-8">
         <ul className="grid gap-5 sm:grid-cols-2 md:grid-cols-3">
           {PERSONA_ITEMS.map(({ title, description, image, href }) => (
