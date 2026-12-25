@@ -7,15 +7,15 @@ import { Card, CardAction, CardDescription, CardHeader, CardTitle } from "@/comp
 
 // href가 없는 항목은 아직 준비 중이다.
 const PERSONA_ITEMS: { title: string; description: string; image: string; href?: string }[] = [
-  { title: "사주팔자", description: "생년월일시 기반 운세 해석", image: "/persona/saju-fortune.png", href: "/saju" },
-  { title: "성격 유형 검사", description: "설문 기반 성격 분류", image: "/persona/personality-test.png" },
-  { title: "AI 타로", description: "카드 추첨 및 상징 해석", image: "/persona/ai-tarot.png" },
-  { title: "AI 궁합", description: "두 사람의 유형과 관계 탐색", image: "/persona/compatibility.png" },
-  { title: "꿈 해몽", description: "꿈의 내용을 자연어로 해석", image: "/persona/dream-interpretation.png" },
-  { title: "수비학", description: "생년월일 기반 숫자 계산", image: "/persona/numerology.png" },
-  { title: "별자리 운세", description: "생일 기반 서양 별자리 해석", image: "/persona/horoscope.png" },
-  { title: "직업 유형 검사", description: "흥미와 관심사 기반 유형 탐색", image: "/persona/career-test.png" },
-  { title: "AI 성격 탐색", description: "질문과 답변을 통한 자기 탐색", image: "/persona/ai-personality-exploration.png" },
+  { title: "사주팔자", description: "생년월일시 기반 운세 해석", image: "/persona/saju-fortune.webp", href: "/saju" },
+  { title: "성격 유형 검사", description: "설문 기반 성격 분류", image: "/persona/personality-test.webp" },
+  { title: "AI 타로", description: "카드 추첨 및 상징 해석", image: "/persona/ai-tarot.webp" },
+  { title: "AI 궁합", description: "두 사람의 유형과 관계 탐색", image: "/persona/compatibility.webp" },
+  { title: "꿈 해몽", description: "꿈의 내용을 자연어로 해석", image: "/persona/dream-interpretation.webp" },
+  { title: "수비학", description: "생년월일 기반 숫자 계산", image: "/persona/numerology.webp" },
+  { title: "별자리 운세", description: "생일 기반 서양 별자리 해석", image: "/persona/horoscope.webp" },
+  { title: "직업 유형 검사", description: "흥미와 관심사 기반 유형 탐색", image: "/persona/career-test.webp" },
+  { title: "AI 성격 탐색", description: "질문과 답변을 통한 자기 탐색", image: "/persona/ai-personality-exploration.webp" },
 ];
 
 export default function PersonaPage() {
@@ -27,10 +27,7 @@ export default function PersonaPage() {
           {PERSONA_ITEMS.map(({ title, description, image, href }) => (
             <li key={title}>
               <Card className="relative h-full rounded-2xl pt-0 shadow-lg shadow-brand-indigo/10 ring-0 transition has-[a]:hover:-translate-y-0.5 has-[a]:hover:shadow-xl">
-                {/* 흑백 그림에 브랜드 파란색을 입힌다. */}
-                <div className="isolate bg-brand-sky">
-                  <Image src={image} alt="" width={320} height={211} loading="eager" className="aspect-3/2 w-full object-cover mix-blend-luminosity" />
-                </div>
+                <Image src={image} alt="" width={960} height={640} loading="eager" sizes="(min-width: 768px) 320px, (min-width: 640px) 50vw, 100vw" className="aspect-3/2 w-full object-cover" />
                 <CardHeader>
                   <CardTitle className="text-base font-bold">{title}</CardTitle>
                   <CardDescription className="text-sm break-keep">{description}</CardDescription>
