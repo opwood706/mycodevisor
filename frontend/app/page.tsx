@@ -1,7 +1,7 @@
 import Image, { getImageProps } from "next/image";
 import Link from "next/link";
 import { ArrowRight, BookOpen, ChevronRight, CodeXml, Image as ImageIcon, LayoutGrid, LogIn, Puzzle, UserRound, Zap } from "lucide-react";
-import { AssistantIcon } from "@/components/brand-icons";
+import { BrandName } from "@/components/brand-name";
 import { HomeSearch } from "@/components/home-search";
 import { HomeShortcuts } from "@/components/home-shortcuts";
 
@@ -29,14 +29,10 @@ export default function HomePage() {
             <div className="min-[600px]:w-[54%] min-[1200px]:w-[41rem]">
               <h1
                 aria-label="Najomdowa.com"
-                className="flex items-baseline justify-center text-4xl font-semibold tracking-tight min-[600px]:justify-start min-[1200px]:text-6xl"
+                className="text-4xl font-semibold tracking-tight min-[1200px]:text-6xl"
               >
-                Najomd
-                <AssistantIcon
-                  aria-hidden="true"
-                  className="size-[0.72em] translate-y-[0.13em] text-brand-glow [&_circle]:fill-transparent"
-                />
-                wa<span className="ml-[0.06em] text-[0.6em]">.com</span>
+                <BrandName onDark />
+                <span className="ml-[0.06em] text-[0.6em]">.com</span>
               </h1>
               <p className="mt-2 text-sm text-brand-sky min-[1200px]:text-base">Dowadream Agent · 나의 AI 비서</p>
               <p className="mt-4 text-[1.375rem] leading-snug font-bold break-keep max-[339px]:text-[1.2rem] min-[600px]:mt-5 min-[600px]:text-2xl min-[1200px]:mt-7 min-[1200px]:text-[2.5rem]">

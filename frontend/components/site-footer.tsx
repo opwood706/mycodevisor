@@ -21,6 +21,7 @@ import {
   XIcon,
   YoutubeIcon,
 } from "@/components/brand-icons";
+import { BrandName } from "@/components/brand-name";
 import { FooterEmail } from "@/components/footer-email";
 
 const SOCIAL_ICON_CLASS =
@@ -111,7 +112,7 @@ export function SiteFooter() {
         <div className="col-span-2 md:col-span-1">
           <div className="flex items-center gap-3">
             <Image src={logo} alt="" width={40} height={40} className="rounded-xl" />
-            <span className="text-xl font-bold">Najomdowa</span>
+            <span className="text-xl font-bold"><BrandName /></span>
           </div>
           <p className="mt-5 text-sm font-semibold">Your AI Assistant</p>
           <p className="mt-1 text-sm text-brand-indigo dark:text-brand-sky">나의 AI 비서</p>
