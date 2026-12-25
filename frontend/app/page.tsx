@@ -1,15 +1,16 @@
 import Image, { getImageProps } from "next/image";
 import Link from "next/link";
-import { ArrowRight, BookOpen, ChevronRight, CodeXml, Image as ImageIcon, LayoutGrid, LogIn, Puzzle, UserRound, Zap } from "lucide-react";
+import { ArrowRight, BookOpen, ChevronRight, CodeXml, Image as ImageIcon, LayoutGrid, LogIn, Puzzle, Zap } from "lucide-react";
 import { BrandName } from "@/components/brand-name";
 import { HomeFox } from "@/components/home-fox";
+import { HomeOfficeLink } from "@/components/home-office-link";
 import { HomeSearch } from "@/components/home-search";
 import { HomeShortcuts } from "@/components/home-shortcuts";
 
 const SHORTCUT_CLASS =
   "flex w-20 shrink-0 cursor-pointer flex-col items-center gap-2 text-center text-xs font-medium text-foreground hover:opacity-80";
 const SHORTCUT_IMAGE_CLASS =
-  "size-14 rounded-2xl border border-border bg-white object-contain p-0.5";
+  "size-14 rounded-2xl border border-border object-cover";
 
 // 아직 기능이 없는 카드는 모두 채팅 안내 화면(/chat)으로 연결한다. 기능이 생기면 href를 바꾸고 준비 중 표시를 뺀다.
 const FEATURES = [
@@ -93,23 +94,20 @@ export default function HomePage() {
                   <span>로그인</span>
                 </Link>
 
+                <HomeOfficeLink className={SHORTCUT_CLASS} imageClassName={SHORTCUT_IMAGE_CLASS} />
+
                 <Link href="/titanic" aria-label="타이타닉 페이지로 이동" className={SHORTCUT_CLASS}>
-                  <Image src="/titanic.jpg" alt="TITANIC" width={56} height={56} className={SHORTCUT_IMAGE_CLASS} />
+                  <Image src="/shortcuts/titanic.webp" alt="" width={56} height={56} className={SHORTCUT_IMAGE_CLASS} />
                   <span>타이타닉</span>
                 </Link>
 
                 <Link href="/seoul" aria-label="서울 CCTV 페이지로 이동" className={SHORTCUT_CLASS}>
-                  <Image src="/seoul-cctv-icon.png" alt="CCTV가 비추는 순찰차" width={56} height={56} className="size-14 rounded-2xl border border-border object-cover" />
+                  <Image src="/shortcuts/seoul.webp" alt="" width={56} height={56} className={SHORTCUT_IMAGE_CLASS} />
                   <span>서울 CCTV</span>
                 </Link>
 
                 <Link href="/persona" aria-label="페르소나 페이지로 이동" className={SHORTCUT_CLASS}>
-                  <span
-                    aria-hidden="true"
-                    className="flex size-14 items-center justify-center rounded-2xl border border-border bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-200"
-                  >
-                    <UserRound className="size-7" strokeWidth={1.75} />
-                  </span>
+                  <Image src="/shortcuts/persona.webp" alt="" width={56} height={56} className={SHORTCUT_IMAGE_CLASS} />
                   <span>페르소나</span>
                 </Link>
 
