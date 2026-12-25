@@ -161,21 +161,13 @@ function MiniMap() {
           <rect x={-410} y={-40} width={820} height={470} />
         </clipPath>
       </defs>
-      <polygon points={[iso(0, 0), iso(FLOOR_SIZE, 0), iso(FLOOR_SIZE, FLOOR_SIZE), iso(0, FLOOR_SIZE)].map((p) => p.join(",")).join(" ")} fill={floor.ground.color} stroke={COLORS.outline} strokeWidth={4} />
-      {floor.patches.map((patch) => (
+      <polygon points={[iso(0, 0), iso(FLOOR_SIZE, 0), iso(FLOOR_SIZE, FLOOR_SIZE), iso(0, FLOOR_SIZE)].map((p) => p.join(",")).join(" ")} fill={floor.minimap.ground} stroke={COLORS.outline} strokeWidth={4} />
+      {floor.colliders.map(([x, y, w, d]) => (
         <polygon
-          key={`${patch.x}-${patch.y}`}
-          points={[iso(patch.x, patch.y), iso(patch.x + patch.w, patch.y), iso(patch.x + patch.w, patch.y + patch.d), iso(patch.x, patch.y + patch.d)].map((p) => p.join(",")).join(" ")}
-          fill={patch.color}
-        />
-      ))}
-      {/* 책상·책장 등 바닥을 차지하는 가구의 윤곽 */}
-      {floor.furniture.filter((box) => (box.z ?? 0) === 0 && !box.walkable && !box.round && !box.arc).map((box, index) => (
-        <polygon
-          key={index}
-          points={[iso(box.x, box.y), iso(box.x + box.w, box.y), iso(box.x + box.w, box.y + box.d), iso(box.x, box.y + box.d)].map((p) => p.join(",")).join(" ")}
-          fill={COLORS.woodDark}
-          fillOpacity={0.55}
+          key={`${x}-${y}`}
+          points={[iso(x, y), iso(x + w, y), iso(x + w, y + d), iso(x, y + d)].map((p) => p.join(",")).join(" ")}
+          fill={floor.minimap.furniture}
+          fillOpacity={0.7}
         />
       ))}
       {agents.map((agent) => {

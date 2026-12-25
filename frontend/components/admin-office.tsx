@@ -3,10 +3,10 @@
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { Office2D } from "@/components/office-2d";
 import { AgentsPanel, ConsolePanel, Dock, FloorSwitch, SkillTreePanel, SpritesPanel, TopLeftHud, TopRightHud } from "@/components/office-hud";
 import { fetchMembers, fetchOfficeSnapshot, fetchStaff, subscribeOfficeEvents } from "@/lib/office";
-import { agentById, type DoorId } from "@/lib/office-layout";
+import type { DoorId } from "@/lib/office-floors";
+import { agentById } from "@/lib/office-layout";
 import { useOfficeStore } from "@/lib/office-store";
 import { useSpriteStore } from "@/lib/office-sprites";
 import { setMotionStatusSource, subscribeMotion } from "@/lib/office-motion";
@@ -14,7 +14,7 @@ import { setMotionStatusSource, subscribeMotion } from "@/lib/office-motion";
 // three.js는 브라우저에서만 동작하고 용량이 커서, 3D 뷰를 고를 때만 불러온다.
 const Office3D = dynamic(() => import("@/components/office-3d").then((module) => module.Office3D), {
   ssr: false,
-  loading: () => <p className="absolute inset-0 flex items-center justify-center text-sm text-slate-500">3D 뷰를 불러오는 중…</p>,
+  loading: () => <p className="absolute inset-0 flex items-center justify-center text-sm text-slate-500">사무실을 불러오는 중…</p>,
 });
 
 const MeetingRoom = dynamic(() => import("@/components/meeting-room").then((module) => module.MeetingRoom), {
@@ -106,11 +106,8 @@ export function AdminOffice() {
     // 고정 헤더(76px) 아래를 화면 전체로 채운다. 좁은 화면에서는 HUD가 겹치지 않게 가로 스크롤한다.
     <div className="h-svh overflow-x-auto pt-[76px]">
       <div className="relative h-full min-w-[1024px] overflow-hidden bg-linear-to-b from-[#b9d3ff] via-brand-ice to-white">
-        {viewMode === "2d" ? (
-          <Office2D onEnter={enter} />
-        ) : (
-          <Office3D onEnter={enter} />
-        )}
+        {/* 2D는 같은 방을 원근 없이 고정된 각도로 본다. key로 바꿔 끼워 카메라를 새로 만든다. */}
+        <Office3D key={viewMode} flat={viewMode === "2d"} onEnter={enter} />
         <TopLeftHud />
         <TopRightHud />
         {panels.skillTree && <SkillTreePanel />}

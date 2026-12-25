@@ -1,81 +1,15 @@
 "use client";
 
-import { memo, useEffect, useRef, useState, type PointerEvent } from "react";
-import Link from "next/link";
-import { ArrowRight } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { canOpenPage, useAppStore } from "@/lib/app-store";
-import { FLOORS } from "@/lib/office-floors";
-import {
-  COLORS,
-  FLOOR_EDGE,
-  FLOOR_SIZE,
-  LIFT,
-  MEETING_ROOM_NAME,
-  SKY,
-  STATUS_COLORS,
-  STATUS_LABELS,
-  TILE_H,
-  TILE_W,
-  agentById,
-  agentDuty,
-  agentSpot,
-  agentTitle,
-  cameraRect,
-  fromIso,
-  iso,
-  teamOf,
-  type Agent,
-  type Banner,
-  type Box,
-  type Decal,
-  type DoorId,
-  type OfficeDoor,
-  type OfficeFloor,
-  type Patch,
-  type Point3,
-  type Rug,
-} from "@/lib/office-layout";
+import { memo } from "react";
+import { COLORS, LIFT, SKY, TILE_H, TILE_W, iso, teamOf, type Agent, type Banner, type Box, type Decal } from "@/lib/office-layout";
 import { D_MARK_PATH, D_MARK_WIDTH } from "@/lib/brand-mark";
-import type { OfficeAgentState } from "@/lib/office";
-import { memberOf, useOfficeStore, type OfficeCamera } from "@/lib/office-store";
-import {
-  CELL_INSET,
-  FRAME_MS,
-  SHEET_COLS,
-  SHEET_ROWS,
-  spriteCell,
-  spriteStateOf,
-  useSpriteClock,
-  useSpriteStore,
-  type SpriteSheet,
-  type StatusChange,
-} from "@/lib/office-sprites";
-import { useMotion, type AgentPose } from "@/lib/office-motion";
+import { CELL_INSET, SHEET_COLS, SHEET_ROWS, type SpriteSheet } from "@/lib/office-sprites";
+
+// 회의실·에이전트실의 2D 뷰가 쓰는 SVG 부품(가구, 벽 장식, 직원 그림). 사무실의 2D 뷰는 office-3d가 그린다.
 
 const TILE_HALF_W = TILE_W / 2;
 const TILE_HALF_H = TILE_H / 2;
 const LIFT_PX = LIFT;
-
-// 직원이 가구보다 앞(카메라 쪽)에 있는지: 가구 바닥 면의 앞쪽 끝(x+w 또는 y+d)을 넘어서 있으면 앞이다.
-const EDGE = 0.02;
-function inFrontOf(point: Point3, box: Box) {
-  if (box.arc) return point.x + point.y >= (box.depth ?? 0); // 부채꼴은 띠가 직원의 앞쪽인지 뒤쪽인지로 정한다
-  return point.x >= box.x + box.w - EDGE || point.y >= box.y + box.d - EDGE;
-}
-
-// 직원을 끼워 그릴 위치: 직원보다 뒤에 있는 가구 중 가장 나중에 그리는 것의 번호(-1이면 맨 앞)
-function drawSlot(furniture: Box[], point: Point3) {
-  let slot = -1;
-  furniture.forEach((box, index) => {
-    if (inFrontOf(point, box)) slot = index;
-  });
-  return slot;
-}
-
-const MIN_ZOOM = 0.6;
-const MAX_ZOOM = 3;
-const CLICK_SLOP = 4; // 이보다 적게 움직이면 드래그가 아니라 클릭으로 본다(px)
 
 function points(corners: [number, number, number][]): string {
   return corners.map(([x, y, z]) => iso(x, y, z).join(",")).join(" ");
@@ -121,49 +55,15 @@ function IsoCylinder({ x, y, z = 0, w, h, color }: Box) {
   );
 }
 
-// 색을 amount(0~1)만큼 어둡게 한다. 곡면 조각의 이음매가 보이지 않게 덧칠 대신 색을 직접 계산한다.
-function darken(color: string, amount: number) {
-  const channels = [1, 3, 5].map((i) => Math.round(parseInt(color.slice(i, i + 2), 16) * (1 - amount)));
-  return `rgb(${channels.join(" ")})`;
-}
-
-// 부채꼴 띠: 카메라(+x, +y) 쪽을 보는 안쪽·바깥쪽 옆면과 윗면
-const ARC_STEP = 4; // 한 조각의 각도
-function IsoArc({ x, y, z = 0, w, h, color, arc }: Box & { arc: NonNullable<Box["arc"]> }) {
-  const [cx, cy, outer] = [x + w / 2, y + w / 2, w / 2];
-  const count = Math.max(2, Math.round((arc.to - arc.from) / ARC_STEP));
-  const angles = Array.from({ length: count + 1 }, (_, i) => ((arc.from + ((arc.to - arc.from) * i) / count) * Math.PI) / 180);
-  const at = (radius: number, angle: number, height: number): [number, number, number] => [cx + radius * Math.cos(angle), cy + radius * Math.sin(angle), height];
-  const side = (radius: number, inward: boolean) =>
-    angles.slice(1).map((end, i) => {
-      const start = angles[i];
-      const facing = Math.cos((start + end) / 2) + Math.sin((start + end) / 2);
-      if (inward ? facing >= 0 : facing <= 0) return null;
-      const corners = points([at(radius, start, z), at(radius, end, z), at(radius, end, z + h), at(radius, start, z + h)]);
-      const shade = darken(color, 0.05 + 0.1 * Math.abs(Math.cos(start)));
-      return <polygon key={`${radius}-${i}`} points={corners} fill={shade} stroke={shade} strokeWidth={0.6} />;
-    });
-  return (
-    <g strokeLinejoin="round">
-      {side(arc.inner, true)}
-      {side(outer, false)}
-      <polygon points={points([...angles.map((angle) => at(outer, angle, z + h)), ...[...angles].reverse().map((angle) => at(arc.inner, angle, z + h))])} fill={color} stroke={COLORS.outline} strokeWidth={0.8} />
-    </g>
-  );
-}
-
 function IsoBox(box: Box) {
-  const { x, y, z = 0, w, d, h, color, opacity = 1, decals = [], leaves = false, leafScale = 1, round = false, figure, arc, sign } = box;
+  const { x, y, z = 0, w, d, h, color, opacity = 1, decals = [], leaves = false, leafScale = 1, round = false } = box;
   const leftFace = points([[x, y + d, z], [x + w, y + d, z], [x + w, y + d, z + h], [x, y + d, z + h]]);
   const rightFace = points([[x + w, y, z], [x + w, y + d, z], [x + w, y + d, z + h], [x + w, y, z + h]]);
   const top = points([[x, y, z + h], [x + w, y, z + h], [x + w, y + d, z + h], [x, y + d, z + h]]);
-  const [figureX, figureY] = iso(x + w / 2, y + d / 2, z + h);
   const [leafX, leafY] = iso(x + w / 2, y + d / 2, z + h + 0.7 * leafScale);
   return (
     <g opacity={opacity}>
-      {arc ? (
-        <IsoArc {...box} arc={arc} />
-      ) : round ? (
+      {round ? (
         <IsoCylinder {...box} />
       ) : (
         <g stroke={COLORS.outline} strokeWidth={1.5} strokeLinejoin="round">
@@ -175,7 +75,6 @@ function IsoBox(box: Box) {
         </g>
       )}
       {decals.map((decal, index) => (decal.back ? null : <DecalShape key={index} {...decal} />))}
-      {sign && <WallBanner {...sign} />}
       {leaves && (
         <g fill={COLORS.plant} stroke="#2f5d38" strokeWidth={1.2} transform={`translate(${leafX} ${leafY}) scale(${leafScale})`}>
           <circle cx={-9} cy={6} r={11} />
@@ -183,15 +82,6 @@ function IsoBox(box: Box) {
           <circle cx={0} cy={-4} r={13} />
           <circle cx={-4} cy={-8} r={4} fill="#7cc08a" stroke="none" />
         </g>
-      )}
-      {figure && (
-        <image
-          href={figure.src}
-          x={figureX - (figure.height * figure.ratio * LIFT_PX) / 2}
-          y={figureY - figure.height * LIFT_PX + 3}
-          width={figure.height * figure.ratio * LIFT_PX}
-          height={figure.height * LIFT_PX}
-        />
       )}
     </g>
   );
@@ -229,60 +119,6 @@ export function WallBanner(banner: Banner) {
     </g>
   );
 }
-
-function FloorPatch({ x, y, w, d, color }: Patch) {
-  return <polygon points={points([[x, y, 0], [x + w, y, 0], [x + w, y + d, 0], [x, y + d, 0]])} fill={color} />;
-}
-
-// 바닥 러그: 글자 위쪽이 방 안쪽 모서리를 향하게 눕힌다.
-function FloorRug({ x, y, radius, src }: Rug) {
-  const [cx, cy] = iso(x, y);
-  return (
-    <image
-      href={src}
-      x={-radius}
-      y={-radius}
-      width={radius * 2}
-      height={radius * 2}
-      transform={`matrix(${TILE_W * Math.SQRT1_2} 0 0 ${TILE_H * Math.SQRT1_2} ${cx} ${cy})`}
-    />
-  );
-}
-
-// 벽·바닥·벽 장식만 정적으로 그린다. 가구는 직원과 앞뒤를 맞춰 Office2D에서 섞어 그린다.
-const OfficeScene = memo(function OfficeScene({ floor }: { floor: OfficeFloor }) {
-  const { ground } = floor;
-  // 타일은 가로세로 줄눈, 마루는 x 방향으로 긴 판자와 어긋난 이음매
-  const lines = Array.from({ length: FLOOR_SIZE * (ground.plank ? 2 : 1) + 1 }, (_, i) => (ground.plank ? i / 2 : i));
-  return (
-    <g>
-      {floor.walls.map((wall) => (
-        <IsoBox key={`${wall.x}-${wall.y}`} {...wall} />
-      ))}
-      <IsoBox x={0} y={0} z={-0.4} w={FLOOR_SIZE} d={FLOOR_SIZE} h={0.4} color={ground.color} />
-      <g stroke={ground.line} strokeOpacity={0.45} strokeWidth={0.8}>
-        {lines.map((i) => (
-          <polygon key={`x${i}`} points={points([[0, i, 0], [FLOOR_SIZE, i, 0]])} />
-        ))}
-        {ground.plank
-          ? lines.slice(1).flatMap((i) => [1, 5, 9, 13].map((x) => <polygon key={`j${i}-${x}`} points={points([[x + ((i * 6) % 4), i - 0.5, 0], [x + ((i * 6) % 4), i, 0]])} />))
-          : lines.map((i) => <polygon key={`y${i}`} points={points([[i, 0, 0], [i, FLOOR_SIZE, 0]])} />)}
-      </g>
-      {floor.patches.map((patch) => (
-        <FloorPatch key={`${patch.x}-${patch.y}`} {...patch} />
-      ))}
-      {floor.rugs.map((rug) => (
-        <FloorRug key={rug.src} {...rug} />
-      ))}
-      {[...FLOOR_EDGE, ...floor.wallDecals].map((decal, index) => (
-        <DecalShape key={index} {...decal} />
-      ))}
-      {floor.banners.map((banner) => (
-        <WallBanner key={banner.text} {...banner} />
-      ))}
-    </g>
-  );
-});
 
 // ---- 에이전트 ----
 
@@ -398,331 +234,6 @@ export function SheetSprite({ sheet, col, row }: { sheet: SpriteSheet; col: numb
       overflow="hidden"
     >
       <image href={sheet.url} width={sheet.width} height={sheet.height} />
-    </svg>
-  );
-}
-
-// 역할별 시트가 준비되면 상태에 맞는 프레임을, 아니면 기존 도형 캐릭터를 그린다.
-function AgentFigure({ agent, state, change, pose }: { agent: Agent; state: OfficeAgentState | undefined; change: StatusChange | undefined; pose: AgentPose }) {
-  const sheet = useSpriteStore((store) => store.sheets[agent.sprite]);
-  const now = useSpriteClock();
-  const robot = agent.robot ?? false;
-  // 걷기 프레임은 오른쪽을 본다. 화면 왼쪽(바닥 x - y가 줄어드는 쪽)으로 걸을 때만 좌우를 뒤집는다.
-  const flip = pose.moving && pose.heading.x - pose.heading.y < 0 ? "scale(-1 1)" : undefined;
-  if (!sheet) {
-    return (
-      <>
-        <g transform={flip}>
-          <AgentSprite agent={agent} robot={robot} />
-        </g>
-        {state && <circle cx={robot ? 13 : 10} cy={robot ? -38 : -35} r={3.5} fill={STATUS_COLORS[state.status]} stroke="#fff" strokeWidth={1.2} />}
-      </>
-    );
-  }
-  const atDesk = Math.hypot(pose.position.x - agent.home.x, pose.position.y - agent.home.y) < 0.05;
-  const spriteState = spriteStateOf(state?.status, change, now, pose.moving, atDesk);
-  // 에이전트마다 프레임 위상을 어긋나게 해서 모두 같은 박자로 움직이지 않게 한다.
-  const { col, row } = spriteCell(spriteState, Math.floor(now / FRAME_MS) + Math.round(agent.home.x + agent.home.y));
-  return (
-    <>
-      <g transform={flip}>
-        <SheetSprite sheet={sheet} col={col} row={row} />
-      </g>
-      {state && <circle cx={13} cy={-SHEET_DRAW_H + 4} r={3.5} fill={STATUS_COLORS[state.status]} stroke="#fff" strokeWidth={1.2} />}
-    </>
-  );
-}
-
-function AgentNode({
-  agent,
-  state,
-  change,
-  pose,
-  selected,
-  onSelect,
-  onHover,
-}: {
-  agent: Agent;
-  state: OfficeAgentState | undefined;
-  change: StatusChange | undefined;
-  pose: AgentPose;
-  selected: boolean;
-  onSelect: (agentId: string) => void;
-  onHover: (agentId: string | null) => void;
-}) {
-  const [sx, sy] = iso(pose.position.x, pose.position.y, pose.position.z);
-  const member = useOfficeStore((store) => memberOf(store.members, agent.id));
-  const busy = state?.status === "working" || state?.status === "connected";
-  return (
-    <g transform={`translate(${sx} ${sy})`}>
-      {member && (
-        <text y={-SHEET_DRAW_H - 6} textAnchor="middle" fontSize={10} fontWeight={700} fill={member.is_me ? "#0369a1" : "#334155"} stroke="#fff" strokeWidth={3} paintOrder="stroke" className="pointer-events-none">
-          {member.display_name}
-        </text>
-      )}
-      <g
-        role="button"
-        tabIndex={0}
-        aria-label={`${agentTitle(agent)} · ${agentDuty(agent)}`}
-        aria-pressed={selected}
-        className="cursor-pointer outline-none"
-        onPointerDown={(event) => event.stopPropagation()}
-        onClick={() => onSelect(agent.id)}
-        onKeyDown={(event) => {
-          if (event.key === "Enter" || event.key === " ") onSelect(agent.id);
-        }}
-        onPointerEnter={() => onHover(agent.id)}
-        onPointerLeave={() => onHover(null)}
-      >
-        <ellipse rx={selected ? 13 : 9} ry={selected ? 5 : 3.5} fill={selected ? "#fbbf24" : "#000"} fillOpacity={selected ? 0.8 : 0.2} />
-        {state?.status === "training" && (
-          <ellipse rx={14} ry={6} fill="none" stroke={STATUS_COLORS.training} strokeWidth={2}>
-            <animate attributeName="stroke-opacity" values="1;0.2;1" dur="1.2s" repeatCount="indefinite" />
-          </ellipse>
-        )}
-        <g>
-          {busy && <animateTransform attributeName="transform" type="translate" values="0 0;0 -3;0 0" dur="0.9s" repeatCount="indefinite" />}
-          <AgentFigure agent={agent} state={state} change={change} pose={pose} />
-        </g>
-        <rect x={-16} y={-SHEET_DRAW_H} width={32} height={SHEET_DRAW_H + 4} fill="transparent" />
-      </g>
-    </g>
-  );
-}
-
-function AgentBubble({
-  agent,
-  state,
-  pose,
-  selected,
-  zoom,
-  onEnterMeetingRoom,
-}: {
-  agent: Agent;
-  state: OfficeAgentState | undefined;
-  pose: AgentPose;
-  selected: boolean;
-  zoom: number;
-  onEnterMeetingRoom: () => void;
-}) {
-  const [sx, sy] = iso(pose.position.x, pose.position.y, pose.position.z);
-  const member = useOfficeStore((store) => memberOf(store.members, agent.id));
-  const isAdmin = useAppStore((state) => state.isAdmin);
-  const team = teamOf(agent.team);
-  return (
-    <g transform={`translate(${sx} ${sy})`}>
-      <g transform={`scale(${1 / zoom}) translate(0 ${-44 * zoom})`}>
-        <foreignObject x={-120} y={-220} width={240} height={220} className={selected ? "" : "pointer-events-none"}>
-          <div className="flex h-full flex-col items-center justify-end">
-            <div onPointerDown={(event) => event.stopPropagation()} className="relative w-56 rounded-lg border border-slate-300 bg-white px-3 py-2 text-[11px] text-slate-800 shadow-md" aria-live="polite">
-              <p className="font-bold" style={{ color: team.color }}>
-                {member && `${member.display_name} · `}
-                {agentTitle(agent)} · {agentDuty(agent)}
-              </p>
-              <p className="mt-1 leading-snug">“{selected ? agent.greeting : (state?.task ?? agent.greeting)}”</p>
-              {state && (
-                <p className="mt-1 text-[10px]" style={{ color: STATUS_COLORS[state.status] }}>
-                  ● {STATUS_LABELS[state.status]} · {state.task}
-                </p>
-              )}
-              {selected && agent.href && canOpenPage(agent.href, isAdmin) && (
-                <Button asChild size="sm" className="mt-2 w-full">
-                  <Link href={agent.href}>
-                    작업장 이동
-                    <ArrowRight aria-hidden="true" />
-                  </Link>
-                </Button>
-              )}
-              {selected && (
-                <Button type="button" size="sm" variant="outline" className="mt-1.5 w-full" onClick={onEnterMeetingRoom}>
-                  {MEETING_ROOM_NAME} 이동
-                  <ArrowRight aria-hidden="true" />
-                </Button>
-              )}
-              <span className="absolute top-full left-1/2 -mt-1.5 size-3 -translate-x-1/2 rotate-45 border-r border-b border-slate-300 bg-white" aria-hidden="true" />
-            </div>
-          </div>
-        </foreignObject>
-      </g>
-    </g>
-  );
-}
-
-// 업무 연결(데이터 파이프라인): 두 에이전트 사이를 흐르는 점선 + 이동하는 데이터 점
-function PipelineLine({ from, to }: { from: Point3; to: Point3 }) {
-  const [x1, y1] = iso(from.x, from.y, from.z + 1.2);
-  const [x2, y2] = iso(to.x, to.y, to.z + 1.2);
-  const path = `M ${x1} ${y1} Q ${(x1 + x2) / 2} ${Math.min(y1, y2) - 50} ${x2} ${y2}`;
-  return (
-    <g className="pointer-events-none">
-      <path d={path} fill="none" stroke={STATUS_COLORS.connected} strokeWidth={3} strokeDasharray="8 6" strokeLinecap="round">
-        <animate attributeName="stroke-dashoffset" values="28;0" dur="0.8s" repeatCount="indefinite" />
-      </path>
-      <circle r={4} fill="#fff" stroke={STATUS_COLORS.connected} strokeWidth={2}>
-        <animateMotion path={path} dur="1.6s" repeatCount="indefinite" />
-      </circle>
-    </g>
-  );
-}
-
-function MovePath({ path, color }: { path: Point3[]; color: string }) {
-  return (
-    <polyline
-      points={path.map((point) => iso(point.x, point.y, point.z).join(",")).join(" ")}
-      fill="none"
-      stroke={color}
-      strokeWidth={2}
-      strokeDasharray="4 5"
-      strokeOpacity={0.7}
-      className="pointer-events-none"
-    />
-  );
-}
-
-// 누르면 다른 공간으로 가는 문(회의실, 엘리베이터, 메인화면)
-function Door({ label, boxes, onEnter }: OfficeDoor & { onEnter: () => void }) {
-  return (
-    <g
-      role="button"
-      tabIndex={0}
-      aria-label={label}
-      className="cursor-pointer"
-      onPointerDown={(event) => event.stopPropagation()}
-      onClick={onEnter}
-      onKeyDown={(event) => {
-        if (event.key === "Enter" || event.key === " ") onEnter();
-      }}
-    >
-      {boxes.map((box, index) => (
-        <FurnitureBox key={index} {...box} />
-      ))}
-    </g>
-  );
-}
-
-export function Office2D({ onEnter }: { onEnter: (door: DoorId) => void }) {
-  const floor = useOfficeStore((state) => FLOORS[state.floor]);
-  const camera = useOfficeStore((state) => state.camera);
-  const setCamera = useOfficeStore((state) => state.setCamera);
-  const selectedAgentId = useOfficeStore((state) => state.selectedAgentId);
-  const selectAgent = useOfficeStore((state) => state.selectAgent);
-  const bubbleOpen = useOfficeStore((state) => state.bubbleOpen);
-  const closeBubble = useOfficeStore((state) => state.closeBubble);
-  const agents = useOfficeStore((state) => state.officeAgents);
-  const agentStates = useOfficeStore((state) => state.agentStates);
-  const statusChanges = useOfficeStore((state) => state.statusChanges);
-  const poses = useMotion();
-  const [hoveredId, setHoveredId] = useState<string | null>(null);
-  const svgRef = useRef<SVGSVGElement>(null);
-  const dragRef = useRef<{ x: number; y: number; camera: OfficeCamera } | null>(null);
-
-  // 휠 줌: 페이지 스크롤을 막아야 하므로 passive가 아닌 리스너를 직접 등록한다.
-  useEffect(() => {
-    const svg = svgRef.current;
-    if (!svg) return;
-    const onWheel = (event: WheelEvent) => {
-      event.preventDefault();
-      const { camera: current, setCamera: update } = useOfficeStore.getState();
-      const zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, current.zoom * (event.deltaY < 0 ? 1.1 : 1 / 1.1)));
-      update({ ...current, zoom });
-    };
-    svg.addEventListener("wheel", onWheel, { passive: false });
-    return () => svg.removeEventListener("wheel", onWheel);
-  }, []);
-
-  const rect = cameraRect(camera);
-
-  const onPointerDown = (event: PointerEvent<SVGSVGElement>) => {
-    event.currentTarget.setPointerCapture(event.pointerId);
-    dragRef.current = { x: event.clientX, y: event.clientY, camera };
-  };
-  const onPointerMove = (event: PointerEvent<SVGSVGElement>) => {
-    const drag = dragRef.current;
-    if (!drag) return;
-    const scale = rect.w / event.currentTarget.clientWidth;
-    const delta = fromIso((event.clientX - drag.x) * scale, (event.clientY - drag.y) * scale);
-    setCamera({ ...drag.camera, x: drag.camera.x - delta.x, y: drag.camera.y - delta.y });
-  };
-  // 직원·말풍선은 pointerdown을 막으므로 여기까지 오면 빈 곳이다. 끌지 않고 누르기만 했으면 말풍선을 닫는다.
-  const onPointerUp = (event: PointerEvent<SVGSVGElement>) => {
-    const drag = dragRef.current;
-    if (drag && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < CLICK_SLOP) closeBubble();
-    dragRef.current = null;
-  };
-
-  // 화가 알고리즘: 직원은 자기보다 뒤에 있는 마지막 가구 바로 다음에 그린다.
-  // 그래서 책상 뒤에 앉은 직원은 책상·모니터에 하체가 가려지고, 통로를 걷는 직원은 앞쪽 가구 뒤로 지나간다.
-  const depth = (agent: Agent) => {
-    const { x, y, z } = poses[agent.id].position;
-    return x + y + z;
-  };
-  const slots = new Map<number, Agent[]>();
-  for (const agent of [...agents].sort((a, b) => depth(a) - depth(b))) {
-    const slot = drawSlot(floor.furniture, poses[agent.id].position);
-    slots.set(slot, [...(slots.get(slot) ?? []), agent]);
-  }
-  const renderAgent = (agent: Agent) => (
-    <AgentNode
-      key={agent.id}
-      agent={agent}
-      state={agentStates[agent.id]}
-      change={statusChanges[agent.id]}
-      pose={poses[agent.id]}
-      selected={agent.id === selectedAgentId}
-      onSelect={selectAgent}
-      onHover={setHoveredId}
-    />
-  );
-  const bubbleIds = [...new Set([bubbleOpen ? selectedAgentId : null, hoveredId].filter((id): id is string => id !== null))];
-
-  return (
-    <svg
-      ref={svgRef}
-      viewBox={`${rect.x} ${rect.y} ${rect.w} ${rect.h}`}
-      className="absolute inset-0 size-full cursor-grab touch-none select-none active:cursor-grabbing"
-      onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={onPointerUp}
-      onPointerCancel={() => {
-        dragRef.current = null;
-      }}
-      aria-label="관리자 사무실 2D 뷰 (드래그로 이동, 휠로 확대)"
-    >
-      <defs>
-        <linearGradient id="office-sky" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#a5c8e4" />
-          <stop offset="1" stopColor="#eef6fc" />
-        </linearGradient>
-      </defs>
-      <OfficeScene floor={floor} />
-      {floor.doors.filter((door) => !door.front).map((door) => (
-        <Door key={door.id} {...door} onEnter={() => onEnter(door.id)} />
-      ))}
-      {agents.map((agent) => {
-        // 업무 상태 때문에 이동할 때만 남은 경로를 표시한다(산책은 표시하지 않음).
-        const pose = poses[agent.id];
-        return pose.moving && !pose.errand ? <MovePath key={agent.id} path={[pose.position, ...pose.path]} color={teamOf(agent.team).color} /> : null;
-      })}
-      {agents.map((agent) => {
-        const state = agentStates[agent.id];
-        const target = state?.status === "connected" && state.target_agent_id ? agentById(agents, state.target_agent_id) : undefined;
-        if (!target) return null;
-        return <PipelineLine key={agent.id} from={agentSpot(agent, state?.status)} to={agentSpot(target, agentStates[target.id]?.status)} />;
-      })}
-      {(slots.get(-1) ?? []).map(renderAgent)}
-      {floor.furniture.map((box, index) => (
-        <g key={index}>
-          <FurnitureBox {...box} />
-          {(slots.get(index) ?? []).map(renderAgent)}
-        </g>
-      ))}
-      {floor.doors.filter((door) => door.front).map((door) => (
-        <Door key={door.id} {...door} onEnter={() => onEnter(door.id)} />
-      ))}
-      {bubbleIds.map((id) => {
-        const agent = agentById(agents, id);
-        return agent ? <AgentBubble key={id} agent={agent} state={agentStates[id]} pose={poses[id]} selected={id === selectedAgentId} zoom={camera.zoom} onEnterMeetingRoom={() => onEnter("meeting")} /> : null;
-      })}
     </svg>
   );
 }

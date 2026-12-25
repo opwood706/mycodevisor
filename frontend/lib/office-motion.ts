@@ -1,11 +1,11 @@
 import { useSyncExternalStore } from "react";
 import { FLOORS } from "@/lib/office-floors";
-import { AGENTS, FLOOR_SIZE, STAIR_BOTTOM, STAIR_TOP, agentSpot, agentsOnFloor, type Agent, type Box, type FloorId, type Point3 } from "@/lib/office-layout";
+import { AGENTS, FLOOR_SIZE, STAIR_BOTTOM, STAIR_TOP, agentSpot, agentsOnFloor, type Agent, type FloorId, type Point3 } from "@/lib/office-layout";
 import type { OfficeAgentState } from "@/lib/office";
 
 // 사무실 직원 이동 시뮬레이션(화면 연출 전용, 백엔드와 무관).
 // 백엔드 상태가 정한 장소(자리·메일·학습)를 따르고, 대기 중에는 가끔 사무실을 산책하고 돌아온다.
-// 지금 보는 층의 바닥을 0.5칸 격자로 나눠 가구 칸을 막고 A*로 통로를 찾는다. 덱(2층)은 계단으로 오르내린다.
+// 지금 보는 층의 바닥을 0.25칸 격자로 나눠 가구 칸을 막고 A*로 통로를 찾는다. 덱(2층)은 계단으로 오르내린다.
 // 위치는 프레임마다 바뀌므로 Zustand 대신 이 모듈의 스냅샷을 구독한다(2D는 리렌더, 3D는 useFrame에서 직접 읽기).
 
 export type AgentPose = {
@@ -17,7 +17,7 @@ export type AgentPose = {
 };
 export type MotionSnapshot = Record<string, AgentPose>;
 
-const CELL = 0.5;
+const CELL = 0.25;
 const GRID = Math.round(FLOOR_SIZE / CELL);
 const PAD = 0.15; // 가구와 띄우는 간격
 const SPEED = 1.5; // 초당 바닥 칸 수
@@ -34,25 +34,14 @@ const cellOf = (point: { x: number; y: number }) => clampCell(point.y) * GRID + 
 let currentFloor: FloorId = "1f";
 let blocked = blockedCells(currentFloor);
 
-// 부채꼴 가구는 띠가 지나는 칸만 막는다(가운데와 트인 쪽은 드나들 수 있다).
-function inArc(box: Box, x: number, y: number): boolean {
-  if (!box.arc) return false;
-  const [dx, dy] = [x - box.x - box.w / 2, y - box.y - box.d / 2];
-  const distance = Math.hypot(dx, dy);
-  const turn = ((((Math.atan2(dy, dx) * 180) / Math.PI - box.arc.from) % 360) + 360) % 360;
-  return distance > box.arc.inner - CELL / 2 && distance < box.w / 2 + CELL / 2 && turn <= box.arc.to - box.arc.from;
-}
-
 function blockedCells(floor: FloorId): Uint8Array {
   const cells = new Uint8Array(GRID * GRID);
-  const doors = FLOORS[floor].doors.filter((door) => !door.front).flatMap((door) => door.boxes);
-  for (const box of [...FLOORS[floor].furniture, ...doors]) {
-    if ((box.z ?? 0) >= 0.79 || box.walkable) continue; // 책상 위 소품·의자는 바닥을 막지 않는다
+  for (const [x, y, w, d] of FLOORS[floor].colliders) {
     for (let j = 0; j < GRID; j++) {
       for (let i = 0; i < GRID; i++) {
-        const overlapX = box.x - PAD < (i + 1) * CELL && box.x + box.w + PAD > i * CELL;
-        const overlapY = box.y - PAD < (j + 1) * CELL && box.y + box.d + PAD > j * CELL;
-        if (box.arc ? inArc(box, (i + 0.5) * CELL, (j + 0.5) * CELL) : overlapX && overlapY) cells[j * GRID + i] = 1;
+        const overlapX = x - PAD < (i + 1) * CELL && x + w + PAD > i * CELL;
+        const overlapY = y - PAD < (j + 1) * CELL && y + d + PAD > j * CELL;
+        if (overlapX && overlapY) cells[j * GRID + i] = 1;
       }
     }
   }

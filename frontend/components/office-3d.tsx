@@ -5,32 +5,30 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { canOpenPage, useAppStore } from "@/lib/app-store";
-import { Canvas, useFrame } from "@react-three/fiber";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Environment, Lightformer, Line, OrbitControls, RoundedBox, useAnimations, useGLTF, useTexture } from "@react-three/drei";
 import * as THREE from "three";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
-import { FLOORS } from "@/lib/office-floors";
+import { CharacterModel, HIP_Y, LOOKS, lookOf, type Rig, type SetPart } from "@/components/office-character";
+import { FLOORS, type DoorId, type FloorLabel, type FoxFigure, type OfficeDoor, type OfficeFloor } from "@/lib/office-floors";
 import {
   COLORS,
-  FLOOR_EDGE,
   FLOOR_SIZE,
   MEETING_ROOM_NAME,
   SKY,
   STATUS_COLORS,
   STATUS_LABELS,
+  TILE_W,
+  VIEW,
   agentById,
   agentDuty,
   agentSpot,
   agentTitle,
   teamOf,
   type Agent,
-  type Arc,
   type Banner,
   type Box,
   type Decal,
-  type DoorId,
-  type Figure,
-  type OfficeFloor,
   type Point3,
 } from "@/lib/office-layout";
 import { D_MARK_PATH, D_MARK_WIDTH } from "@/lib/brand-mark";
@@ -39,11 +37,11 @@ import { memberOf, useOfficeStore } from "@/lib/office-store";
 import { getMotionSnapshot } from "@/lib/office-motion";
 import { SEAT_TOP_Z } from "@/lib/meeting-layout";
 import type { MeetingPose } from "@/lib/meeting-motion";
-import { spriteStateOf, type SpriteRole } from "@/lib/office-sprites";
+import { spriteStateOf } from "@/lib/office-sprites";
 import { MODEL_ACTIONS, actionOfClip, useModelStore, type CharacterModelEntry, type ModelAction } from "@/lib/office-models";
 
-// 실시간 3D 사무실: 원근 카메라, 환경광 + 부드러운 그림자, 코드로 만든 치비 3D 직원(걷기·앉아서 타이핑·보고·환호).
-// 배치는 2D 뷰와 같은 office-layout 데이터를 쓰고, 직원 위치는 office-motion 시뮬레이션을 따른다.
+// 사무실 화면. 방과 가구는 Blender에서 빛까지 구운 3D 파일이고, 그 위에서 도형으로 만든 직원이 걷고 앉아 일한다.
+// 3D는 원근 카메라로 돌려 보고, 2D(flat)는 같은 방을 원근 없이 고정된 각도로 본다. 직원 위치는 office-motion 시뮬레이션을 따른다.
 
 // 레이아웃 z 1칸의 3D 높이
 export const HEIGHT_SCALE = 0.75;
@@ -51,6 +49,8 @@ const SKY_3D = "#dceaff";
 // 원근 카메라: 공유 카메라의 zoom 1일 때 목표점까지 거리, 그리고 참조 사진처럼 방 앞쪽 위에서 안쪽 모서리를 보는 방향
 const BASE_DISTANCE = 30;
 const VIEW_DIRECTION = new THREE.Vector3(0.62, 0.5, 0.95).normalize();
+// 2D: 아이소메트릭 각도(45도에서 30도 아래로)
+const FLAT_DIRECTION = new THREE.Vector3(Math.sqrt(0.375), 0.5, Math.sqrt(0.375));
 const ROOM_CENTER = new THREE.Vector3(FLOOR_SIZE / 2, 0, FLOOR_SIZE / 2);
 
 function toWorld(point: Point3): THREE.Vector3 {
@@ -91,16 +91,46 @@ export function DecalMesh({ plane, at, from, to, z1, z2, color, glow, back, src,
 }
 
 // 세워 둔 여우 그림. 어느 쪽에서 보아도 정면이 보이도록 세로축으로만 카메라를 따라 돈다.
-function FigureMesh({ x, y, z, figure }: Point3 & { figure: Figure }) {
+function FigureMesh({ src, ratio, height, at }: FoxFigure) {
   const ref = useRef<THREE.Mesh>(null);
-  const height = figure.height * HEIGHT_SCALE;
   useFrame(({ camera }) => {
-    if (ref.current) ref.current.rotation.y = Math.atan2(camera.position.x - x, camera.position.z - y);
+    if (ref.current) ref.current.rotation.y = Math.atan2(camera.position.x - at.x, camera.position.z - at.y);
   });
   return (
-    <mesh ref={ref} position={[x, z * HEIGHT_SCALE + height / 2 - 0.02, y]} castShadow>
-      <planeGeometry args={[height * figure.ratio, height]} />
-      <PictureMaterial src={figure.src} cutout />
+    <group position={[at.x, at.z, at.y]}>
+      <BlobShadow radius={height * 0.33} />
+      <mesh ref={ref} position={[0, height / 2 - 0.02, 0]}>
+        <planeGeometry args={[height * ratio, height]} />
+        <PictureMaterial src={src} cutout />
+      </mesh>
+    </group>
+  );
+}
+
+// 발밑의 둥근 그림자
+let blobTexture: THREE.CanvasTexture | null = null;
+function blobMap() {
+  if (blobTexture) return blobTexture;
+  const canvas = document.createElement("canvas");
+  canvas.width = 128;
+  canvas.height = 128;
+  const context = canvas.getContext("2d");
+  if (context) {
+    const gradient = context.createRadialGradient(64, 64, 0, 64, 64, 64);
+    gradient.addColorStop(0, "rgba(20,30,60,0.55)");
+    gradient.addColorStop(0.55, "rgba(20,30,60,0.26)");
+    gradient.addColorStop(1, "rgba(20,30,60,0)");
+    context.fillStyle = gradient;
+    context.fillRect(0, 0, 128, 128);
+  }
+  blobTexture = new THREE.CanvasTexture(canvas);
+  return blobTexture;
+}
+function BlobShadow({ radius }: { radius: number }) {
+  return (
+    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.022, 0]}>
+      <planeGeometry args={[radius * 2, radius * 2]} />
+      <meshBasicMaterial map={blobMap()} transparent depthWrite={false} toneMapped={false} />
     </mesh>
   );
 }
@@ -114,35 +144,14 @@ const LEAF_BLOBS: [number, number, number, number][] = [
   [0, 1.08, 0.02, 0.24],
 ];
 
-// 부채꼴 띠: 위에서 본 모양을 h만큼 밀어 올린다.
-function ArcGeometry({ radius, height, arc }: { radius: number; height: number; arc: Arc }) {
-  const geometry = useMemo(() => {
-    const [from, to] = [(arc.from * Math.PI) / 180, (arc.to * Math.PI) / 180];
-    const shape = new THREE.Shape();
-    shape.absarc(0, 0, radius, from, to, false);
-    shape.absarc(0, 0, arc.inner, to, from, true);
-    const result = new THREE.ExtrudeGeometry(shape, { depth: height, bevelEnabled: false, curveSegments: 32 });
-    result.rotateX(Math.PI / 2); // 모양의 y가 바닥 y(월드 z)가 되고, 두께는 아래로 향한다.
-    result.translate(0, height / 2, 0);
-    return result;
-  }, [arc, height, radius]);
-  useEffect(() => () => geometry.dispose(), [geometry]);
-  return <primitive object={geometry} attach="geometry" />;
-}
-
-export function BoxMesh({ x, y, z = 0, w, d, h, color, opacity = 1, decals = [], leaves = false, leafScale = 1, round = false, figure, arc, glow = false, sign }: Box) {
+export function BoxMesh({ x, y, z = 0, w, d, h, color, opacity = 1, decals = [], leaves = false, leafScale = 1, round = false }: Box) {
   const transparent = opacity < 1;
   const height = h * HEIGHT_SCALE;
   const position: [number, number, number] = [x + w / 2, (z + h / 2) * HEIGHT_SCALE, y + d / 2];
-  const material = <meshStandardMaterial color={color} transparent={transparent} opacity={opacity} roughness={0.62} emissive={glow ? color : "#000"} emissiveIntensity={glow ? 0.75 : 0} depthWrite={!transparent} />;
+  const material = <meshStandardMaterial color={color} transparent={transparent} opacity={opacity} roughness={0.62} />;
   return (
     <group>
-      {arc ? (
-        <mesh position={position} castShadow={!glow} receiveShadow>
-          <ArcGeometry radius={w / 2} height={height} arc={arc} />
-          {material}
-        </mesh>
-      ) : round ? (
+      {round ? (
         <mesh position={position} castShadow={!transparent} receiveShadow>
           <cylinderGeometry args={[w / 2, w / 2.25, height, 28]} />
           {material}
@@ -162,12 +171,6 @@ export function BoxMesh({ x, y, z = 0, w, d, h, color, opacity = 1, decals = [],
       {decals.map((decal, index) => (
         <DecalMesh key={index} {...decal} offset={0.008 + index * 0.002} />
       ))}
-      {figure && (
-        <Suspense fallback={null}>
-          <FigureMesh x={x + w / 2} y={y + d / 2} z={z + h} figure={figure} />
-        </Suspense>
-      )}
-      {sign && <BannerMesh {...sign} />}
       {leaves &&
         LEAF_BLOBS.map(([dx, dy, dz, r], index) => (
           <mesh
@@ -182,54 +185,6 @@ export function BoxMesh({ x, y, z = 0, w, d, h, color, opacity = 1, decals = [],
         ))}
     </group>
   );
-}
-
-// 바닥: 캔버스로 만든 타일(잔결 + 줄눈) 또는 원목 마루(판자마다 조금씩 다른 색)
-function useGroundTexture(ground: OfficeFloor["ground"]) {
-  const texture = useMemo(() => {
-    const size = 256;
-    const canvas = document.createElement("canvas");
-    canvas.width = size;
-    canvas.height = size;
-    const context = canvas.getContext("2d");
-    if (context) {
-      context.fillStyle = ground.color;
-      context.fillRect(0, 0, size, size);
-      // 결정적인 잔결(같은 화면이 매번 같게 보이도록 간단한 해시 사용)
-      for (let i = 0; i < 9000; i++) {
-        const hash = Math.sin(i * 12.9898) * 43758.5453;
-        const px = (hash - Math.floor(hash)) * size;
-        const hash2 = Math.sin(i * 78.233) * 12543.123;
-        const py = (hash2 - Math.floor(hash2)) * size;
-        context.fillStyle = i % 2 === 0 ? "rgba(255,255,255,0.14)" : "rgba(45,67,115,0.07)";
-        context.fillRect(px, py, 1.5, 1.5);
-      }
-      context.strokeStyle = ground.line;
-      if (ground.plank) {
-        const plank = size / 8;
-        for (let row = 0; row < 8; row++) {
-          const joint = ((row * 3) % 8) * plank;
-          context.fillStyle = `rgba(60,28,8,${((row * 5) % 4) * 0.06})`;
-          context.fillRect(0, row * plank, size, plank);
-          context.lineWidth = 1.2;
-          context.strokeRect(-2, row * plank, size + 4, plank);
-          context.strokeRect(joint, row * plank, size, plank);
-        }
-      } else {
-        context.lineWidth = 2;
-        context.strokeRect(0, 0, size, size);
-      }
-    }
-    const map = new THREE.CanvasTexture(canvas);
-    map.colorSpace = THREE.SRGBColorSpace;
-    map.wrapS = THREE.RepeatWrapping;
-    map.wrapT = THREE.RepeatWrapping;
-    map.repeat.set(FLOOR_SIZE / (ground.plank ? 4 : 2), FLOOR_SIZE / (ground.plank ? 4 : 2));
-    map.anisotropy = 4;
-    return map;
-  }, [ground]);
-  useEffect(() => () => texture.dispose(), [texture]);
-  return texture;
 }
 
 // 벽 현수막: 캔버스에 글자를 그려 텍스처로 붙인다(외부 폰트 파일 없이 시스템 한글 글꼴 사용).
@@ -301,12 +256,14 @@ export function usePointerCursor(hovered: boolean) {
   }, [hovered]);
 }
 
-// 누르면 다른 공간으로 가는 문(회의실, 엘리베이터, 메인화면)
-function Door({ boxes, onEnter }: { boxes: Box[]; onEnter: () => void }) {
+// 누르면 다른 공간으로 가는 문(회의실, 엘리베이터, 메인화면). 문 모양은 방에 들어 있고, 여기서는 보이지 않는 상자로 클릭만 받는다.
+function Door({ door, onEnter }: { door: OfficeDoor; onEnter: () => void }) {
   const [hovered, setHovered] = useState(false);
   usePointerCursor(hovered);
+  const { x, y, z, w, d, h } = door.hit;
   return (
-    <group
+    <mesh
+      position={[x + w / 2, z + h / 2, y + d / 2]}
       onClick={(event) => {
         event.stopPropagation();
         if (event.delta <= CLICK_SLOP) onEnter();
@@ -317,325 +274,78 @@ function Door({ boxes, onEnter }: { boxes: Box[]; onEnter: () => void }) {
       }}
       onPointerOut={() => setHovered(false)}
     >
-      {boxes.map((box, index) => (
-        <BoxMesh key={index} {...box} />
-      ))}
-    </group>
+      <boxGeometry args={[w, h, d]} />
+      <meshBasicMaterial colorWrite={false} depthWrite={false} />
+    </mesh>
   );
 }
 
+// Blender가 재질에 적어 둔 값: glow(스스로 빛나는 세기), alpha(1: 불투명, 1보다 작으면 유리, 2: 그림의 투명도 사용)
+type BakedInfo = { glow?: number; alpha?: number };
+const LIGHT_RANGE = 2; // 빛 지도는 밝기를 절반으로 줄여 저장했다.
+const MAX_GLOW = 1.25;
+
+// 방: 색·무늬에 구운 빛 지도를 곱한다. 조명 계산이 없어 가볍고, 계산된 그림자와 반사광이 그대로 보인다.
 function OfficeModel({ floor }: { floor: OfficeFloor }) {
-  const carpet = useGroundTexture(floor.ground);
+  const { scene } = useGLTF(floor.model);
+  const light = useTexture(floor.lightMap, (map) => {
+    map.flipY = false;
+    map.channel = 1;
+    map.colorSpace = THREE.SRGBColorSpace;
+  });
+  const { room, materials } = useMemo(() => {
+    const copy = scene.clone();
+    const made = new Map<string, THREE.MeshBasicMaterial>();
+    copy.traverse((object) => {
+      if (!(object instanceof THREE.Mesh)) return;
+      const source = object.material as THREE.MeshStandardMaterial;
+      const lit = object.geometry.hasAttribute("uv1");
+      const key = `${source.uuid}-${lit}`;
+      let material = made.get(key);
+      if (!material) {
+        const { glow = 0, alpha = 1 } = source.userData as BakedInfo;
+        material = new THREE.MeshBasicMaterial({ color: source.color, map: source.map, toneMapped: false });
+        if (source.map) source.map.anisotropy = 8;
+        if (lit) {
+          material.lightMap = light;
+          material.lightMapIntensity = LIGHT_RANGE * Math.PI;
+        } else {
+          material.side = THREE.DoubleSide; // 화면·간판·유리는 얇은 판 한 장이다.
+          material.color.multiplyScalar(glow > 1 ? MAX_GLOW : 1);
+        }
+        if (alpha !== 1) {
+          material.transparent = true;
+          material.depthWrite = false;
+          if (alpha < 1) material.opacity = alpha;
+        }
+        made.set(key, material);
+      }
+      object.material = material;
+    });
+    return { room: copy, materials: [...made.values()] };
+  }, [light, scene]);
+  useEffect(() => () => materials.forEach((material) => material.dispose()), [materials]);
   return (
     <group>
-      {floor.walls.map((wall) => (
-        <BoxMesh key={`${wall.x}-${wall.y}`} {...wall} />
-      ))}
-      <mesh position={[FLOOR_SIZE / 2, -0.2, FLOOR_SIZE / 2]} receiveShadow>
-        <boxGeometry args={[FLOOR_SIZE, 0.4, FLOOR_SIZE]} />
-        <meshStandardMaterial color={floor.ground.side} />
-      </mesh>
-      <mesh position={[FLOOR_SIZE / 2, 0.002, FLOOR_SIZE / 2]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-        <planeGeometry args={[FLOOR_SIZE, FLOOR_SIZE]} />
-        <meshStandardMaterial map={carpet} roughness={0.95} />
-      </mesh>
-      {floor.patches.map(({ x, y, w, d, color }) => (
-        <mesh key={`${x}-${y}`} position={[x + w / 2, 0.008, y + d / 2]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-          <planeGeometry args={[w, d]} />
-          <meshStandardMaterial color={color} roughness={0.95} />
-        </mesh>
-      ))}
-      {floor.rugs.map((rug) => (
-        <mesh key={rug.src} position={[rug.x, 0.014, rug.y]} rotation={[-Math.PI / 2, 0, Math.PI / 4]}>
-          <circleGeometry args={[rug.radius, 64]} />
-          <Suspense fallback={<meshStandardMaterial color={COLORS.banner} />}>
-            <PictureMaterial src={rug.src} />
-          </Suspense>
-        </mesh>
-      ))}
-      {[...FLOOR_EDGE, ...floor.wallDecals].map((decal, index) => (
-        <DecalMesh key={index} {...decal} offset={0.01 + index * 0.002} />
-      ))}
-      {floor.furniture.map((box, index) => (
-        <BoxMesh key={index} {...box} />
-      ))}
-      {floor.banners.map((banner) => (
-        <BannerMesh key={banner.text} {...banner} />
+      <primitive object={room} />
+      {floor.figures.map((figure) => (
+        <FigureMesh key={figure.src} {...figure} />
       ))}
     </group>
   );
 }
 
-// ---- 3D 직원 (4개 역할 캐릭터를 도형으로 재현) ----
+// ---- 3D 직원 ----
 
-type HairStyle = "bob" | "wavy" | "messy" | "bun";
-type Look = {
-  hair: string;
-  hairStyle: HairStyle;
-  torso: string; // 조끼·가디건·후드·재킷
-  sleeve: string;
-  collar: string; // 안에 입은 셔츠
-  bottom: string; // 치마 또는 바지
-  skirt: boolean;
-  socks: string; // 치마일 때 종아리 색
-  shoes: string;
-  glasses?: boolean;
-  headband?: string;
-  clip?: string;
-  lanyard?: string;
-};
-
-// 첨부 캐릭터 시트의 색과 차림새
-const LOOKS: Record<SpriteRole, Look> = {
-  // 비서: 남색 단발 + 금색 핀, 크림 셔츠, 회색 조끼, 버건디 치마
-  secretary: { hair: "#262b40", hairStyle: "bob", torso: "#4b4d55", sleeve: "#f1e8d6", collar: "#f6efe2", bottom: "#7b2c3b", skirt: true, socks: "#f0d3c2", shoes: "#2d2d33", clip: "#d9b44a" },
-  // 마케팅: 코랄 웨이브 + 민트 머리띠, 겨자색 가디건, 하늘색 셔츠, 초록 플리츠 치마
-  marketing: { hair: "#ee8270", hairStyle: "wavy", torso: "#e2a63c", sleeve: "#e2a63c", collar: "#a9cdea", bottom: "#3f9a7a", skirt: true, socks: "#f8f8f6", shoes: "#c98d52", headband: "#8fd3c1" },
-  // 개발·QA: 파란 곱슬 + 동그란 안경, 파란 후드, 남색 바지
-  eng_qa: { hair: "#3a5fc4", hairStyle: "messy", torso: "#5f86c2", sleeve: "#5f86c2", collar: "#f8fafc", bottom: "#2c3550", skirt: false, socks: "#2c3550", shoes: "#eef0f3", glasses: true },
-  // HR·채용: 라벤더 똥머리, 세이지 재킷, 크림 니트, 베이지 바지, 사원증 목걸이
-  hr: { hair: "#b39ddb", hairStyle: "bun", torso: "#8fbfa3", sleeve: "#8fbfa3", collar: "#f3ecdf", bottom: "#d8c3a0", skirt: false, socks: "#d8c3a0", shoes: "#8a5a35", lanyard: "#5b8fd8" },
-};
-
-const SKIN = "#f9dcc8";
 const CHARACTER_SCALE = 1.15;
-const HIP_Y = 0.3;
-const SEAT_TOP = 0.52 * HEIGHT_SCALE; // 의자 좌판 윗면(월드)
-const FACING_YAW: Record<Agent["facing"], number> = { "+x": Math.PI / 2, "+y": 0, "-y": Math.PI };
+const SEAT_TOP = 0.41; // 의자·소파 좌판 윗면(월드). 구운 3D 파일과 같아야 한다.
+const FACING_YAW: Record<Agent["facing"], number> = { "+x": Math.PI / 2, "-x": -Math.PI / 2, "+y": 0, "-y": Math.PI };
 const SEAT_BACK = 0.35; // 자리(home)에서 의자 가운데까지 뒤로 물러나는 거리
 const SIT_LIFT = SEAT_TOP + 0.065 - HIP_Y * CHARACTER_SCALE;
-
-function Std({ color, roughness = 0.7 }: { color: string; roughness?: number }) {
-  return <meshStandardMaterial color={color} roughness={roughness} />;
-}
-
-type Rig = {
-  body: THREE.Group | null;
-  head: THREE.Group | null;
-  hips: (THREE.Group | null)[];
-  knees: (THREE.Group | null)[];
-  arms: (THREE.Group | null)[];
-};
-
-function Hair({ look }: { look: Look }) {
-  const { hair, hairStyle } = look;
-  const material = <meshStandardMaterial color={hair} roughness={0.55} side={THREE.DoubleSide} />;
-  const backReach = hairStyle === "messy" ? 0.62 : hairStyle === "bun" ? 0.72 : hairStyle === "bob" ? 0.8 : 0.88;
-  return (
-    <group position={[0, 0.3, 0]}>
-      {/* 정수리와 앞머리 */}
-      <mesh castShadow scale={[1.04, 1, 1.02]}>
-        <sphereGeometry args={[0.31, 28, 20, 0, Math.PI * 2, 0, Math.PI * 0.37]} />
-        {material}
-      </mesh>
-      {/* 뒷머리 */}
-      <mesh castShadow scale={[1.06, 1, 1.04]}>
-        <sphereGeometry args={[0.31, 28, 20, Math.PI, Math.PI, 0, Math.PI * backReach]} />
-        {material}
-      </mesh>
-      {/* 얼굴 옆 머리 */}
-      {hairStyle !== "messy" &&
-        [-1, 1].map((side) => (
-          <mesh key={side} position={[side * 0.27, hairStyle === "wavy" ? -0.08 : -0.02, 0]} scale={[0.4, hairStyle === "wavy" ? 1.35 : 1, 0.7]} castShadow>
-            <sphereGeometry args={[0.17, 16, 12]} />
-            {material}
-          </mesh>
-        ))}
-      {hairStyle === "wavy" &&
-        [
-          [-0.2, -0.24, -0.1],
-          [0.2, -0.24, -0.1],
-          [-0.08, -0.27, -0.2],
-          [0.08, -0.27, -0.2],
-          [-0.27, -0.3, 0.02],
-          [0.27, -0.3, 0.02],
-        ].map(([px, py, pz], index) => (
-          <mesh key={index} position={[px, py, pz]} castShadow>
-            <sphereGeometry args={[0.1, 14, 10]} />
-            {material}
-          </mesh>
-        ))}
-      {hairStyle === "messy" &&
-        [
-          [0, 0.3, 0.05, 0, 0],
-          [0.13, 0.27, 0.08, -0.2, -0.5],
-          [-0.13, 0.27, 0.08, -0.2, 0.5],
-          [0.2, 0.18, 0.15, -0.5, -0.9],
-          [-0.2, 0.18, 0.15, -0.5, 0.9],
-          [0.06, 0.24, -0.15, 0.5, -0.2],
-          [-0.1, 0.22, -0.18, 0.6, 0.3],
-          [0.08, 0.1, 0.27, -1.1, -0.2],
-          [-0.08, 0.1, 0.27, -1.1, 0.3],
-        ].map(([px, py, pz, rx, rz], index) => (
-          <mesh key={index} position={[px, py, pz]} rotation={[rx, 0, rz]} castShadow>
-            <coneGeometry args={[0.075, 0.17, 8]} />
-            {material}
-          </mesh>
-        ))}
-      {hairStyle === "bun" && (
-        <mesh position={[0, 0.33, -0.06]} castShadow>
-          <sphereGeometry args={[0.13, 18, 14]} />
-          {material}
-        </mesh>
-      )}
-      {look.headband && (
-        <mesh rotation={[-0.3, 0, 0]}>
-          <torusGeometry args={[0.322, 0.028, 8, 32, Math.PI]} />
-          <Std color={look.headband} roughness={0.5} />
-        </mesh>
-      )}
-      {look.clip && (
-        <mesh position={[-0.17, 0.13, 0.25]} rotation={[0, 0, 0.5]}>
-          <boxGeometry args={[0.1, 0.025, 0.02]} />
-          <meshStandardMaterial color={look.clip} metalness={0.6} roughness={0.3} />
-        </mesh>
-      )}
-    </group>
-  );
-}
-
-function Face({ look }: { look: Look }) {
-  return (
-    <group position={[0, 0.3, 0]}>
-      <mesh castShadow>
-        <sphereGeometry args={[0.29, 32, 24]} />
-        <Std color={SKIN} roughness={0.6} />
-      </mesh>
-      {[-1, 1].map((side) => (
-        <group key={side}>
-          {/* 큰 눈 + 하이라이트 */}
-          <mesh position={[side * 0.105, -0.01, 0.258]} scale={[0.8, 1.15, 0.45]}>
-            <sphereGeometry args={[0.062, 16, 12]} />
-            <meshStandardMaterial color="#2a2324" roughness={0.25} />
-          </mesh>
-          <mesh position={[side * 0.105 + 0.018, 0.015, 0.285]}>
-            <sphereGeometry args={[0.016, 8, 6]} />
-            <meshBasicMaterial color="#ffffff" />
-          </mesh>
-          {/* 볼터치 */}
-          <mesh position={[side * 0.17, -0.1, 0.22]} scale={[1, 0.55, 0.35]}>
-            <sphereGeometry args={[0.05, 12, 8]} />
-            <meshStandardMaterial color="#f7a3a8" roughness={0.9} transparent opacity={0.75} />
-          </mesh>
-          {/* 귀 */}
-          <mesh position={[side * 0.285, -0.02, 0]} scale={[0.5, 0.9, 0.7]}>
-            <sphereGeometry args={[0.06, 10, 8]} />
-            <Std color={SKIN} />
-          </mesh>
-          {look.glasses && (
-            <mesh position={[side * 0.105, -0.01, 0.29]}>
-              <torusGeometry args={[0.08, 0.012, 8, 24]} />
-              <meshStandardMaterial color="#2b2b30" roughness={0.4} />
-            </mesh>
-          )}
-        </group>
-      ))}
-      {look.glasses && (
-        <mesh position={[0, -0.02, 0.3]}>
-          <boxGeometry args={[0.06, 0.012, 0.012]} />
-          <meshStandardMaterial color="#2b2b30" />
-        </mesh>
-      )}
-      {/* 웃는 입 */}
-      <mesh position={[0, -0.12, 0.262]} rotation={[0.25, 0, Math.PI]}>
-        <torusGeometry args={[0.035, 0.008, 6, 14, Math.PI]} />
-        <meshStandardMaterial color="#9b4a4a" />
-      </mesh>
-    </group>
-  );
-}
-
-type PartKey = "body" | "head" | "hips" | "knees" | "arms";
-type SetPart = (key: PartKey, index?: number) => (group: THREE.Group | null) => void;
-
-// setPart로 관절 그룹(몸통·머리·엉덩이·무릎·팔)을 부모의 리그에 등록한다. 애니메이션은 Agent3D의 useFrame이 돌린다.
-function CharacterModel({ look, setPart }: { look: Look; setPart: SetPart }) {
-  return (
-    <group ref={setPart("body")}>
-      {/* 다리: 엉덩이(허벅지) → 무릎(종아리·신발) 두 마디 */}
-      {[-1, 1].map((side, index) => (
-        <group key={side} ref={setPart("hips", index)} position={[side * 0.075, HIP_Y, 0]}>
-          <mesh position={[0, -0.075, 0]} castShadow>
-            <capsuleGeometry args={[0.058, 0.08, 4, 10]} />
-            <Std color={look.skirt ? SKIN : look.bottom} />
-          </mesh>
-          <group ref={setPart("knees", index)} position={[0, -0.15, 0]}>
-            <mesh position={[0, -0.055, 0]} castShadow>
-              <capsuleGeometry args={[0.052, 0.06, 4, 10]} />
-              <Std color={look.socks} />
-            </mesh>
-            <mesh position={[0, -0.125, 0.035]} scale={[1, 0.6, 1.45]} castShadow>
-              <sphereGeometry args={[0.065, 14, 10]} />
-              <Std color={look.shoes} roughness={0.45} />
-            </mesh>
-          </group>
-        </group>
-      ))}
-      {/* 치마 또는 바지 허리 */}
-      {look.skirt ? (
-        <mesh position={[0, 0.29, 0]} castShadow>
-          <cylinderGeometry args={[0.135, 0.2, 0.17, 20]} />
-          <Std color={look.bottom} />
-        </mesh>
-      ) : (
-        <mesh position={[0, 0.32, 0]} scale={[1, 0.7, 0.85]} castShadow>
-          <sphereGeometry args={[0.15, 18, 12]} />
-          <Std color={look.bottom} />
-        </mesh>
-      )}
-      {/* 몸통과 셔츠 깃 */}
-      <mesh position={[0, 0.46, 0]} scale={[1, 1, 0.82]} castShadow>
-        <capsuleGeometry args={[0.15, 0.12, 8, 18]} />
-        <Std color={look.torso} />
-      </mesh>
-      <mesh position={[0, 0.55, 0.1]} rotation={[0.35, 0, Math.PI / 4]} scale={[1, 1, 0.4]}>
-        <boxGeometry args={[0.11, 0.11, 0.08]} />
-        <Std color={look.collar} />
-      </mesh>
-      {look.lanyard && (
-        <>
-          <mesh position={[0, 0.56, 0.02]} rotation={[1.25, 0, 0]}>
-            <torusGeometry args={[0.13, 0.009, 6, 24, Math.PI]} />
-            <Std color={look.lanyard} />
-          </mesh>
-          <mesh position={[0, 0.43, 0.135]}>
-            <boxGeometry args={[0.08, 0.1, 0.012]} />
-            <Std color="#ffffff" roughness={0.4} />
-          </mesh>
-        </>
-      )}
-      {look.hairStyle === "bob" && (
-        <mesh position={[0.08, 0.5, 0.125]}>
-          <boxGeometry args={[0.06, 0.04, 0.01]} />
-          <Std color="#ffffff" roughness={0.4} />
-        </mesh>
-      )}
-      {/* 팔: 어깨에서 돈다 */}
-      {[-1, 1].map((side, index) => (
-        <group key={side} ref={setPart("arms", index)} position={[side * 0.19, 0.57, 0]}>
-          <mesh position={[0, -0.1, 0]} castShadow>
-            <capsuleGeometry args={[0.048, 0.13, 4, 10]} />
-            <Std color={look.sleeve} />
-          </mesh>
-          <mesh position={[0, -0.2, 0]} castShadow>
-            <sphereGeometry args={[0.046, 12, 10]} />
-            <Std color={SKIN} />
-          </mesh>
-        </group>
-      ))}
-      {/* 머리 */}
-      <group ref={setPart("head")} position={[0, 0.62, 0]}>
-        <Face look={look} />
-        <Hair look={look} />
-      </group>
-    </group>
-  );
-}
 
 // ---- .glb 캐릭터 (TripoSR로 만든 모델, 또는 Mixamo 등으로 리깅한 모델) ----
 
 const GLB_HEIGHT = 1.5; // 월드 단위 키. 기본 캐릭터(약 1.45)와 비슷하게 맞춘다.
-const GLB_SIT_LIFT = 0; // 앉기 애니메이션의 엉덩이 높이가 의자와 안 맞으면 조정
 const FADE = 0.25;
 // 원하는 동작의 클립이 없을 때 대신 쓸 동작
 const ACTION_FALLBACK: Record<ModelAction, ModelAction[]> = {
@@ -851,12 +561,6 @@ function Agent3D({
   // 같은 객체를 유지해야 다시 그릴 때 위치가 자리로 되돌아가지 않는다.
   const [initialPosition] = useState(() => toWorld(agent.home));
   const focusAgent = useOfficeStore((store) => store.focusAgent);
-  const look = LOOKS[agent.sprite];
-  const entry = useModelStore((store) => (store.failed[agent.sprite] ? undefined : store.entries[agent.sprite]));
-  const markFailed = useModelStore((store) => store.markFailed);
-  const actionRef = useRef<ModelAction>("idle");
-  const glbInfo = useRef<GlbInfo>({ canSit: false });
-  const usesGlb = entry !== undefined;
   const phase = (agent.home.x + agent.home.y) * 1.7;
 
   useFrame((frame, delta) => {
@@ -866,9 +570,7 @@ function Agent3D({
     const { position, heading, moving } = getMotionSnapshot()[agent.id];
     const atDesk = !moving && Math.hypot(position.x - agent.home.x, position.y - agent.home.y) < 0.05;
     const pose = spriteStateOf(state?.status, change, Date.now(), moving, atDesk);
-    // .glb 모델은 앉기 애니메이션이 있을 때만 의자에 앉힌다(없으면 자리 앞에 서서 일한다).
-    const seated = atDesk && (pose === "work" || pose === "report") && (!usesGlb || glbInfo.current.canSit);
-    actionRef.current = moving ? "walk" : seated || (atDesk && pose === "work") ? "sit" : pose === "report" ? "report" : pose === "approve" ? "cheer" : "idle";
+    const seated = atDesk && (pose === "work" || pose === "report" || agent.floor === "2f" || state?.status === "idle");
     const m = motion.current;
     const ease = 1 - Math.exp(-delta * 7);
     m.sit += ((seated ? 1 : 0) - m.sit) * ease;
@@ -879,11 +581,11 @@ function Agent3D({
     m.yaw = angleLerp(m.yaw, targetYaw, 1 - Math.exp(-delta * 10));
 
     // 앉을 때는 의자 쪽으로 물러나 좌판 높이에 앉는다.
-    const back = agent.facing === "+x" ? { x: -SEAT_BACK, y: 0 } : { x: 0, y: agent.facing === "-y" ? SEAT_BACK : -SEAT_BACK };
+    const back = { x: -Math.sin(facingYaw) * SEAT_BACK, y: -Math.cos(facingYaw) * SEAT_BACK };
     group.position.copy(toWorld(position));
     group.position.x += back.x * m.sit;
     group.position.z += back.y * m.sit;
-    model.position.y = (usesGlb ? GLB_SIT_LIFT : SIT_LIFT) * m.sit;
+    model.position.y = SIT_LIFT * m.sit;
     model.rotation.y = m.yaw;
 
     const t = frame.clock.elapsedTime + phase;
@@ -950,6 +652,7 @@ function Agent3D({
       }}
       onPointerOut={() => onHover(null)}
     >
+      <BlobShadow radius={0.55} />
       {selected && (
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.015, 0]}>
           <ringGeometry args={[0.36, 0.46, 32]} />
@@ -962,18 +665,10 @@ function Agent3D({
           <meshStandardMaterial color={STATUS_COLORS.training} emissive={STATUS_COLORS.training} emissiveIntensity={1} />
         </mesh>
       )}
-      <group ref={modelRef} scale={usesGlb ? 1 : CHARACTER_SCALE}>
-        {entry ? (
-          <ModelBoundary fallback={<CharacterModel look={look} setPart={setPart} />} onError={() => markFailed(agent.sprite)}>
-            <Suspense fallback={null}>
-              <GlbCharacter entry={entry} actionRef={actionRef} infoRef={glbInfo} phaseOffset={phase} />
-            </Suspense>
-          </ModelBoundary>
-        ) : (
-          <CharacterModel look={look} setPart={setPart} />
-        )}
+      <group ref={modelRef} scale={CHARACTER_SCALE}>
+        <CharacterModel look={lookOf(agent)} setPart={setPart} />
         {state && (
-          <mesh position={[0, usesGlb ? GLB_HEIGHT + 0.12 : 1.42, 0]}>
+          <mesh position={[0, 1.42, 0]}>
             <octahedronGeometry args={[0.07]} />
             <meshStandardMaterial color={STATUS_COLORS[state.status]} emissive={STATUS_COLORS[state.status]} emissiveIntensity={0.9} />
           </mesh>
@@ -1080,14 +775,22 @@ function Pipeline3D({ from, to }: { from: Point3; to: Point3 }) {
   );
 }
 
-// 공유 카메라(바닥 좌표 목표점 + zoom)와 원근 카메라·OrbitControls를 잇는다.
-// zoom은 목표점까지 거리로 바꾼다(BASE_DISTANCE / zoom). focusNonce가 바뀌면 그 위치로 부드럽게 날아간다.
-function CameraRig({ initialTarget }: { initialTarget: THREE.Vector3 }) {
+// 2D(flat)의 배율: 공유 카메라 zoom 1일 때 VIEW 크기의 아이소메트릭 화면이 들어온다.
+const ISO_SCALE = TILE_W / Math.SQRT2; // 월드 1칸의 화면 길이
+const FLAT_FIT = 0.88; // 2D에서는 방 전체가 보이게 조금 물러난다.
+const flatScale = (width: number, height: number) => Math.min(width / VIEW.w, height / VIEW.h) * ISO_SCALE * FLAT_FIT;
+
+// 공유 카메라(바닥 좌표 목표점 + zoom)와 three.js 카메라·OrbitControls를 잇는다.
+// 3D의 zoom은 목표점까지 거리(BASE_DISTANCE / zoom)로, 2D의 zoom은 직교 카메라 배율로 바꾼다. focusNonce가 바뀌면 그 위치로 부드럽게 이동한다.
+function CameraRig({ initialTarget, flat }: { initialTarget: THREE.Vector3; flat: boolean }) {
   const controlsRef = useRef<ComponentRef<typeof OrbitControls>>(null);
-  const goalRef = useRef<{ target: THREE.Vector3; distance: number } | null>(null);
+  const goalRef = useRef<{ target: THREE.Vector3; zoom: number } | null>(null);
   const focusNonce = useOfficeStore((state) => state.focusNonce);
   const setCamera = useOfficeStore((state) => state.setCamera);
+  const size = useThree((state) => state.size);
   const firstRef = useRef(true);
+  const scale = flatScale(size.width, size.height);
+  const fittedRef = useRef(0);
 
   useEffect(() => {
     // 처음 열 때는 Canvas가 이미 그 자리에서 시작하므로 이동하지 않는다.
@@ -1095,21 +798,38 @@ function CameraRig({ initialTarget }: { initialTarget: THREE.Vector3 }) {
       firstRef.current = false;
       return;
     }
-    const { camera } = useOfficeStore.getState();
-    goalRef.current = { target: toWorld(camera), distance: BASE_DISTANCE / camera.zoom };
+    const { camera: shared } = useOfficeStore.getState();
+    goalRef.current = { target: toWorld(shared), zoom: shared.zoom };
   }, [focusNonce]);
 
   useFrame((state, delta) => {
     const controls = controlsRef.current;
     const goal = goalRef.current;
+    // 2D: 처음 열 때와 창 크기가 바뀔 때 같은 범위가 보이게 배율을 맞춘다.
+    if (flat && fittedRef.current !== scale) {
+      fittedRef.current = scale;
+      state.camera.zoom = scale * useOfficeStore.getState().camera.zoom;
+      state.camera.updateProjectionMatrix();
+    }
     if (!controls || !goal) return;
     const t = 1 - Math.exp(-delta * 5);
-    const direction = state.camera.position.clone().sub(controls.target).normalize();
-    const distance = state.camera.position.distanceTo(controls.target);
+    const offset = state.camera.position.clone().sub(controls.target);
     controls.target.lerp(goal.target, t);
-    state.camera.position.copy(controls.target).add(direction.multiplyScalar(distance + (goal.distance - distance) * t));
+    let settled: boolean;
+    if (flat) {
+      const wanted = goal.zoom * scale;
+      state.camera.zoom += (wanted - state.camera.zoom) * t;
+      state.camera.updateProjectionMatrix();
+      settled = Math.abs(wanted - state.camera.zoom) < 0.05;
+    } else {
+      const wanted = BASE_DISTANCE / goal.zoom;
+      const distance = offset.length();
+      offset.setLength(distance + (wanted - distance) * t);
+      settled = Math.abs(wanted - distance) < 0.05;
+    }
+    state.camera.position.copy(controls.target).add(offset);
     controls.update();
-    if (controls.target.distanceTo(goal.target) < 0.01 && Math.abs(distance - goal.distance) < 0.05) goalRef.current = null;
+    if (settled && controls.target.distanceTo(goal.target) < 0.01) goalRef.current = null;
   });
 
   return (
@@ -1117,9 +837,14 @@ function CameraRig({ initialTarget }: { initialTarget: THREE.Vector3 }) {
       ref={controlsRef}
       makeDefault
       enableDamping
+      enableRotate={!flat}
+      mouseButtons={{ LEFT: flat ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN }}
+      touches={{ ONE: flat ? THREE.TOUCH.PAN : THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN }}
       target={initialTarget}
       minDistance={5}
       maxDistance={48}
+      minZoom={scale * 0.6}
+      maxZoom={scale * 4}
       maxPolarAngle={Math.PI / 2.15}
       onStart={() => {
         goalRef.current = null;
@@ -1128,48 +853,22 @@ function CameraRig({ initialTarget }: { initialTarget: THREE.Vector3 }) {
         const controls = controlsRef.current;
         if (!controls) return;
         const { x, y, z } = controls.target;
-        const distance = controls.object.position.distanceTo(controls.target);
-        setCamera({ x, y: z, z: y / HEIGHT_SCALE, zoom: BASE_DISTANCE / distance });
+        const zoom = flat ? controls.object.zoom / scale : BASE_DISTANCE / controls.object.position.distanceTo(controls.target);
+        setCamera({ x, y: z, z: y / HEIGHT_SCALE, zoom });
       }}
     />
   );
 }
 
+// 직원에게만 닿는 조명(방은 빛이 구워져 있다)
 function Lights() {
-  const target = useMemo(() => {
-    const object = new THREE.Object3D();
-    object.position.copy(ROOM_CENTER);
-    return object;
-  }, []);
   return (
     <>
-      <hemisphereLight args={["#f4f8ff", "#8ea6d6", 0.95]} />
-      <primitive object={target} />
-      {/* 앞쪽 위에서 비추는 주광: 책상·직원 그림자 */}
-      <directionalLight
-        position={[ROOM_CENTER.x + 10, 20, ROOM_CENTER.z + 14]}
-        target={target}
-        intensity={2.3}
-        color="#ffffff"
-        castShadow
-        shadow-mapSize={[2048, 2048]}
-        shadow-camera-left={-14}
-        shadow-camera-right={14}
-        shadow-camera-top={14}
-        shadow-camera-bottom={-14}
-        shadow-camera-near={1}
-        shadow-camera-far={60}
-        shadow-bias={-0.0004}
-        shadow-normalBias={0.03}
-      />
-      {/* 창가에서 들어오는 부드러운 낮빛 */}
-      <pointLight position={[12, 2.4, 1.2]} intensity={10} distance={12} decay={1.6} color="#eaf4ff" />
-      {/* 천장 조명·창문·벽 반사광을 흉내 낸 환경광(외부 HDR 파일 없이 라이트포머로 만든다) */}
-      <Environment resolution={256} environmentIntensity={0.85}>
+      <hemisphereLight args={["#ffffff", "#aebbdc", 1.7]} />
+      <directionalLight position={[ROOM_CENTER.x + 6, 14, ROOM_CENTER.z + 9]} target-position={ROOM_CENTER.toArray()} intensity={1.7} color="#fff8ee" />
+      <Environment resolution={128} environmentIntensity={0.35}>
         <Lightformer form="rect" intensity={2.4} position={[8, 9, 8]} rotation={[Math.PI / 2, 0, 0]} scale={[14, 14, 1]} color="#ffffff" />
-        <Lightformer form="rect" intensity={3.2} position={[12, 2.5, -3]} rotation={[0, 0, 0]} scale={[9, 3, 1]} color="#eef6ff" />
-        <Lightformer form="rect" intensity={1.2} position={[-4, 3, 8]} rotation={[0, Math.PI / 2, 0]} scale={[14, 4, 1]} color="#dbe8ff" />
-        <Lightformer form="rect" intensity={0.8} position={[8, 3, 24]} rotation={[0, Math.PI, 0]} scale={[20, 6, 1]} color="#ffffff" />
+        <Lightformer form="rect" intensity={1.6} position={[8, 3, 24]} rotation={[0, Math.PI, 0]} scale={[20, 6, 1]} color="#ffffff" />
       </Environment>
     </>
   );
@@ -1181,12 +880,14 @@ function Scene({
   onHover,
   onEnter,
   initialTarget,
+  flat,
 }: {
   registerAgent: RegisterAgent;
   projectOverlay: ProjectOverlay;
   onHover: (agentId: string | null) => void;
   onEnter: (door: DoorId) => void;
   initialTarget: THREE.Vector3;
+  flat: boolean;
 }) {
   const floor = useOfficeStore((state) => FLOORS[state.floor]);
   const selectedAgentId = useOfficeStore((state) => state.selectedAgentId);
@@ -1196,9 +897,11 @@ function Scene({
     <>
       <Lights />
       {/* 층이 바뀌면 방과 직원을 모두 새로 만든다(key). */}
-      <OfficeModel key={floor.id} floor={floor} />
+      <Suspense fallback={null}>
+        <OfficeModel key={floor.id} floor={floor} />
+      </Suspense>
       {floor.doors.map((door) => (
-        <Door key={`${floor.id}-${door.id}`} boxes={door.boxes} onEnter={() => onEnter(door.id)} />
+        <Door key={`${floor.id}-${door.id}`} door={door} onEnter={() => onEnter(door.id)} />
       ))}
       {agents.map((agent) => {
         const state = agentStates[agent.id];
@@ -1216,7 +919,7 @@ function Scene({
           onHover={onHover}
         />
       ))}
-      <CameraRig initialTarget={initialTarget} />
+      <CameraRig initialTarget={initialTarget} flat={flat} />
       <OverlayProjector projectOverlay={projectOverlay} />
     </>
   );
@@ -1229,8 +932,8 @@ function Scene({
 type Anchors = { elements: Map<string, HTMLElement>; agents: Map<string, THREE.Group> };
 type AnchorsRef = RefObject<Anchors>;
 
-const BUBBLE_HEIGHT = 2.05;
-const TAG_HEIGHT = 1.78;
+const BUBBLE_HEIGHT = 2.0;
+const TAG_HEIGHT = 1.9;
 const HIDDEN_STYLE = { transform: "translate(-9999px, -9999px)" };
 
 type ProjectOverlay = (camera: THREE.Camera, width: number, height: number) => void;
@@ -1260,6 +963,22 @@ function AgentTag({ agent, anchorsRef }: { agent: Agent; anchorsRef: AnchorsRef 
         {member ? <span className={member.is_me ? "text-sky-700" : ""}>{member.display_name}</span> : agentTitle(agent)}
         <span className="font-normal text-slate-500">· {member ? agentTitle(agent) : state ? STATUS_LABELS[state.status] : agentDuty(agent)}</span>
       </span>
+    </div>
+  );
+}
+
+// 문 위에 떠 있는 이름표. 눌러도 들어간다.
+function DoorLabel({ label, anchorsRef, onEnter }: { label: FloorLabel; anchorsRef: AnchorsRef; onEnter: () => void }) {
+  return (
+    <div ref={anchorRef(anchorsRef, `door:${label.door}`)} className="absolute top-0 left-0" style={HIDDEN_STYLE}>
+      <button
+        type="button"
+        onClick={onEnter}
+        className="pointer-events-auto -translate-x-1/2 -translate-y-full cursor-pointer rounded-lg border border-white/80 bg-white/90 px-3 py-1 text-center text-xs leading-tight font-bold whitespace-nowrap text-slate-800 shadow-md backdrop-blur-sm hover:bg-white"
+      >
+        {label.text}
+        <span className="block text-[10px] font-medium text-slate-500">({label.sub})</span>
+      </button>
     </div>
   );
 }
@@ -1316,16 +1035,12 @@ function AgentBubble({
 }
 
 // 원근 카메라는 공유 카메라(목표점 + zoom)에서 VIEW_DIRECTION 방향으로 떨어진 곳에서 시작한다.
-export function Office3D({ onEnter }: { onEnter: (door: DoorId) => void }) {
-  // .glb 직원 모델 목록을 한 번 읽는다(없으면 기본 캐릭터).
-  useEffect(() => {
-    useModelStore.getState().loadManifest();
-  }, []);
+export function Office3D({ flat, onEnter }: { flat: boolean; onEnter: (door: DoorId) => void }) {
   const anchorsRef = useRef<Anchors>({ elements: new Map(), agents: new Map() });
   const [start] = useState(() => {
     const { camera } = useOfficeStore.getState();
     const target = toWorld(camera);
-    const position = target.clone().add(VIEW_DIRECTION.clone().multiplyScalar(BASE_DISTANCE / camera.zoom));
+    const position = target.clone().add((flat ? FLAT_DIRECTION : VIEW_DIRECTION).clone().multiplyScalar(flat ? BASE_DISTANCE : BASE_DISTANCE / camera.zoom));
     return { target, position: position.toArray() as [number, number, number] };
   });
   const registerAgent: RegisterAgent = (agentId, group) => {
@@ -1336,11 +1051,12 @@ export function Office3D({ onEnter }: { onEnter: (door: DoorId) => void }) {
   const projectOverlay: ProjectOverlay = (camera, width, height) => {
     const { elements, agents } = anchorsRef.current;
     for (const [key, element] of elements) {
-      const [kind, agentId] = key.split(":");
-      const agentGroup = agents.get(agentId);
-      if (!agentGroup) continue;
-      const point = agentGroup.position.clone();
-      point.y += kind === "tag" ? TAG_HEIGHT : BUBBLE_HEIGHT;
+      const [kind, id] = key.split(":");
+      const label = kind === "door" ? FLOORS[useOfficeStore.getState().floor].labels.find((item) => item.door === id) : undefined;
+      const anchor = label ? new THREE.Vector3(label.at.x, label.at.z, label.at.y) : agents.get(id)?.position;
+      if (!anchor) continue;
+      const point = anchor.clone();
+      if (!label) point.y += kind === "tag" ? TAG_HEIGHT : BUBBLE_HEIGHT;
       point.project(camera);
       const behind = point.z > 1;
       element.style.transform = behind ? HIDDEN_STYLE.transform : `translate(${((point.x + 1) / 2) * width}px, ${((1 - point.y) / 2) * height}px)`;
@@ -1349,16 +1065,20 @@ export function Office3D({ onEnter }: { onEnter: (door: DoorId) => void }) {
   const selectedAgentId = useOfficeStore((state) => state.selectedAgentId);
   const bubbleOpen = useOfficeStore((state) => state.bubbleOpen);
   const agents = useOfficeStore((state) => state.officeAgents);
+  const floor = useOfficeStore((state) => FLOORS[state.floor]);
   const closeBubble = useOfficeStore((state) => state.closeBubble);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const bubbleIds = [...new Set([bubbleOpen ? selectedAgentId : null, hoveredId].filter((id): id is string => id !== null))];
   return (
-    <div className="absolute inset-0 bg-linear-to-b from-[#b9d3ff] via-brand-ice to-white" aria-label="관리자 사무실 3D 뷰 (드래그로 회전, 휠로 확대)">
+    <div className="absolute inset-0 bg-linear-to-b from-[#b9d3ff] via-brand-ice to-white" aria-label={`${floor.name} ${flat ? "2D 뷰 (드래그로 이동, 휠로 확대)" : "3D 뷰 (드래그로 회전, 휠로 확대)"}`}>
       {/* 직원이 아닌 곳을 클릭하면(회전 드래그 제외) 말풍선을 닫는다. */}
-      <Canvas shadows="soft" dpr={[1, 2]} camera={{ position: start.position, fov: 36, near: 0.1, far: 200 }} onPointerMissed={closeBubble}>
-        <Scene registerAgent={registerAgent} projectOverlay={projectOverlay} onHover={setHoveredId} onEnter={onEnter} initialTarget={start.target} />
+      <Canvas dpr={[1, 2]} orthographic={flat} camera={{ position: start.position, near: 0.1, far: 200, ...(flat ? { zoom: 40 } : { fov: 36 }) }} onPointerMissed={closeBubble}>
+        <Scene registerAgent={registerAgent} projectOverlay={projectOverlay} onHover={setHoveredId} onEnter={onEnter} initialTarget={start.target} flat={flat} />
       </Canvas>
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
+        {floor.labels.map((label) => (
+          <DoorLabel key={label.door} label={label} anchorsRef={anchorsRef} onEnter={() => onEnter(label.door)} />
+        ))}
         {agents.filter((agent) => !bubbleIds.includes(agent.id)).map((agent) => (
           <AgentTag key={agent.id} agent={agent} anchorsRef={anchorsRef} />
         ))}
