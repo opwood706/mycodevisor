@@ -82,36 +82,38 @@ export function LoginForm({
 
   return (
     <div className={cn("flex flex-col gap-6", className)} {...props}>
-      <Card className="overflow-hidden p-0">
+      <Card className="overflow-hidden rounded-3xl p-0 shadow-xl shadow-brand-indigo/15">
         <CardContent className="grid p-0 md:grid-cols-2">
           <form onSubmit={handleSubmit} className="p-6 md:p-8">
             <FieldGroup>
               <div className="flex flex-col items-center gap-2 text-center">
-                <h1 className="text-2xl font-bold">Welcome back</h1>
+                <Image src="/mascot/dowadream-fox-face-v2-0.png" alt="" width={1440} height={1440} sizes="80px" className="size-20 md:hidden rounded-full bg-brand-sky" />
+                <h1 className="text-2xl font-bold">다시 만나서 반가워요</h1>
                 <p className="text-balance text-muted-foreground">
-                  Login to your Acme Inc account
+                  Najomdowa 계정으로 로그인해 주세요.
                 </p>
               </div>
               <Field>
-                <FieldLabel htmlFor="email">Email</FieldLabel>
+                <FieldLabel htmlFor="email">이메일</FieldLabel>
                 <Input
                   id="email"
                   type="email"
-                  placeholder="m@example.com"
+                  placeholder="name@example.com"
                   value={email}
                   onChange={(event) => setEmail(event.target.value)}
+                  className="h-11"
                   disabled={loading}
                   required
                 />
               </Field>
               <Field>
                 <div className="flex items-center">
-                  <FieldLabel htmlFor="password">Password</FieldLabel>
+                  <FieldLabel htmlFor="password">비밀번호</FieldLabel>
                   <a
                     href="#"
                     className="ml-auto text-sm underline-offset-2 hover:underline"
                   >
-                    Forgot your password?
+                    비밀번호를 잊으셨나요?
                   </a>
                 </div>
                 <Input
@@ -119,6 +121,7 @@ export function LoginForm({
                   type="password"
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
+                  className="h-11"
                   disabled={loading}
                   required
                 />
@@ -132,12 +135,12 @@ export function LoginForm({
                 </p>
               )}
               <Field>
-                <Button type="submit" disabled={loading}>
-                  {loading ? "로그인 확인 중..." : "Login"}
+                <Button type="submit" className="h-11 bg-brand-blue font-bold text-white hover:bg-blue-700" disabled={loading}>
+                  {loading ? "로그인 확인 중..." : "로그인"}
                 </Button>
               </Field>
               <FieldSeparator className="*:data-[slot=field-separator-content]:bg-card">
-                Or continue with
+                또는
               </FieldSeparator>
               <Field className="grid grid-cols-3 gap-4">
                 <Button variant="outline" type="button">
@@ -147,7 +150,7 @@ export function LoginForm({
                       fill="currentColor"
                     />
                   </svg>
-                  <span className="sr-only">Login with Apple</span>
+                  <span className="sr-only">Apple로 로그인</span>
                 </Button>
                 <Button variant="outline" type="button" onClick={handleGoogleLogin} disabled={loading}>
                   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
@@ -156,7 +159,7 @@ export function LoginForm({
                       fill="currentColor"
                     />
                   </svg>
-                  <span className="sr-only">Login with Google</span>
+                  <span className="sr-only">Google로 로그인</span>
                 </Button>
                 <Button variant="outline" type="button">
                   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
@@ -165,7 +168,7 @@ export function LoginForm({
                       fill="currentColor"
                     />
                   </svg>
-                  <span className="sr-only">Login with Meta</span>
+                  <span className="sr-only">Meta로 로그인</span>
                 </Button>
               </Field>
               <FieldDescription className="text-center">
@@ -173,20 +176,22 @@ export function LoginForm({
               </FieldDescription>
             </FieldGroup>
           </form>
-          <div className="relative hidden bg-muted md:block">
-            <Image
-              src="/deep-learning.png"
-              alt="딥러닝"
-              fill
-              sizes="(min-width: 768px) 448px, 0px"
-              className="object-cover dark:brightness-[0.2] dark:grayscale"
-            />
+          <div className="relative hidden overflow-hidden bg-brand-navy text-white md:block">
+            {/* 배경과 여우를 한 상자에 담아 여우가 바위 위에 서 있게 한다. */}
+            <div className="absolute inset-x-0 -bottom-36 aspect-[941/1672]">
+              <Image src="/home-hero-mobile.png" alt="" fill sizes="448px" className="dark:brightness-75" />
+              <Image src="/mascot/dowadream-fox-greeting-v2-0.png" alt="손을 흔들며 인사하는 도와드림 여우" width={1440} height={1440} sizes="288px" className="absolute bottom-[30%] left-[57%] w-[64%] max-w-none -translate-x-1/2" />
+            </div>
+            <p className="relative px-8 pt-8 text-center text-xl leading-snug font-bold break-keep">
+              일상부터 학습, 개발까지
+              <br />
+              당신의 AI 파트너 <span className="text-brand-sky">Dowadream</span>
+            </p>
           </div>
         </CardContent>
       </Card>
-      <FieldDescription className="px-6 text-center">
-        By clicking continue, you agree to our <a href="#">Terms of Service</a>{" "}
-        and <a href="#">Privacy Policy</a>.
+      <FieldDescription className="px-6 text-center break-keep">
+        계속하면 <a href="#">이용약관</a>과 <a href="#">개인정보처리방침</a>에 동의하는 것으로 봅니다.
       </FieldDescription>
     </div>
   )

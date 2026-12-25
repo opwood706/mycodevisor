@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -69,11 +70,16 @@ export function SignupForm() {
   }
 
   return (
-    <Card className="w-full max-w-sm p-0">
+    <Card className="w-full max-w-sm rounded-3xl p-0 shadow-xl shadow-brand-indigo/15">
       <CardContent className="p-8">
         <form onSubmit={handleSubmit}>
           <FieldGroup>
             <div className="flex flex-col items-center gap-2 text-center">
+              {step === "done" ? (
+                <Image src="/mascot/dowadream-fox-success-v2-0.png" alt="" width={1440} height={1440} sizes="160px" className="size-40" />
+              ) : (
+                <Image src="/mascot/dowadream-fox-face-v2-0.png" alt="" width={1440} height={1440} sizes="80px" className="size-20 rounded-full bg-brand-sky" />
+              )}
               <h1 className="text-2xl font-bold">{text.title}</h1>
               <p className="text-sm text-muted-foreground">{text.description}</p>
             </div>
@@ -94,7 +100,7 @@ export function SignupForm() {
                   placeholder="name@example.com"
                   value={email}
                   onChange={(event) => setEmail(event.target.value)}
-                  className="h-10"
+                  className="h-11"
                   disabled={loading}
                   required
                 />
@@ -112,7 +118,7 @@ export function SignupForm() {
                   autoComplete="one-time-code"
                   value={code}
                   onChange={(event) => setCode(event.target.value)}
-                  className="h-10"
+                  className="h-11"
                   disabled={loading}
                   autoFocus
                   required
@@ -131,7 +137,7 @@ export function SignupForm() {
                     autoComplete="new-password"
                     value={password}
                     onChange={(event) => setPassword(event.target.value)}
-                    className="h-10"
+                    className="h-11"
                     disabled={loading}
                     autoFocus
                     required
@@ -147,7 +153,7 @@ export function SignupForm() {
                     autoComplete="new-password"
                     value={passwordCheck}
                     onChange={(event) => setPasswordCheck(event.target.value)}
-                    className="h-10"
+                    className="h-11"
                     disabled={loading}
                     required
                   />
@@ -160,12 +166,12 @@ export function SignupForm() {
               </p>
             )}
             {step === "done" ? (
-              <Button asChild className="h-10 w-full font-bold">
+              <Button asChild className="h-11 w-full bg-brand-blue font-bold text-white hover:bg-blue-700">
                 <Link href="/login">{text.button}</Link>
               </Button>
             ) : (
               <>
-                <Button type="submit" className="h-10 w-full font-bold" disabled={loading}>
+                <Button type="submit" className="h-11 w-full bg-brand-blue font-bold text-white hover:bg-blue-700" disabled={loading}>
                   {loading ? "처리 중..." : text.button}
                 </Button>
                 {step !== "email" && (

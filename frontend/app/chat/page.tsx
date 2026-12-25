@@ -16,7 +16,7 @@ export default function ChatPage() {
           </Link>
         </Button>
       </div>
-      <h1 className="my-4 text-2xl font-bold">mycodevisor</h1>
+      <h1 className="my-4 text-2xl font-bold">Najomdowa</h1>
       {CHAT_READY ? <Chat /> : <ChatNotice />}
     </main>
   );
