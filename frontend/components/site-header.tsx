@@ -1,14 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { FileSpreadsheet, House, MessageCircle, Moon, Sparkles, Sun } from "lucide-react";
 import { AppLauncher } from "@/components/app-launcher";
-import { AssistantIcon } from "@/components/brand-icons";
 import { BrandName } from "@/components/brand-name";
 import { Button } from "@/components/ui/button";
 import { API_BASE_URL } from "@/lib/api";
+import logo from "@/public/brand-logo.png";
 import { useAppStore } from "@/lib/app-store";
 import { CHAT_READY } from "@/lib/chat-status";
 
@@ -74,7 +75,7 @@ export function SiteHeader() {
   return (
     <header className="fixed inset-x-0 top-0 z-40 flex items-center gap-2 bg-brand-navy px-4 py-5 text-white sm:gap-3 sm:px-6">
       <Link href="/" aria-label="Najomdowa 홈" className="flex h-9 shrink-0 items-center gap-2 rounded-md">
-        <AssistantIcon aria-hidden="true" className="size-8 text-brand-glow [&_circle]:fill-white" />
+        <Image src={logo} alt="" width={36} height={36} loading="eager" />
         <span className="hidden text-lg font-semibold tracking-tight sm:inline"><BrandName onDark />.com</span>
       </Link>
       <nav aria-label="주요 메뉴" className="ml-8 hidden gap-1 min-[1200px]:flex">

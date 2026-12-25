@@ -147,13 +147,3 @@ export function FeatureWorkIcon(props: IconProps) {
     </svg>
   );
 }
-
-export function AssistantIcon(props: IconProps) {
-  return (
-    <svg viewBox="12 11 107 126" fill="currentColor" xmlns="http://www.w3.org/2000/svg" {...props}>
-      <path d="M25 96Q24 120 14.5 135.5Q34 131 43 112z" />
-      <circle cx="65.5" cy="64.5" r="46" className="fill-background" stroke="currentColor" strokeWidth={13.5} />
-      <path d="M65.5 36Q65.5 64.5 94 64.5Q65.5 64.5 65.5 93Q65.5 64.5 37 64.5Q65.5 64.5 65.5 36z" />
-    </svg>
-  );
-}
