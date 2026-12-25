@@ -2,6 +2,7 @@ import Image, { getImageProps } from "next/image";
 import Link from "next/link";
 import { ArrowRight, BookOpen, ChevronRight, CodeXml, Image as ImageIcon, LayoutGrid, LogIn, Puzzle, UserRound, Zap } from "lucide-react";
 import { BrandName } from "@/components/brand-name";
+import { HomeFox } from "@/components/home-fox";
 import { HomeSearch } from "@/components/home-search";
 import { HomeShortcuts } from "@/components/home-shortcuts";
 
@@ -175,15 +176,7 @@ function HeroScene() {
       </picture>
       {/* 어두운 화면에서는 그림 아래의 흰 구름을 배경색으로 이어 준다. */}
       <span aria-hidden="true" className="absolute inset-0 hidden bg-linear-to-b from-brand-navy/30 from-40% via-brand-navy/85 via-75% to-background dark:block" />
-      <Image
-        src="/mascot/dowadream-fox-front-v2-0.png"
-        alt="도와드림 여우"
-        width={1440}
-        height={1440}
-        loading="eager"
-        sizes="(min-width: 600px) 360px, 240px"
-        className="absolute bottom-[30%] left-[59%] w-[53%] max-w-none -translate-x-1/2 min-[600px]:bottom-[37%] min-[600px]:left-[82.6%] min-[600px]:w-[18.6%]"
-      />
+      <HomeFox className="absolute bottom-[30%] left-[59%] w-[53%] max-w-none -translate-x-1/2 min-[600px]:bottom-[37%] min-[600px]:left-[82.6%] min-[600px]:w-[18.6%]" />
     </div>
   );
 }

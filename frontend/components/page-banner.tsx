@@ -5,6 +5,7 @@ const BANNER_ART = {
   titanic: { src: "/banners/titanic-captain-fox.webp", position: "object-[69%_50%] md:object-[83%_50%]", shade: false },
   seoul: { src: "/banners/seoul-cctv-police-fox.webp", position: "object-[78%_50%]", shade: true },
   persona: { src: "/banners/persona-fortune-fox.webp", position: "object-[79%_50%]", shade: true },
+  saju: { src: "/banners/saju-fortune-fox.webp", position: "object-[85%_50%]", shade: true },
 } as const;
 
 // art가 없으면 공통 배경 위에 fox 포즈를 올린다.
