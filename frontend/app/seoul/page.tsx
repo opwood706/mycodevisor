@@ -74,7 +74,7 @@ export default function SeoulPage() {
       <PageBanner
         title="서울 CCTV"
         description="내가 서울시장이라면 CCTV 1,000대를 어디에 배분할까?"
-        fox="guide"
+        art="seoul"
         badge="실습 프로젝트 02"
       />
       <main className="mx-auto max-w-5xl px-6 pt-5">

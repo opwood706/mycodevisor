@@ -1,9 +1,15 @@
 import Image from "next/image";
 
-// art는 여우까지 그려진 화면 전용 배너 그림이다. 없으면 공통 배경 위에 fox 포즈를 올린다.
+// 여우까지 그려진 화면 전용 배너 그림과, 좁은 화면에서 여우가 제목을 가리지 않게 맞춘 위치. shade는 제목 뒤를 어둡게 깐다.
+const BANNER_ART = {
+  titanic: { src: "/banners/titanic-captain-fox.webp", position: "object-[69%_50%] md:object-[83%_50%]", shade: false },
+  seoul: { src: "/banners/seoul-cctv-police-fox.webp", position: "object-[78%_50%]", shade: true },
+} as const;
+
+// art가 없으면 공통 배경 위에 fox 포즈를 올린다.
 type PageBannerProps = { title: string; description: string; badge?: string } & (
   | { fox: "guide" | "thinking" | "working"; art?: undefined }
-  | { art: string; fox?: undefined }
+  | { art: keyof typeof BANNER_ART; fox?: undefined }
 );
 
 // 서비스 화면 맨 위의 배너. 홈과 같은 배경을 쓰고, 여우가 배경의 바위 위에 서 있도록 둘을 한 상자에 담는다.
@@ -12,12 +18,12 @@ export function PageBanner({ title, description, fox, art, badge }: PageBannerPr
     <header className="relative h-60 overflow-hidden bg-brand-navy text-white min-[1440px]:h-[16.7vw]">
       {art ? (
         <Image
-          src={art}
+          src={BANNER_ART[art].src}
           alt=""
           fill
           loading="eager"
           sizes="(min-width: 1440px) 104vw, 1488px"
-          className="object-cover object-[69%_50%] md:object-[83%_50%] min-[880px]:object-right dark:brightness-75"
+          className={`object-cover ${BANNER_ART[art].position} min-[880px]:object-right dark:brightness-75`}
         />
       ) : (
         <div className="absolute top-[-34%] -right-44 aspect-[3/1] h-[200%] md:-right-16 xl:right-0">
@@ -32,6 +38,9 @@ export function PageBanner({ title, description, fox, art, badge }: PageBannerPr
             className="absolute bottom-[38%] left-[82.6%] w-[14.5%] max-w-none -translate-x-1/2"
           />
         </div>
+      )}
+      {art && BANNER_ART[art].shade && (
+        <div className="absolute inset-y-0 left-0 w-3/5 bg-linear-to-r from-brand-navy/90 via-brand-navy/75 to-transparent" />
       )}
       <div className="relative mx-auto flex h-full max-w-5xl flex-col items-start justify-center gap-2 px-6">
         {badge && <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-medium">{badge}</span>}
