@@ -106,7 +106,7 @@ export const BACK_WALL: Decal[] = [
   ...Array.from({ length: 9 }, (_, i) => PANEL.from + ((i + 1) * (PANEL.to - PANEL.from)) / 10).map((x) => wall(x - 0.015, x + 0.015, 0, ROOM.wallH - 0.05, WOOD_DARK)),
 ];
 
-export const SIGN: Banner = { plane: "y", at: 0, from: 4.35, to: 7.65, z1: 3.3, z2: 4.1, color: COLORS.banner, text: "다목적 회의실", textColor: "#26231f" };
+export const SIGN: Banner = { plane: "y", at: 0, from: 4.35, to: 7.65, z1: 3.3, z2: 4.1, color: COLORS.banner, text: "다목적 회의실", textColor: COLORS.bannerText };
 
 // 왼쪽 벽의 대형 스크린과 천장 레일에 매단 빔프로젝터
 export const SCREEN = { from: 2.2, to: 7.2, z1: 0.75, z2: 4.5 };

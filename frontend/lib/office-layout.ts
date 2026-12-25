@@ -3,7 +3,7 @@ import type { SpriteRole } from "@/lib/office-sprites";
 
 // 관리자 사무실 단일 레이아웃 데이터. 2D(SVG 아이소메트릭)와 3D(React Three Fiber) 뷰가 같은 데이터를 그린다.
 // 좌표: x는 오른쪽 벽(창문 벽)을 따라, y는 왼쪽 벽(배너 벽)을 따라, z는 높이. 바닥은 FLOOR_SIZE x FLOOR_SIZE칸이다.
-// 참조 이미지 "AI 전담팀" 사무실: 크림색 두 벽, 회색 카펫, 원목 책상 섬, 회색 메시 의자, 책장·화분·인형 선반, 블라인드 창.
+// 홈페이지와 같은 Blue Dream World 분위기: 하늘색 벽과 물결, 흰 책상, 파란 의자, 풍경 창, 여우 조형물과 피규어.
 
 export type TeamId = "ops" | "cctv" | "ml" | "content";
 export type Team = { id: TeamId; title: string; color: string };
@@ -28,8 +28,11 @@ export type Agent = {
 };
 
 // 벽면·가구 앞면에 붙는 사각형(창문, 화면, 책 등). plane "y"는 y=at 면, "x"는 x=at 면.
+// src: 색 대신 그림을 면에 꽉 채워 붙인다(창밖 풍경, 벽 물결).
 // back: 카메라 반대쪽(-y/-x)을 보는 면에 붙는다. 2D에서는 보이지 않아 그리지 않고, 3D에서만 그린다.
-export type Decal = { plane: "x" | "y"; at: number; from: number; to: number; z1: number; z2: number; color: string; glow?: boolean; back?: boolean };
+export type Decal = { plane: "x" | "y"; at: number; from: number; to: number; z1: number; z2: number; color: string; glow?: boolean; back?: boolean; src?: string };
+// 상자 위에 세우는 여우 그림. height는 레이아웃 z 높이, ratio는 그림의 가로/세로 비율이다.
+export type Figure = { src: string; height: number; ratio: number };
 // round: 원기둥(화분·인형·컵). 지름은 w를 쓴다. leafScale: 화분 잎 크기 배율.
 // walkable: 의자처럼 직원이 지나가도 되는 가구(길찾기에서 막지 않는다).
 export type Box = {
@@ -46,35 +49,41 @@ export type Box = {
   leafScale?: number;
   round?: boolean;
   walkable?: boolean;
+  figure?: Figure;
+  depth?: number; // 2D에서 그리는 순서(x + y). 긴 가구 위에 올린 물건이 가구에 가려지지 않게 정한다.
 };
 export type Patch = { x: number; y: number; w: number; d: number; color: string };
 export type Zone = { id: string; en: string; ko: string; label: Point3 };
 // 벽에 걸린 글자 현수막(2D는 기울인 SVG 글자, 3D는 캔버스 텍스처)
-export type Banner = Decal & { text: string; textColor: string };
+export type Banner = Decal & { text: string; textColor: string; mark?: boolean }; // mark: 글자 앞에 D 로고를 그린다
 
 export const FLOOR_SIZE = 16;
 export const DECK_Z = 1.1; // 2층 덱 높이(현재 배치에는 덱이 없지만 길찾기 기준값으로 남겨 둔다)
 export const SKY = "sky"; // 창밖 하늘: 2D는 그라데이션, 3D는 단색으로 그린다.
 
+// 홈페이지 브랜드 색(globals.css의 --color-brand-*)에 맞춘 사무실 색
 export const COLORS = {
-  outline: "#8f877b",
-  wall: "#f1eadf",
-  wallTrim: "#d8ccb8",
-  floor: "#c4c2bc",
-  carpetLine: "#a9a69f",
-  wood: "#e3c99c",
-  woodDark: "#c69c63",
-  deskLeg: "#ecebe8",
-  monitor: "#2b2f36",
+  outline: "#5b78b5",
+  wall: "#eef4ff",
+  wallTrim: "#a7c7ff",
+  floor: "#bfd2f6",
+  floorSide: "#7fa3ea",
+  carpetLine: "#94b1e8",
+  wood: "#fbfdff",
+  woodDark: "#2d4373",
+  door: "#557bfa",
+  deskLeg: "#8fb4ff",
+  monitor: "#17233f",
   screen: "#dbeafe",
-  keyboard: "#f4f4f5",
-  chair: "#9aa1aa",
-  chairDark: "#5f6670",
+  keyboard: "#e3ecff",
+  chair: "#6488fb",
+  chairDark: "#17233f",
   plant: "#4f9a5c",
-  pot: "#f5f5f4",
-  blind: "#f8f8f6",
-  blindShade: "#e2e1dd",
-  banner: "#f6edd8",
+  pot: "#ffffff",
+  frame: "#ffffff",
+  banner: "#17233f",
+  bannerLine: "#6ba4ff",
+  bannerText: "#ffffff",
 };
 
 export const TEAMS: Team[] = [
@@ -164,7 +173,8 @@ export const BANNER: Banner = {
   z2: 3.0,
   color: COLORS.banner,
   text: "AI 전담팀",
-  textColor: "#26231f",
+  mark: true,
+  textColor: COLORS.bannerText,
 };
 
 // 이 공간의 이름표(왼쪽 벽 앞쪽, 큰 화분 옆)
@@ -177,7 +187,7 @@ export const OFFICE_SIGN: Banner = {
   z2: 2.4,
   color: COLORS.banner,
   text: "제1 사무실",
-  textColor: "#26231f",
+  textColor: COLORS.bannerText,
 };
 
 export const STATUS_LABELS: Record<OfficeAgentStatus, string> = {
@@ -216,12 +226,12 @@ export const WANDER_SPOTS: { name: string; point: Point3 }[] = [
   { name: "책장 앞", point: { x: 4.7, y: 1.5, z: 0 } },
   { name: "창가 화분", point: { x: 7.6, y: 1.8, z: 0 } },
   { name: "창가 통로", point: { x: 10.2, y: 3.9, z: 0 } },
-  { name: "인형 선반", point: { x: 14.6, y: 6.2, z: 0 } },
+  { name: "여우 피규어 선반", point: { x: 14.6, y: 6.2, z: 0 } },
   { name: "배너 앞", point: { x: 3.2, y: 8.8, z: 0 } },
   { name: "섬 사이 통로", point: { x: 10.4, y: 8.4, z: 0 } },
-  { name: "곰인형 책상", point: { x: 2.2, y: 13.9, z: 0 } },
+  { name: "앉은 여우 책상", point: { x: 2.2, y: 13.9, z: 0 } },
   { name: "앞쪽 책상", point: { x: 12.4, y: 13.9, z: 0 } },
-  { name: "큰 화분", point: { x: 14.2, y: 12.0, z: 0 } },
+  { name: "여우 조형물", point: { x: 14.2, y: 12.0, z: 0 } },
 ];
 
 export function teamOf(id: TeamId): Team {
@@ -317,7 +327,7 @@ function keyboard(x: number, y: number, alongX = true): Box {
   return alongX ? { x, y, z: DESK_H, w: 0.62, d: 0.22, h: 0.04, color: COLORS.keyboard } : { x, y, z: DESK_H, w: 0.22, d: 0.62, h: 0.04, color: COLORS.keyboard };
 }
 
-// 회색 메시 의자: 다리 + 좌판 + 등받이. back은 등받이가 붙는 쪽.
+// 파란 의자: 다리 + 좌판 + 등받이. back은 등받이가 붙는 쪽.
 export function chair(x: number, y: number, back: "-x" | "+x" | "-y" | "+y"): Box[] {
   const base: Box = { x: x + 0.28, y: y + 0.28, w: 0.14, d: 0.14, h: 0.42, color: COLORS.chairDark, round: true, walkable: true };
   const seat: Box = { x, y, z: 0.42, w: 0.7, d: 0.7, h: 0.1, color: COLORS.chair, walkable: true };
@@ -341,10 +351,14 @@ function prop(x: number, y: number, w: number, h: number, color: string, round =
   return { x, y, z, w, d: w, h, color, round };
 }
 
-// 곰인형: 몸통 + 머리
-function teddy(x: number, y: number, z = DESK_H): Box[] {
-  return [prop(x, y, 0.36, 0.3, "#a8774a", true, z), prop(x + 0.05, y + 0.05, 0.26, 0.24, "#b9875a", true, z + 0.3)];
+// 여우 피규어: 낮은 받침 + 여우 그림
+function foxFigure(x: number, y: number, z: number, height: number, name: string, ratio: number, base: Pick<Box, "w" | "h" | "color">, depth?: number): Box {
+  return { x, y, z, d: base.w, round: true, depth, figure: { src: `/office/fox-${name}.webp`, height, ratio }, ...base };
 }
+const FIGURE_BASE = { w: 0.46, h: 0.08, color: "#ffffff" };
+
+// 바닥 가운데의 둥근 러그(D 로고). 바닥에 붙는 그림이라 길찾기와 상관없다.
+export const RUG = { x: 11.5, y: 11.95, radius: 1.5, src: "/office/rug.webp" };
 
 // ---- 공간 ----
 
@@ -357,23 +371,24 @@ export const WALLS: Box[] = [
 // 카펫은 단색 + 타일 줄눈(2D 뷰가 그린다). 러그 없음.
 export const PATCHES: Patch[] = [];
 
-// 블라인드 창: 창틀 + 가로 블라인드 살
+// 큰 창: 홈 화면의 Blue Dream World 풍경이 보인다.
 const WINDOW = { from: 8.0, to: 15.6, z1: 0.95, z2: 3.05 };
-const BLIND_SLATS: Decal[] = Array.from({ length: 14 }, (_, i) => {
-  const z1 = WINDOW.z1 + 0.08 + i * 0.14;
-  return { plane: "y" as const, at: 0.012, from: WINDOW.from + 0.08, to: WINDOW.to - 0.08, z1, z2: z1 + 0.09, color: i % 2 === 0 ? COLORS.blind : "#fbfbfa", glow: true };
-});
-
+const WINDOW_BAR = 0.05; // 창살 두께의 절반
 export const WALL_DECALS: Decal[] = [
   // 걸레받이
   { plane: "x", at: 0.005, from: 0, to: FLOOR_SIZE, z1: 0, z2: 0.16, color: COLORS.wallTrim },
   { plane: "y", at: 0.005, from: 0, to: FLOOR_SIZE, z1: 0, z2: 0.16, color: COLORS.wallTrim },
-  // 창틀과 블라인드
-  { plane: "y", at: 0.008, from: WINDOW.from, to: WINDOW.to, z1: WINDOW.z1, z2: WINDOW.z2, color: COLORS.blindShade },
-  ...BLIND_SLATS,
-  { plane: "y", at: 0.014, from: (WINDOW.from + WINDOW.to) / 2 - 0.04, to: (WINDOW.from + WINDOW.to) / 2 + 0.04, z1: WINDOW.z1, z2: WINDOW.z2, color: "#d4d2cc" },
+  // 벽 아래쪽 파란 물결(홈페이지 푸터와 같은 무늬)
+  { plane: "x", at: 0.006, from: 0, to: FLOOR_SIZE, z1: 0.16, z2: 1.35, color: COLORS.wallTrim, src: "/office/wall-wave.webp" },
+  // 창틀, 풍경, 창살
+  { plane: "y", at: 0.008, from: WINDOW.from - 0.1, to: WINDOW.to + 0.1, z1: WINDOW.z1 - 0.1, z2: WINDOW.z2 + 0.1, color: COLORS.frame },
+  { plane: "y", at: 0.012, from: WINDOW.from, to: WINDOW.to, z1: WINDOW.z1, z2: WINDOW.z2, color: COLORS.wallTrim, src: "/office/window-view.webp" },
+  ...[1, 2].map((i): Decal => {
+    const at = WINDOW.from + ((WINDOW.to - WINDOW.from) * i) / 3;
+    return { plane: "y", at: 0.014, from: at - WINDOW_BAR, to: at + WINDOW_BAR, z1: WINDOW.z1, z2: WINDOW.z2, color: COLORS.frame };
+  }),
   // 배너 뒤 그림자 띠
-  { plane: "x", at: 0.01, from: BANNER.from + 0.06, to: BANNER.to + 0.06, z1: BANNER.z1 - 0.06, z2: BANNER.z2 - 0.06, color: "#ddd3c2" },
+  { plane: "x", at: 0.01, from: BANNER.from + 0.06, to: BANNER.to + 0.06, z1: BANNER.z1 - 0.06, z2: BANNER.z2 - 0.06, color: COLORS.wallTrim },
 ];
 
 // 에이전트실 문(왼쪽 벽, 배너와 "제1 사무실" 이름표 사이. 원래 큰 화분이 있던 자리). 누르면 에이전트실로 들어간다.
@@ -388,7 +403,7 @@ export const AGENT_ROOM_DOOR: Box[] = [
     h: AGENT_DOOR.h,
     color: COLORS.woodDark,
     decals: [
-      { plane: "x", at: 0.1, from: AGENT_DOOR.y + 0.1, to: AGENT_DOOR.y + AGENT_DOOR.d - 0.1, z1: 0.04, z2: AGENT_DOOR.h - 0.1, color: COLORS.wood },
+      { plane: "x", at: 0.1, from: AGENT_DOOR.y + 0.1, to: AGENT_DOOR.y + AGENT_DOOR.d - 0.1, z1: 0.04, z2: AGENT_DOOR.h - 0.1, color: COLORS.door },
       { plane: "x", at: 0.1, from: AGENT_DOOR.y + 0.35, to: AGENT_DOOR.y + AGENT_DOOR.d - 0.35, z1: 1.3, z2: 2.0, color: "#c7d2fe", glow: true },
     ],
   },
@@ -403,7 +418,7 @@ export const AGENT_ROOM_DOOR_SIGN: Banner = {
   z2: 2.95,
   color: COLORS.banner,
   text: AGENT_ROOM_NAME,
-  textColor: "#26231f",
+  textColor: COLORS.bannerText,
 };
 
 // 다목적 회의실 문(뒤쪽 벽, 모서리와 책장 사이). 누르면 회의실로 들어간다. 두 뷰가 클릭을 직접 처리하므로 FURNITURE에 넣지 않는다.
@@ -417,7 +432,7 @@ export const MEETING_DOOR: Box[] = [
     h: DOOR.h,
     color: COLORS.woodDark,
     decals: [
-      { plane: "y", at: 0.1, from: DOOR.x + 0.1, to: DOOR.x + DOOR.w - 0.1, z1: 0.04, z2: DOOR.h - 0.1, color: COLORS.wood },
+      { plane: "y", at: 0.1, from: DOOR.x + 0.1, to: DOOR.x + DOOR.w - 0.1, z1: 0.04, z2: DOOR.h - 0.1, color: COLORS.door },
       { plane: "y", at: 0.1, from: DOOR.x + 0.35, to: DOOR.x + DOOR.w - 0.35, z1: 1.3, z2: 2.0, color: COLORS.screen, glow: true },
     ],
   },
@@ -435,14 +450,14 @@ export const MEETING_DOOR_SIGN: Banner = {
   z2: 2.95,
   color: COLORS.banner,
   text: MEETING_ROOM_NAME,
-  textColor: "#26231f",
+  textColor: COLORS.bannerText,
 };
 
 // 책장(뒤쪽 벽 가운데): 원목 틀 + 3단 책
 const SHELF = { x: 3.4, y: 0.05, w: 2.6, d: 0.7, h: 2.1 };
-const BOOK_COLORS = ["#e76f51", "#2a9d8f", "#e9c46a", "#457b9d", "#f4a261", "#8d99ae", "#c084fc", "#ef476f", "#06d6a0"];
+const BOOK_COLORS = ["#4267f5", "#a7c7ff", "#ffffff", "#6ba4ff", "#59d0ff", "#ffd166", "#8b7bff", "#e9f0ff", "#3f8cff"];
 const SHELF_DECALS: Decal[] = [0.12, 0.8, 1.45].flatMap((z, row) => [
-  { plane: "y" as const, at: SHELF.y + SHELF.d, from: SHELF.x + 0.08, to: SHELF.x + SHELF.w - 0.08, z1: z, z2: z + 0.58, color: "#a57f4c" },
+  { plane: "y" as const, at: SHELF.y + SHELF.d, from: SHELF.x + 0.08, to: SHELF.x + SHELF.w - 0.08, z1: z, z2: z + 0.58, color: "#1a2a50" },
   ...Array.from({ length: 9 }, (_, i) => {
     const from = SHELF.x + 0.16 + i * 0.25 + (row === 1 && i > 5 ? 0.12 : 0);
     const tall = 0.42 + ((i * 7 + row * 3) % 4) * 0.035;
@@ -450,8 +465,9 @@ const SHELF_DECALS: Decal[] = [0.12, 0.8, 1.45].flatMap((z, row) => [
   }).filter((_, i) => !(row === 1 && i === 6)),
 ]);
 
-// 오른쪽 벽 쪽 인형 선반
+// 오른쪽 벽 쪽 여우 피규어 선반
 const TOY_SHELF = { x: 15.15, y: 3.8, w: 0.8, d: 4.0, h: 0.9 };
+const SHELF_DEPTH = TOY_SHELF.x + TOY_SHELF.w / 2 + TOY_SHELF.y + TOY_SHELF.d / 2 + 0.1;
 
 const FURNITURE_ITEMS: Box[] = [
   // 책장과 책장 위 작은 화분, 옆 큰 나무 화분
@@ -509,20 +525,19 @@ const FURNITURE_ITEMS: Box[] = [
   // 오른쪽 줄: y 방향으로 긴 책상 2개
   ...[5.6, 8.6].flatMap((y) => [...desk(12.4, y, 1.0, 2.0, "y"), ...monitor(13.17, y + 0.55, "-x"), keyboard(12.53, y + 0.69, false), ...chair(11.4, y + 0.65, "-x")]),
 
-  // 인형 선반 + 인형들
-  { ...TOY_SHELF, color: COLORS.woodDark, decals: [{ plane: "x", at: TOY_SHELF.x + TOY_SHELF.w, from: TOY_SHELF.y + 0.1, to: TOY_SHELF.y + TOY_SHELF.d - 0.1, z1: 0.1, z2: 0.8, color: "#b48a55" }] },
-  prop(15.3, 4.0, 0.42, 0.42, "#facc15", true, TOY_SHELF.h),
-  prop(15.3, 4.8, 0.36, 0.5, "#f8fafc", true, TOY_SHELF.h),
-  prop(15.3, 5.5, 0.36, 0.5, "#f8fafc", true, TOY_SHELF.h),
-  prop(15.3, 6.2, 0.36, 0.5, "#f8fafc", true, TOY_SHELF.h),
-  plant(15.25, 7.0, TOY_SHELF.h, 0.55),
+  // 여우 피규어 선반
+  { ...TOY_SHELF, color: COLORS.woodDark, decals: [{ plane: "x", at: TOY_SHELF.x + TOY_SHELF.w, from: TOY_SHELF.y + 0.1, to: TOY_SHELF.y + TOY_SHELF.d - 0.1, z1: 0.1, z2: 0.8, color: COLORS.door }] },
+  plant(15.25, 3.9, TOY_SHELF.h, 0.55),
+  foxFigure(15.3, 4.9, TOY_SHELF.h, 1.15, "police", 0.77, FIGURE_BASE, SHELF_DEPTH),
+  foxFigure(15.3, 5.85, TOY_SHELF.h, 1.15, "captain", 0.67, FIGURE_BASE, SHELF_DEPTH + 0.1),
+  foxFigure(15.3, 6.8, TOY_SHELF.h, 1.05, "success", 0.77, FIGURE_BASE, SHELF_DEPTH + 0.2),
 
-  // 앞쪽 왼쪽: 초록 데스크 매트와 곰인형이 있는 책상
+  // 앞쪽 왼쪽: 남색 데스크 매트와 앉은 여우가 있는 책상
   ...desk(0.6, 14.6, 3.0, 1.0, "x"),
-  { x: 0.9, y: 14.75, z: DESK_H, w: 1.8, d: 0.7, h: 0.02, color: "#5f8f6a" },
+  { x: 0.9, y: 14.75, z: DESK_H, w: 1.8, d: 0.7, h: 0.02, color: COLORS.woodDark },
   ...monitor(2.75, 14.65, "+y"),
   keyboard(1.2, 15.05),
-  ...teddy(0.75, 15.05),
+  foxFigure(0.72, 14.9, DESK_H, 0.95, "sitting", 0.82, FIGURE_BASE, 17.3),
   prop(2.9, 15.2, 0.2, 0.26, "#f1f5f9"),
   ...chair(1.6, 13.55, "-y"),
 
@@ -534,12 +549,11 @@ const FURNITURE_ITEMS: Box[] = [
   prop(13.75, 14.85, 0.22, 0.28, "#fda4af"),
   ...chair(12.6, 13.55, "-y"),
 
-  // 큰 화분들(왼쪽 벽 화분 자리에는 에이전트실 문이 있다)
-  plant(14.8, 12.4, 0, 0.9),
+  // 파란 바위 위의 인사하는 여우(사무실의 상징)와 화분
+  foxFigure(14.1, 11.9, 0, 2.7, "greeting", 0.79, { w: 1.5, h: 0.4, color: "#2f62e6" }),
   plant(4.0, 14.8, 0, 0.7),
 ];
 
 // 화가 알고리즘: 뒤(x+y가 작은 쪽)부터, 같은 자리면 낮은 것부터 그린다.
-export const FURNITURE = [...FURNITURE_ITEMS].sort(
-  (a, b) => a.x + a.w / 2 + a.y + a.d / 2 - (b.x + b.w / 2 + b.y + b.d / 2) || (a.z ?? 0) - (b.z ?? 0),
-);
+const depthOf = (box: Box) => box.depth ?? box.x + box.w / 2 + box.y + box.d / 2;
+export const FURNITURE = [...FURNITURE_ITEMS].sort((a, b) => depthOf(a) - depthOf(b) || (a.z ?? 0) - (b.z ?? 0));

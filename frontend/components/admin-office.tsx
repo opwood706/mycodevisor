@@ -97,7 +97,7 @@ export function AdminOffice() {
   return (
     // 고정 헤더(76px) 아래를 화면 전체로 채운다. 좁은 화면에서는 HUD가 겹치지 않게 가로 스크롤한다.
     <div className="h-svh overflow-x-auto pt-[76px]">
-      <div className="relative h-full min-w-[1024px] overflow-hidden bg-[radial-gradient(ellipse_at_center,#f1f5f9,#fff_70%)]">
+      <div className="relative h-full min-w-[1024px] overflow-hidden bg-linear-to-b from-[#b9d3ff] via-brand-ice to-white">
         {viewMode === "2d" ? (
           <Office2D onEnterMeetingRoom={enterMeetingRoom} onEnterAgentRoom={enterAgentRoom} />
         ) : (

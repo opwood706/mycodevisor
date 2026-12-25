@@ -6,7 +6,7 @@ import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { canOpenPage, useAppStore } from "@/lib/app-store";
 import { Canvas, useFrame } from "@react-three/fiber";
-import { Environment, Lightformer, Line, OrbitControls, RoundedBox, useAnimations, useGLTF } from "@react-three/drei";
+import { Environment, Lightformer, Line, OrbitControls, RoundedBox, useAnimations, useGLTF, useTexture } from "@react-three/drei";
 import * as THREE from "three";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import {
@@ -20,6 +20,7 @@ import {
   MEETING_DOOR_SIGN,
   MEETING_ROOM_NAME,
   OFFICE_SIGN,
+  RUG,
   SKY,
   STATUS_COLORS,
   STATUS_LABELS,
@@ -34,8 +35,10 @@ import {
   type Banner,
   type Box,
   type Decal,
+  type Figure,
   type Point3,
 } from "@/lib/office-layout";
+import { D_MARK_PATH, D_MARK_WIDTH } from "@/lib/brand-mark";
 import type { OfficeAgentState } from "@/lib/office";
 import { memberOf, useOfficeStore } from "@/lib/office-store";
 import { getMotionSnapshot } from "@/lib/office-motion";
@@ -49,7 +52,7 @@ import { MODEL_ACTIONS, actionOfClip, useModelStore, type CharacterModelEntry, t
 
 // 레이아웃 z 1칸의 3D 높이
 export const HEIGHT_SCALE = 0.75;
-const SKY_3D = "#dfeaf3";
+const SKY_3D = "#dceaff";
 // 원근 카메라: 공유 카메라의 zoom 1일 때 목표점까지 거리, 그리고 참조 사진처럼 방 앞쪽 위에서 안쪽 모서리를 보는 방향
 const BASE_DISTANCE = 30;
 const VIEW_DIRECTION = new THREE.Vector3(0.62, 0.5, 0.95).normalize();
@@ -61,7 +64,16 @@ function toWorld(point: Point3): THREE.Vector3 {
 
 // ---- 공간 ----
 
-export function DecalMesh({ plane, at, from, to, z1, z2, color, glow, back, offset }: Decal & { offset: number }) {
+// 그림 한 장을 읽어 색이 바뀌지 않게 붙이는 재질. 조명·톤매핑을 받지 않아 홈페이지의 그림과 같은 색으로 보인다.
+function PictureMaterial({ src, cutout = false }: { src: string; cutout?: boolean }) {
+  const texture = useTexture(src, (map) => {
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.anisotropy = 8;
+  });
+  return <meshBasicMaterial map={texture} toneMapped={false} transparent alphaTest={cutout ? 0.35 : 0} side={cutout ? THREE.DoubleSide : THREE.FrontSide} />;
+}
+
+export function DecalMesh({ plane, at, from, to, z1, z2, color, glow, back, src, offset }: Decal & { offset: number }) {
   const width = to - from;
   const height = (z2 - z1) * HEIGHT_SCALE;
   const middle = ((z1 + z2) / 2) * HEIGHT_SCALE;
@@ -72,7 +84,28 @@ export function DecalMesh({ plane, at, from, to, z1, z2, color, glow, back, offs
   return (
     <mesh position={position} rotation={plane === "x" ? [0, Math.PI / 2 + turn, 0] : [0, turn, 0]}>
       <planeGeometry args={[width, height]} />
-      <meshStandardMaterial color={fill} emissive={glow ? fill : "#000"} emissiveIntensity={glow ? 0.55 : 0} roughness={0.6} />
+      {src ? (
+        <Suspense fallback={<meshStandardMaterial color={fill} />}>
+          <PictureMaterial src={src} />
+        </Suspense>
+      ) : (
+        <meshStandardMaterial color={fill} emissive={glow ? fill : "#000"} emissiveIntensity={glow ? 0.55 : 0} roughness={0.6} />
+      )}
+    </mesh>
+  );
+}
+
+// 세워 둔 여우 그림. 어느 쪽에서 보아도 정면이 보이도록 세로축으로만 카메라를 따라 돈다.
+function FigureMesh({ x, y, z, figure }: Point3 & { figure: Figure }) {
+  const ref = useRef<THREE.Mesh>(null);
+  const height = figure.height * HEIGHT_SCALE;
+  useFrame(({ camera }) => {
+    if (ref.current) ref.current.rotation.y = Math.atan2(camera.position.x - x, camera.position.z - y);
+  });
+  return (
+    <mesh ref={ref} position={[x, z * HEIGHT_SCALE + height / 2 - 0.02, y]} castShadow>
+      <planeGeometry args={[height * figure.ratio, height]} />
+      <PictureMaterial src={figure.src} cutout />
     </mesh>
   );
 }
@@ -86,7 +119,7 @@ const LEAF_BLOBS: [number, number, number, number][] = [
   [0, 1.08, 0.02, 0.24],
 ];
 
-export function BoxMesh({ x, y, z = 0, w, d, h, color, opacity = 1, decals = [], leaves = false, leafScale = 1, round = false }: Box) {
+export function BoxMesh({ x, y, z = 0, w, d, h, color, opacity = 1, decals = [], leaves = false, leafScale = 1, round = false, figure }: Box) {
   const transparent = opacity < 1;
   const height = h * HEIGHT_SCALE;
   const position: [number, number, number] = [x + w / 2, (z + h / 2) * HEIGHT_SCALE, y + d / 2];
@@ -113,6 +146,11 @@ export function BoxMesh({ x, y, z = 0, w, d, h, color, opacity = 1, decals = [],
       {decals.map((decal, index) => (
         <DecalMesh key={index} {...decal} offset={0.008 + index * 0.002} />
       ))}
+      {figure && (
+        <Suspense fallback={null}>
+          <FigureMesh x={x + w / 2} y={y + d / 2} z={z + h} figure={figure} />
+        </Suspense>
+      )}
       {leaves &&
         LEAF_BLOBS.map(([dx, dy, dz, r], index) => (
           <mesh
@@ -146,10 +184,10 @@ function useCarpetTexture() {
         const px = (hash - Math.floor(hash)) * size;
         const hash2 = Math.sin(i * 78.233) * 12543.123;
         const py = (hash2 - Math.floor(hash2)) * size;
-        context.fillStyle = i % 2 === 0 ? "rgba(255,255,255,0.08)" : "rgba(60,55,50,0.08)";
+        context.fillStyle = i % 2 === 0 ? "rgba(255,255,255,0.14)" : "rgba(45,67,115,0.07)";
         context.fillRect(px, py, 1.5, 1.5);
       }
-      context.strokeStyle = "rgba(90,85,78,0.22)";
+      context.strokeStyle = "rgba(66,103,245,0.28)";
       context.lineWidth = 2;
       context.strokeRect(0, 0, size, size);
     }
@@ -166,7 +204,7 @@ function useCarpetTexture() {
 }
 
 // 벽 현수막: 캔버스에 글자를 그려 텍스처로 붙인다(외부 폰트 파일 없이 시스템 한글 글꼴 사용).
-export function BannerMesh({ plane, at, from, to, z1, z2, color, text, textColor }: Banner) {
+export function BannerMesh({ plane, at, from, to, z1, z2, color, text, textColor, mark }: Banner) {
   const texture = useMemo(() => {
     const canvas = document.createElement("canvas");
     canvas.width = 1024;
@@ -175,19 +213,27 @@ export function BannerMesh({ plane, at, from, to, z1, z2, color, text, textColor
     if (context) {
       context.fillStyle = color;
       context.fillRect(0, 0, canvas.width, canvas.height);
-      context.strokeStyle = "#e4d6b8";
+      context.strokeStyle = COLORS.bannerLine;
       context.lineWidth = 6;
       context.strokeRect(14, 14, canvas.width - 28, canvas.height - 28);
       context.fillStyle = textColor;
       context.font = `800 ${Math.round(canvas.height * 0.62)}px 'Pretendard', 'Noto Sans KR', 'Malgun Gothic', sans-serif`;
       context.textAlign = "center";
       context.textBaseline = "middle";
-      context.fillText(text, canvas.width / 2, canvas.height * 0.54);
+      const shift = mark ? canvas.height * 0.36 : 0;
+      context.fillText(text, canvas.width / 2 + shift, canvas.height * 0.54);
+      if (mark) {
+        const scale = (canvas.height * 0.5) / 100;
+        const left = canvas.width / 2 + shift - context.measureText(text).width / 2 - canvas.height * 0.25 - D_MARK_WIDTH * scale;
+        context.setTransform(scale, 0, 0, scale, left, canvas.height * 0.25);
+        context.fillStyle = COLORS.bannerLine;
+        context.fill(new Path2D(D_MARK_PATH));
+      }
     }
     const result = new THREE.CanvasTexture(canvas);
     result.colorSpace = THREE.SRGBColorSpace;
     return result;
-  }, [color, from, text, textColor, to, z1, z2]);
+  }, [color, from, mark, text, textColor, to, z1, z2]);
   useEffect(() => () => texture.dispose(), [texture]);
   const width = to - from;
   const height = (z2 - z1) * HEIGHT_SCALE;
@@ -248,11 +294,17 @@ function OfficeModel() {
       ))}
       <mesh position={[FLOOR_SIZE / 2, -0.2, FLOOR_SIZE / 2]} receiveShadow>
         <boxGeometry args={[FLOOR_SIZE, 0.4, FLOOR_SIZE]} />
-        <meshStandardMaterial color="#d9d3c8" />
+        <meshStandardMaterial color={COLORS.floorSide} />
       </mesh>
       <mesh position={[FLOOR_SIZE / 2, 0.002, FLOOR_SIZE / 2]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
         <planeGeometry args={[FLOOR_SIZE, FLOOR_SIZE]} />
         <meshStandardMaterial map={carpet} roughness={0.95} />
+      </mesh>
+      <mesh position={[RUG.x, 0.012, RUG.y]} rotation={[-Math.PI / 2, 0, Math.PI / 4]}>
+        <circleGeometry args={[RUG.radius, 64]} />
+        <Suspense fallback={<meshStandardMaterial color={COLORS.banner} />}>
+          <PictureMaterial src={RUG.src} />
+        </Suspense>
       </mesh>
       {WALL_DECALS.map((decal, index) => (
         <DecalMesh key={index} {...decal} offset={0.01 + index * 0.002} />
@@ -1043,14 +1095,14 @@ function Lights() {
   }, []);
   return (
     <>
-      <hemisphereLight args={["#fff7ec", "#9d978c", 0.55]} />
+      <hemisphereLight args={["#f4f8ff", "#8ea6d6", 0.95]} />
       <primitive object={target} />
       {/* 앞쪽 위에서 비추는 주광: 책상·직원 그림자 */}
       <directionalLight
         position={[ROOM_CENTER.x + 10, 20, ROOM_CENTER.z + 14]}
         target={target}
-        intensity={1.5}
-        color="#fff3e2"
+        intensity={2.3}
+        color="#ffffff"
         castShadow
         shadow-mapSize={[2048, 2048]}
         shadow-camera-left={-14}
@@ -1065,10 +1117,10 @@ function Lights() {
       {/* 창가에서 들어오는 부드러운 낮빛 */}
       <pointLight position={[12, 2.4, 1.2]} intensity={10} distance={12} decay={1.6} color="#eaf4ff" />
       {/* 천장 조명·창문·벽 반사광을 흉내 낸 환경광(외부 HDR 파일 없이 라이트포머로 만든다) */}
-      <Environment resolution={256} environmentIntensity={0.55}>
-        <Lightformer form="rect" intensity={2.4} position={[8, 9, 8]} rotation={[Math.PI / 2, 0, 0]} scale={[14, 14, 1]} color="#fffaf2" />
+      <Environment resolution={256} environmentIntensity={0.85}>
+        <Lightformer form="rect" intensity={2.4} position={[8, 9, 8]} rotation={[Math.PI / 2, 0, 0]} scale={[14, 14, 1]} color="#ffffff" />
         <Lightformer form="rect" intensity={3.2} position={[12, 2.5, -3]} rotation={[0, 0, 0]} scale={[9, 3, 1]} color="#eef6ff" />
-        <Lightformer form="rect" intensity={1.2} position={[-4, 3, 8]} rotation={[0, Math.PI / 2, 0]} scale={[14, 4, 1]} color="#fff1dc" />
+        <Lightformer form="rect" intensity={1.2} position={[-4, 3, 8]} rotation={[0, Math.PI / 2, 0]} scale={[14, 4, 1]} color="#dbe8ff" />
         <Lightformer form="rect" intensity={0.8} position={[8, 3, 24]} rotation={[0, Math.PI, 0]} scale={[20, 6, 1]} color="#ffffff" />
       </Environment>
     </>
@@ -1095,7 +1147,6 @@ function Scene({
   const agentStates = useOfficeStore((state) => state.agentStates);
   return (
     <>
-      <color attach="background" args={["#ece6dc"]} />
       <Lights />
       <OfficeModel />
       <Door boxes={MEETING_DOOR} sign={MEETING_DOOR_SIGN} onEnter={onEnterMeetingRoom} />
@@ -1253,7 +1304,7 @@ export function Office3D({ onEnterMeetingRoom, onEnterAgentRoom }: { onEnterMeet
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const bubbleIds = [...new Set([bubbleOpen ? selectedAgentId : null, hoveredId].filter((id): id is string => id !== null))];
   return (
-    <div className="absolute inset-0" aria-label="관리자 사무실 3D 뷰 (드래그로 회전, 휠로 확대)">
+    <div className="absolute inset-0 bg-linear-to-b from-[#b9d3ff] via-brand-ice to-white" aria-label="관리자 사무실 3D 뷰 (드래그로 회전, 휠로 확대)">
       {/* 직원이 아닌 곳을 클릭하면(회전 드래그 제외) 말풍선을 닫는다. */}
       <Canvas shadows="soft" dpr={[1, 2]} camera={{ position: start.position, fov: 36, near: 0.1, far: 200 }} onPointerMissed={closeBubble}>
         <Scene registerAgent={registerAgent} projectOverlay={projectOverlay} onHover={setHoveredId} onEnterMeetingRoom={onEnterMeetingRoom} onEnterAgentRoom={onEnterAgentRoom} initialTarget={start.target} />

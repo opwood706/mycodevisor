@@ -18,6 +18,7 @@ import {
   MEETING_ROOM_NAME,
   OFFICE_SIGN,
   PATCHES,
+  RUG,
   SKY,
   STATUS_COLORS,
   STATUS_LABELS,
@@ -42,6 +43,7 @@ import {
   type Patch,
   type Point3,
 } from "@/lib/office-layout";
+import { D_MARK_PATH, D_MARK_WIDTH } from "@/lib/brand-mark";
 import type { OfficeAgentState } from "@/lib/office";
 import { memberOf, useOfficeStore, type OfficeCamera } from "@/lib/office-store";
 import {
@@ -91,7 +93,17 @@ function fillOf(color: string) {
 
 // ---- 정적 공간 (카메라가 바뀌어도 다시 그리지 않는다) ----
 
-export function DecalShape({ plane, at, from, to, z1, z2, color }: Decal) {
+// 벽면에 맞춰 기울인 좌표계: 방 안에서 볼 때 왼쪽 위가 원점이고 단위는 바닥 1칸·높이 1이다.
+function wallMatrix({ plane, at, from, to, z2 }: Decal) {
+  // 방 안에서 보면 x=at 벽은 y가 줄어드는 쪽으로, y=at 벽은 x가 늘어나는 쪽으로 읽는다.
+  const [ox, oy] = plane === "x" ? iso(at, to, z2) : iso(from, at, z2);
+  const [ux, uy] = plane === "x" ? [TILE_HALF_W, -TILE_HALF_H] : [TILE_HALF_W, TILE_HALF_H];
+  return `matrix(${ux} ${uy} 0 ${LIFT_PX} ${ox} ${oy})`;
+}
+
+export function DecalShape(decal: Decal) {
+  const { plane, at, from, to, z1, z2, color, src } = decal;
+  if (src) return <image href={src} transform={wallMatrix(decal)} width={to - from} height={z2 - z1} preserveAspectRatio="none" />;
   const corners: [number, number, number][] =
     plane === "y"
       ? [[from, at, z1], [to, at, z1], [to, at, z2], [from, at, z2]]
@@ -116,10 +128,11 @@ function IsoCylinder({ x, y, z = 0, w, h, color }: Box) {
 }
 
 function IsoBox(box: Box) {
-  const { x, y, z = 0, w, d, h, color, opacity = 1, decals = [], leaves = false, leafScale = 1, round = false } = box;
+  const { x, y, z = 0, w, d, h, color, opacity = 1, decals = [], leaves = false, leafScale = 1, round = false, figure } = box;
   const leftFace = points([[x, y + d, z], [x + w, y + d, z], [x + w, y + d, z + h], [x, y + d, z + h]]);
   const rightFace = points([[x + w, y, z], [x + w, y + d, z], [x + w, y + d, z + h], [x + w, y, z + h]]);
   const top = points([[x, y, z + h], [x + w, y, z + h], [x + w, y + d, z + h], [x, y + d, z + h]]);
+  const [figureX, figureY] = iso(x + w / 2, y + d / 2, z + h);
   const [leafX, leafY] = iso(x + w / 2, y + d / 2, z + h + 0.7 * leafScale);
   return (
     <g opacity={opacity}>
@@ -143,6 +156,15 @@ function IsoBox(box: Box) {
           <circle cx={-4} cy={-8} r={4} fill="#7cc08a" stroke="none" />
         </g>
       )}
+      {figure && (
+        <image
+          href={figure.src}
+          x={figureX - (figure.height * figure.ratio * LIFT_PX) / 2}
+          y={figureY - figure.height * LIFT_PX + 3}
+          width={figure.height * figure.ratio * LIFT_PX}
+          height={figure.height * LIFT_PX}
+        />
+      )}
     </g>
   );
 }
@@ -151,17 +173,21 @@ function IsoBox(box: Box) {
 export const FurnitureBox = memo(IsoBox);
 
 // 벽에 걸린 현수막: 벽면(x=at 또는 y=at)에 맞춰 기울인 사각형과 글자
-export function WallBanner({ plane, at, from, to, z1, z2, color, text, textColor }: Banner) {
+export function WallBanner(banner: Banner) {
+  const { from, to, z1, z2, color, text, textColor, mark } = banner;
   const width = to - from;
   const height = z2 - z1;
-  // 방 안에서 보면 x=at 벽은 y가 줄어드는 쪽으로, y=at 벽은 x가 늘어나는 쪽으로 글을 읽는다.
-  const [ox, oy] = plane === "x" ? iso(at, to, z2) : iso(from, at, z2);
-  const [ux, uy] = plane === "x" ? [TILE_HALF_W, -TILE_HALF_H] : [TILE_HALF_W, TILE_HALF_H];
+  // D 로고는 글자 높이에 맞춰 왼쪽에 두고, 글자는 그만큼 오른쪽으로 옮긴다.
+  const markScale = (height * 0.5) / 100;
+  const shift = mark ? height * 0.42 : 0;
   return (
-    <g transform={`matrix(${ux} ${uy} 0 ${LIFT_PX} ${ox} ${oy})`}>
+    <g transform={wallMatrix(banner)}>
       <rect x={0} y={0} width={width} height={height} rx={0.06} fill={color} stroke={COLORS.outline} strokeWidth={0.03} />
-      <rect x={0.12} y={0.1} width={width - 0.24} height={height - 0.2} fill="none" stroke="#e4d6b8" strokeWidth={0.03} />
-      <text x={width / 2} y={height * 0.74} textAnchor="middle" fontSize={height * 0.66} fontWeight={800} fill={textColor} style={{ fontFamily: "'Pretendard', 'Noto Sans KR', 'Malgun Gothic', sans-serif" }}>
+      <rect x={0.12} y={0.1} width={width - 0.24} height={height - 0.2} fill="none" stroke={COLORS.bannerLine} strokeWidth={0.03} />
+      {mark && (
+        <path d={D_MARK_PATH} fill={COLORS.bannerLine} transform={`translate(${width / 2 - height * 1.62 - (D_MARK_WIDTH * markScale) / 2} ${height * 0.25}) scale(${markScale})`} />
+      )}
+      <text x={width / 2 + shift} y={height * 0.74} textAnchor="middle" fontSize={height * 0.66} fontWeight={800} fill={textColor} style={{ fontFamily: "'Pretendard', 'Noto Sans KR', 'Malgun Gothic', sans-serif" }}>
         {text}
       </text>
     </g>
@@ -170,6 +196,21 @@ export function WallBanner({ plane, at, from, to, z1, z2, color, text, textColor
 
 function FloorPatch({ x, y, w, d, color }: Patch) {
   return <polygon points={points([[x, y, 0], [x + w, y, 0], [x + w, y + d, 0], [x, y + d, 0]])} fill={color} />;
+}
+
+// 바닥 러그: 글자 위쪽이 방 안쪽 모서리를 향하게 눕힌다.
+function FloorRug() {
+  const [cx, cy] = iso(RUG.x, RUG.y);
+  return (
+    <image
+      href={RUG.src}
+      x={-RUG.radius}
+      y={-RUG.radius}
+      width={RUG.radius * 2}
+      height={RUG.radius * 2}
+      transform={`matrix(${TILE_W * Math.SQRT1_2} 0 0 ${TILE_H * Math.SQRT1_2} ${cx} ${cy})`}
+    />
+  );
 }
 
 // 벽·바닥·벽 장식만 정적으로 그린다. 가구는 직원과 앞뒤를 맞춰 Office2D에서 섞어 그린다.
@@ -193,6 +234,7 @@ const OfficeScene = memo(function OfficeScene() {
           <polygon key={`y${i}`} points={points([[i, 0, 0], [i, FLOOR_SIZE, 0]])} />
         ))}
       </g>
+      <FloorRug />
       {WALL_DECALS.map((decal, index) => (
         <DecalShape key={index} {...decal} />
       ))}

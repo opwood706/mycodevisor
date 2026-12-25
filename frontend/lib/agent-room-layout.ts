@@ -87,7 +87,7 @@ export const BACK_WALL: Decal[] = [
   }),
 ];
 
-export const SIGN: Banner = { plane: "y", at: 0, from: 4.4, to: 7.6, z1: 3.4, z2: 4.1, color: COLORS.banner, text: AGENT_ROOM_NAME, textColor: "#26231f" };
+export const SIGN: Banner = { plane: "y", at: 0, from: 4.4, to: 7.6, z1: 3.4, z2: 4.1, color: COLORS.banner, text: AGENT_ROOM_NAME, textColor: COLORS.bannerText };
 
 // 왼쪽 벽 앞 서버 랙(불빛이 반짝이는 앞면)
 const RACKS = [1.0, 2.4];
