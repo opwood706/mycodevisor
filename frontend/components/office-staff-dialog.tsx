@@ -95,7 +95,7 @@ function StaffManager() {
 
   const disabled = !loaded || pending;
   const removed = AGENTS.filter((agent) => !agents.some((item) => item.id === agent.id));
-  const addedCount = agents.filter((agent) => !isBuiltIn(agent)).length;
+  const addedCount = agents.filter((agent) => !isBuiltIn(agent) && !agent.personal).length;
   const full = addedCount >= SPARE_SEATS.length;
 
   return (

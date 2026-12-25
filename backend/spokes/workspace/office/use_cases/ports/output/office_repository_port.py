@@ -31,8 +31,24 @@ class OfficeRepositoryPort(ABC):
         """Save a built-in staff member's name, replacing their previous one."""
 
     @abstractmethod
+    def list_member_agents(self) -> list[dict]:
+        """Staff that members made for themselves, oldest first: user_id, agent_id, name, role, sprite, room_id, seat_index."""
+
+    @abstractmethod
+    def insert_member_agent(self, values: dict) -> bool:
+        """Insert one. False if the account already has one or the desk is taken."""
+
+    @abstractmethod
+    def delete_member_agent(self, agent_id: str) -> bool:
+        """False if there is no such staff member."""
+
+    @abstractmethod
+    def update_member_agent(self, agent_id: str, values: dict) -> bool:
+        """False if there is no such staff member."""
+
+    @abstractmethod
     def list_rooms(self) -> list[dict]:
-        """Staff placed outside their own desk in 제1 사무실: agent_id, room_id, seat_index."""
+        """Staff placed outside their own desk: agent_id, room_id, seat_index."""
 
     @abstractmethod
     def save_room(self, values: dict) -> bool:
@@ -40,7 +56,7 @@ class OfficeRepositoryPort(ABC):
 
     @abstractmethod
     def delete_room(self, agent_id: str) -> None:
-        """Send the staff member back to their own desk in 제1 사무실, if they were elsewhere."""
+        """Send the staff member back to their own desk, if they were elsewhere."""
 
     @abstractmethod
     def list_members(self, in_meeting_since: datetime | None = None) -> list[dict]:
@@ -51,6 +67,18 @@ class OfficeRepositoryPort(ABC):
     def update_meeting(self, user_id: str, values: dict) -> dict | None:
         """Update when the account was last in the meeting room (meeting_seen_at, None: it left) and/or its seat
         (meeting_seat_id, None: standing). Returns its choice, or None if it has none."""
+
+    @abstractmethod
+    def list_online_ids(self, since: datetime) -> set[str]:
+        """user_id of every account seen in the office at or after this time."""
+
+    @abstractmethod
+    def save_presence(self, user_id: str, seen_at: datetime) -> None:
+        """Save when the account was last seen in the office."""
+
+    @abstractmethod
+    def delete_presence(self, user_id: str) -> None:
+        """The account left the office."""
 
     @abstractmethod
     def save_member(self, values: dict) -> bool:

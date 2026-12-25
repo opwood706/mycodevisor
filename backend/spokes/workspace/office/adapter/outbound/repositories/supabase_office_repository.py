@@ -9,8 +9,10 @@ from backend.spokes.workspace.office.use_cases.ports.output.office_repository_po
 STAFF_FIELDS = "agent_id,name,role,sprite,seat_index,is_removed"
 ROOM_FIELDS = "agent_id,room_id,seat_index"
 NAME_FIELDS = "agent_id,name"
+MEMBER_AGENT_FIELDS = "user_id,agent_id,name,role,sprite,room_id,seat_index"
 MEMBER_FIELDS = "user_id,agent_id,display_name"
 MEETING_FIELDS = f"{MEMBER_FIELDS},meeting_seat_id"
+CHECK_VIOLATION_CODE = "23514" # 표의 check 조건이 허용하지 않는 값일 때의 오류 코드
 MISSING_COLUMN_CODES = ("42703", "PGRST204") # 조회·저장할 컬럼이 표에 없을 때의 오류 코드
 
 
@@ -39,6 +41,21 @@ class SupabaseOfficeRepository(OfficeRepositoryPort):
         params = {"select": NAME_FIELDS, "on_conflict": "user_id,agent_id"} # 이미 바꾼 이름이 있으면 그 행을 바꾼다.
         self._request("POST", "office_agent_names", prefer="resolution=merge-duplicates", params=params, json=values)
 
+    def list_member_agents(self) -> list[dict]:
+        # office_member_agents.sql을 실행하기 전에도 나머지 직원은 보이게, 표가 없으면 아무도 만들지 않은 것으로 본다. 만들 때는 오류로 알린다.
+        params = {"select": MEMBER_AGENT_FIELDS, "order": "created_at.asc"}
+        return self._request("GET", "office_member_agents", is_optional=True, params=params) or []
+
+    def insert_member_agent(self, values: dict) -> bool:
+        return self._request("POST", "office_member_agents", params={"select": MEMBER_AGENT_FIELDS}, json=values) is not None
+
+    def delete_member_agent(self, agent_id: str) -> bool:
+        return bool(self._request("DELETE", "office_member_agents", params={"agent_id": f"eq.{agent_id}", "select": MEMBER_AGENT_FIELDS}))
+
+    def update_member_agent(self, agent_id: str, values: dict) -> bool:
+        params = {"agent_id": f"eq.{agent_id}", "select": MEMBER_AGENT_FIELDS}
+        return bool(self._request("PATCH", "office_member_agents", params=params, json=values))
+
     def list_rooms(self) -> list[dict]:
         return self._request("GET", "office_agent_rooms", params={"select": ROOM_FIELDS}) or []
 
@@ -62,6 +79,18 @@ class SupabaseOfficeRepository(OfficeRepositoryPort):
         rows = self._request("PATCH", "office_members", params=params, json=values)
         return rows[0] if rows else None
 
+    def list_online_ids(self, since: datetime) -> set[str]:
+        # office_presence.sql을 실행하기 전에도 직원 선택은 되게, 표가 없으면 아무도 이용하지 않는 것으로 본다. 저장할 때는 오류로 알린다.
+        params = {"select": "user_id", "seen_at": f"gte.{since.isoformat()}"}
+        return {row["user_id"] for row in self._request("GET", "office_presence", is_optional=True, params=params) or []}
+
+    def save_presence(self, user_id: str, seen_at: datetime) -> None:
+        params = {"select": "user_id", "on_conflict": "user_id"} # 이미 있던 계정이면 시각만 바꾼다.
+        self._request("POST", "office_presence", prefer="resolution=merge-duplicates", params=params, json={"user_id": user_id, "seen_at": seen_at.isoformat()})
+
+    def delete_presence(self, user_id: str) -> None:
+        self._request("DELETE", "office_presence", params={"user_id": f"eq.{user_id}", "select": "user_id"})
+
     def save_member(self, values: dict) -> bool:
         params = {"select": MEMBER_FIELDS, "on_conflict": "user_id"} # 이미 고른 계정이면 그 행을 바꾼다.
         return self._request("POST", "office_members", prefer="resolution=merge-duplicates", params=params, json=values) is not None
@@ -82,8 +111,8 @@ class SupabaseOfficeRepository(OfficeRepositoryPort):
         rows = self._request("GET", "users", params={"select": "name", "email": f"eq.{email}", "limit": "1"})
         return rows[0] if rows else None
 
-    def _request(self, method: str, table: str, prefer: str = "", **options) -> list[dict] | None:
-        """Return the affected rows, or None if a row with the same key already exists (409)."""
+    def _request(self, method: str, table: str, prefer: str = "", is_optional: bool = False, **options) -> list[dict] | None:
+        """Return the affected rows, or None if a row with the same key already exists (409) or an optional table is missing."""
         supabase_url = os.getenv("SUPABASE_URL", "").strip().rstrip("/")
         supabase_key = (os.getenv("SUPABASE_ANON_KEY") or os.getenv("SUPABASE_KEY") or "").strip()
         if not supabase_url or not supabase_key:
@@ -109,11 +138,15 @@ class SupabaseOfficeRepository(OfficeRepositoryPort):
         if response.status_code == 403:
             raise OfficeStaffError(500, f"Supabase에 {table} 테이블 권한이 설정되지 않았습니다.")
         if response.status_code == 404:
+            if is_optional:
+                return None
             raise OfficeStaffError(500, f"Supabase에 {table} 테이블이 없습니다. {table}.sql을 먼저 실행해 주세요.")
         if response.status_code == 409:
             return None
         if isinstance(payload, dict) and payload.get("code") in MISSING_COLUMN_CODES:
             raise OfficeStaffError(500, f"Supabase의 {table} 테이블에 새 컬럼이 없습니다. {table}.sql을 다시 실행해 주세요.")
+        if table == "office_agent_rooms" and isinstance(payload, dict) and payload.get("code") == CHECK_VIOLATION_CODE:
+            raise OfficeStaffError(500, "Supabase에서 층 이동이 아직 준비되지 않았습니다. office_agent_floors.sql을 먼저 실행해 주세요.")
         if not response.is_success or not isinstance(payload, list):
             print(f"[OFFICE] supabase_status={response.status_code}, response={payload}", flush=True)
             raise OfficeStaffError(502, "Supabase에서 직원 정보를 처리하지 못했습니다.")

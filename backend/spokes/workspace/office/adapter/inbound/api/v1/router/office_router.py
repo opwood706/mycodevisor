@@ -77,7 +77,7 @@ def rename_staff(agent_id: str, data: OfficeStaffNameInput, access_token: str | 
         raise HTTPException(status_code=error.status_code, detail=error.detail)
 
 
-@staff_admin_router.put("/staff/{agent_id}/room", response_model=OfficeStaffSchema) # 직원을 사무실 자기 자리·제2회의실·제1회의실 중 한 곳으로 옮김
+@staff_admin_router.put("/staff/{agent_id}/room", response_model=OfficeStaffSchema) # 직원을 제1사무실·제2사무실·제2회의실·제1회의실 중 한 곳으로 옮김
 def move_staff(agent_id: str, data: OfficeRoomInput, access_token: str | None = Cookie(default=None, alias=SESSION_COOKIE)):
     try:
         return OfficeStaffInteractors(SupabaseOfficeRepository(access_token)).move_agent(agent_id, data.room_id)

@@ -4,7 +4,7 @@ import type { SpriteRole } from "@/lib/office-sprites";
 // 관리자 사무실의 직원과 자리. 사무실 두 층의 모양은 public/office의 3D 파일이고, 층별 이름표·문·통로는 office-floors.ts에 있다.
 // 좌표: x는 오른쪽 벽(창문 벽)을 따라, y는 왼쪽 벽(배너 벽)을 따라, z는 높이. 바닥은 FLOOR_SIZE x FLOOR_SIZE칸이다.
 
-export type TeamId = "ops" | "cctv" | "ml" | "content" | "llm" | "manager";
+export type TeamId = "ops" | "ml" | "content" | "llm" | "manager";
 export type FloorId = "1f" | "2f";
 type Seat = { home: Point3; facing: "+x" | "-x" | "+y" | "-y" };
 export type Team = { id: TeamId; title: string; color: string };
@@ -26,7 +26,8 @@ export type Agent = {
   href?: string; // 말풍선의 "작업장 이동" 버튼이 여는 페이지(없으면 버튼도 없다)
   hair?: string; // 사람 직원 머리색(스프라이트 폴백용)
   glasses?: boolean;
-  room?: OfficeRoomId; // 직원이 있는 공간(없으면 제1 사무실 자기 자리)
+  personal?: boolean; // 사용자가 만든 내 직원
+  room?: OfficeRoomId; // 옮겨 간 공간(없으면 자기 층의 자기 자리)
   roomSeat?: number; // 에이전트실에서 앉은 자리(AGENT_ROOM_SEATS 번호)
 };
 
@@ -34,7 +35,6 @@ export const FLOOR_SIZE = 16;
 export const DECK_Z = 1.1; // 2층 덱 높이(현재 배치에는 덱이 없지만 길찾기 기준값으로 남겨 둔다)
 export const TEAMS: Team[] = [
   { id: "ops", title: "운영", color: "#d97706" },
-  { id: "cctv", title: "서울 CCTV", color: "#0284c7" },
   { id: "ml", title: "머신러닝", color: "#7c3aed" },
   { id: "content", title: "콘텐츠", color: "#db2777" },
   { id: "llm", title: "LLM 임원", color: "#2563eb" },
@@ -54,10 +54,7 @@ export const AGENTS: Agent[] = [
 
   // 1층 스태프
   { id: "mail", role: "잡화상인", desk: "메일관리자", greeting: "새로 들어온 분의 메일을 관리하고 있어요.", team: "ops", sprite: "secretary", ...seat(2.4, ISLAND_FRONT, "-y"), href: "/admin/mail", hair: "#2f3550" },
-  { id: "collector", role: "데이터 수집가", desk: "데이터 수집", greeting: "범죄·CCTV·인구 데이터를 모으고 있어요.", team: "cctv", sprite: "eng_qa", ...seat(9.45, CCTV_Y, "+y"), href: "/seoul", robot: true },
-  { id: "analyst", role: "데이터 분석가", desk: "범죄 상관관계", greeting: "구별 범죄와 CCTV의 관계를 살펴보는 중이에요.", team: "cctv", sprite: "marketing", ...seat(11.25, CCTV_Y, "+y"), href: "/seoul", hair: "#f08a7e" },
-  { id: "planner", role: "배분 설계자", desk: "배분 전략", greeting: "신규 CCTV를 어디에 둘지 계산하고 있어요.", team: "cctv", sprite: "eng_qa", ...seat(13.05, CCTV_Y, "+y"), href: "/seoul", robot: true },
-  { id: "cartographer", role: "지도 제작자", desk: "Folium 지도", greeting: "배분 결과를 지도에 그리고 있어요.", team: "cctv", sprite: "marketing", ...seat(14.85, CCTV_Y, "+y"), href: "/seoul", hair: "#f08a7e" },
+  { id: "seoul_manager", role: "서울 CCTV", desk: "CCTV 매니저", greeting: "데이터 수집부터 분석, 배분, 지도까지 서울 CCTV 업무를 총괄합니다.", team: "manager", sprite: "eng_qa", ...seat(11.25, CCTV_Y, "+y"), href: "/seoul", hair: "#2f3550" },
   { id: "engineer", role: "피처 엔지니어", desk: "피처작업", greeting: "올려 주신 데이터에서 쓸 만한 피처를 찾고 있어요.", team: "ml", sprite: "eng_qa", ...seat(4.95, ISLAND_BACK, "+y"), href: "/feature-work", hair: "#3b5bd6", glasses: true },
   { id: "modeler", role: "모델러", desk: "타이타닉", greeting: "승객 데이터로 생존 예측 모델을 다듬고 있어요.", team: "ml", sprite: "eng_qa", ...seat(7.15, ISLAND_BACK, "+y"), href: "/titanic", robot: true },
   { id: "persona", role: "페르소나 디자이너", desk: "페르소나", greeting: "새 캐릭터의 성격을 설계하고 있어요.", team: "content", sprite: "marketing", ...seat(12.15, 5.75, "+x"), href: "/persona", hair: "#f59e4b" },
@@ -87,11 +84,39 @@ export const SPARE_SEATS: Seat[] = [
   seat(7.15, ISLAND_FRONT, "-y"),
 ];
 
+// 다른 층에서 온 직원이 앉는 자리. 개수는 백엔드 office_staff_interactors.py의 FLOOR_SEAT_COUNTS와 같아야 한다.
+export const FLOOR_SEATS: Record<FloorId, Seat[]> = {
+  // 앞의 7자리는 추가한 직원과 함께 쓰고, 뒤의 3자리는 서울 CCTV 구역의 남는 책상이다(9.45는 이름표가 벽의 명패를 가려 마지막에 쓴다).
+  "1f": [...SPARE_SEATS, seat(13.05, CCTV_Y, "+y"), seat(14.85, CCTV_Y, "+y"), seat(9.45, CCTV_Y, "+y")],
+  // 주인 없는 책상 6자리 다음에 소파 5자리
+  "2f": [
+    seat(7.0, 2.4, "-y"),
+    seat(7.95, 14.4, "-y"),
+    seat(1.3, 3.95, "+x"),
+    seat(1.3, 2.0, "+x"),
+    seat(13.75, 8.35, "+y"),
+    seat(13.65, 12.95, "+y"),
+    seat(12.1, 2.75, "+x"),
+    seat(14.95, 2.6, "-x"),
+    seat(13.5, 4.3, "-y"),
+    seat(13.4, 1.45, "+y"),
+    seat(2.55, 14.3, "-y"),
+  ],
+};
+const FLOOR_ROOMS: Record<FloorId, OfficeRoomId> = { "1f": "office_1f", "2f": "office_2f" };
+
+// 사무실 층의 자리와 층. 회의실이거나 자리 번호가 없으면 undefined다.
+function floorSeat(room: OfficeRoomId, seatIndex: number | null): (Seat & { floor: FloorId }) | undefined {
+  const floor = (Object.keys(FLOOR_ROOMS) as FloorId[]).find((id) => FLOOR_ROOMS[id] === room);
+  return floor && seatIndex !== null ? { ...FLOOR_SEATS[floor][seatIndex], floor } : undefined;
+}
+
 // 지금 있는 직원: 빼지 않은 기본 직원 + 추가한 직원. 다른 공간으로 옮긴 직원은 room에 그 공간을 적는다.
 export function agentsOf(staff: OfficeStaff): Agent[] {
   const placed = (agent: Agent): Agent => {
     const place = staff.agent_rooms.find((item) => item.agent_id === agent.id);
-    return place ? { ...agent, room: place.room_id, roomSeat: place.seat_index ?? undefined } : agent;
+    if (!place) return agent;
+    return { ...agent, ...floorSeat(place.room_id, place.seat_index), room: place.room_id, roomSeat: place.seat_index ?? undefined };
   };
   const named = (agent: Agent): Agent => {
     const renamed = staff.renamed_agents.find((item) => item.agent_id === agent.id);
@@ -99,25 +124,28 @@ export function agentsOf(staff: OfficeStaff): Agent[] {
   };
   return [
     ...AGENTS.filter((agent) => !staff.removed_agent_ids.includes(agent.id)).map(named),
-    ...staff.added_agents.map(({ agent_id, name, role, sprite, seat_index }): Agent => ({
+    ...staff.added_agents.map(({ agent_id, name, role, sprite, room_id, seat_index, is_personal }): Agent => ({
       id: agent_id,
       name,
       role,
       greeting: `안녕하세요, ${role} ${name}입니다.`,
       team: "ops",
       sprite,
-      ...SPARE_SEATS[seat_index],
+      personal: is_personal,
+      ...(floorSeat(room_id, seat_index) ?? SPARE_SEATS[0]),
     })),
   ].map(placed);
 }
 
-// 이 공간에 있는 직원인지
-export const isInRoom = (agent: Agent, room: OfficeRoomId) => (agent.room ?? "office") === room;
+// 직원이 있는 공간. 옮기지 않은 직원은 자기 층의 사무실이다.
+export const roomOf = (agent: Agent): OfficeRoomId => agent.room ?? FLOOR_ROOMS[agent.floor ?? "1f"];
+export const isInRoom = (agent: Agent, room: OfficeRoomId) => roomOf(agent) === room;
+export const isInOffice = (agent: Agent) => Object.values(FLOOR_ROOMS).includes(roomOf(agent));
 
 // 이 층에 자리가 있는 직원 목록. 모든 층에 상주하는 직원은 그 층의 자리로 바꿔 준다.
 export const agentsOnFloor = (agents: Agent[], floor: FloorId): Agent[] =>
   agents
-    .filter((agent) => isInRoom(agent, "office") && (agent.seats !== undefined || (agent.floor ?? "1f") === floor))
+    .filter((agent) => isInOffice(agent) && (agent.seats !== undefined || (agent.floor ?? "1f") === floor))
     .map((agent) => (agent.seats ? { ...agent, ...agent.seats[floor], floor } : agent));
 
 // 이름표에 굵게 쓰는 글자와 그 옆 설명. 추가한 직원은 이름·역할, 기본 직원은 역할·담당 업무다.
@@ -126,7 +154,7 @@ export const agentDuty = (agent: Agent) => agent.desk ?? agent.role;
 
 // 스킬 트리: 업무가 이어지는 순서대로 에이전트를 잇는다.
 export const SKILL_TRACKS: { title: string; agentIds: string[] }[] = [
-  { title: "서울 CCTV", agentIds: ["collector", "analyst", "planner", "cartographer"] },
+  { title: "서울 CCTV", agentIds: ["seoul_manager"] },
   { title: "머신러닝", agentIds: ["engineer", "modeler"] },
 ];
 
@@ -200,7 +228,13 @@ export function cameraRect(camera: Point3 & { zoom: number }) {
 
 // ---- 공간 이름 ----
 
+export const FLOOR_NAMES: Record<FloorId, string> = { "1f": "제1사무실", "2f": "제2사무실" };
 export const MEETING_ROOM_NAME = "제1회의실"; // 관리자가 인증한 팀원
 export const AGENT_ROOM_NAME = "제2회의실"; // 모두가 쓰는 공간
 // 직원 위치 옮기기에서 고르는 공간
-export const ROOM_NAMES: Record<OfficeRoomId, string> = { office: "사무실", agent_room: AGENT_ROOM_NAME, meeting_room: MEETING_ROOM_NAME };
+export const ROOM_NAMES: Record<OfficeRoomId, string> = {
+  office_1f: `${FLOOR_NAMES["1f"]} : 1층`,
+  office_2f: `${FLOOR_NAMES["2f"]} : 2층`,
+  agent_room: AGENT_ROOM_NAME,
+  meeting_room: MEETING_ROOM_NAME,
+};

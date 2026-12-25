@@ -53,10 +53,7 @@ export const LOOKS: Record<SpriteRole, Look> = {
 // 기본 직원마다 다른 차림
 const AGENT_LOOKS: Record<string, Look> = {
   mail: { ...LOOKS.eng_qa, hair: "#3f69bd", torso: "#7e9cc6", sleeve: "#7e9cc6" },
-  collector: { ...LOOKS.eng_qa, hairStyle: "short", torso: "#4f78b8", sleeve: "#4f78b8", headset: true, glasses: false },
-  analyst: LOOKS.marketing,
-  planner: { ...LOOKS.eng_qa, glasses: false, torso: "#e8edf6", sleeve: "#e8edf6", collar: "#7fa6dd" },
-  cartographer: { ...LOOKS.marketing, hair: "#5d3f33", hairStyle: "bob", torso: "#8fbfa3", sleeve: "#8fbfa3", headband: undefined },
+  seoul_manager: { ...suit("#2f3550", "short", "#4f78b8", "#345a94", "#ffffff"), headset: true },
   engineer: LOOKS.eng_qa,
   modeler: { ...LOOKS.marketing, hair: "#f0a095", torso: "#efe3cc", sleeve: "#efe3cc", headband: "#ffffff" },
   persona: { ...LOOKS.marketing, hair: "#d98d58", hairStyle: "long", torso: "#f0a9b8", sleeve: "#f0a9b8", collar: "#ffffff", bottom: "#5d6b8f", headband: undefined },

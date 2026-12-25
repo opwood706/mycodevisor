@@ -4,11 +4,13 @@ import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { useAppStore } from "@/lib/app-store";
 import { clearMyAgent, fetchMembers, fetchStaff, selectMyAgent, type OfficeMembers } from "@/lib/office";
-import { agentDuty, agentTitle } from "@/lib/office-layout";
+import { AGENTS, agentDuty, agentTitle } from "@/lib/office-layout";
 import { memberOf, useOfficeStore } from "@/lib/office-store";
 
 // 직원 선택 창: 사무실 직원 한 명을 내 직원으로 고른다. 다른 사람이 고른 직원은 고를 수 없다.
+// 관리자가 아니면 직원 관리에서 추가한 직원만 보인다(백엔드도 기본 직원 선택을 막는다).
 // 백엔드가 성공으로 답한 뒤에만 사무실에 반영한다.
 export function OfficeMemberDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   return (
@@ -32,6 +34,8 @@ export function OfficeMemberDialog({ open, onClose }: { open: boolean; onClose: 
 function MemberPicker() {
   const agents = useOfficeStore((state) => state.agents);
   const members = useOfficeStore((state) => state.members);
+  const personalAgentId = useOfficeStore((state) => state.personalAgentId);
+  const isAdmin = useAppStore((state) => state.isAdmin);
   const applyStaff = useOfficeStore((state) => state.applyStaff);
   const applyMembers = useOfficeStore((state) => state.applyMembers);
   const [loaded, setLoaded] = useState(false);
@@ -69,6 +73,9 @@ function MemberPicker() {
   }
 
   const disabled = !loaded || pending;
+  // 전에 고른 기본 직원은 선택을 해제할 수 있게 본인에게만 남겨 둔다.
+  // 다른 사람이 만든 직원은 누구에게도 보이지 않는다.
+  const choices = agents.filter((agent) => agent.personal ? agent.id === personalAgentId : isAdmin || !AGENTS.some(({ id }) => id === agent.id) || memberOf(members, agent.id)?.is_me);
   return (
     <>
       {error && (
@@ -76,8 +83,9 @@ function MemberPicker() {
           {error}
         </p>
       )}
+      {loaded && choices.length === 0 && <p className="mt-3 text-sm text-muted-foreground">선택할 수 있는 직원이 없습니다. 관리자에게 직원 추가를 요청해 주세요.</p>}
       <ul className="mt-3 divide-y">
-        {agents.map((agent) => {
+        {choices.map((agent) => {
           const member = memberOf(members, agent.id);
           return (
             <li key={agent.id} className="flex items-center justify-between gap-2 py-1.5 text-sm">

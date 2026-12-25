@@ -42,22 +42,25 @@ class OfficeStaffInput(BaseModel):
     sprite: OfficeSprite
 
 
+# 직원이 있는 공간. 프론트엔드 lib/office.ts의 OfficeRoomId와 같아야 한다.
+OfficeRoomId = Literal["office_1f", "office_2f", "agent_room", "meeting_room"]
+
+
 class OfficeAddedAgent(BaseModel):
-    """One staff member the admin added. seat_index is the empty desk they sit at."""
+    """One staff member the admin added, or one a member made for themselves (is_personal).
+    room_id and seat_index are the floor and the desk that are their own."""
 
     agent_id: str
     name: str
     role: str
     sprite: OfficeSprite
+    room_id: OfficeRoomId
     seat_index: int
-
-
-# 직원이 있는 공간. 프론트엔드 lib/office.ts의 OfficeRoomId와 같아야 한다.
-OfficeRoomId = Literal["office", "agent_room", "meeting_room"]
+    is_personal: bool
 
 
 class OfficeAgentRoom(BaseModel):
-    """A staff member placed outside their own desk in 제1 사무실. seat_index is their desk in the agent room."""
+    """A staff member placed outside their own desk. seat_index is their seat in that room (None in the meeting room)."""
 
     agent_id: str
     room_id: OfficeRoomId
@@ -85,7 +88,7 @@ class OfficeRenamedAgent(BaseModel):
 
 class OfficeStaffSchema(BaseModel):
     """Response of every /office/staff API: added staff, removed built-in staff, and staff placed in other rooms
-    (staff not listed in agent_rooms are at their own desk in 제1 사무실)."""
+    (staff not listed in agent_rooms are at their own desk)."""
 
     added_agents: list[OfficeAddedAgent]
     removed_agent_ids: list[str]
@@ -111,17 +114,28 @@ class MeetingSeatInput(BaseModel):
 
 class OfficeMember(BaseModel):
     """One account's chosen staff member. is_me marks the signed-in account.
+    is_online: the account is signed in and has the office open right now.
     meeting_seat_id is the chair they sit on in the meeting room (only set by the /office/meeting APIs)."""
 
     agent_id: str
     display_name: str
     is_me: bool
+    is_online: bool
     meeting_seat_id: Optional[str] = None
 
 
 class OfficeMembersSchema(BaseModel):
     """Response of every /office/members API, and of the /office/meeting APIs (only members in the meeting room)."""
 
+    members: list[OfficeMember]
+
+
+class OfficePersonalAgentSchema(BaseModel):
+    """Response of every /office/members/me/agent API and POST /office/presence: the staff member this account made (None: not yet),
+    with the updated staff and member lists."""
+
+    personal_agent_id: Optional[str]
+    staff: OfficeStaffSchema
     members: list[OfficeMember]
 
 

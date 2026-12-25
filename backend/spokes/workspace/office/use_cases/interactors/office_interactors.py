@@ -25,22 +25,10 @@ AGENT_SCRIPTS: dict[str, list[tuple[str, str, Optional[str]]]] = {
         ("working", "문의 메일 분류", None),
         ("idle", "대기 중", None),
     ],
-    "collector": [
+    "seoul_manager": [
         ("working", "범죄·CCTV·인구 데이터 수집", None),
-        ("connected", "수집 데이터를 상관관계 분석으로 전달", "analyst"),
-        ("idle", "대기 중", None),
-    ],
-    "analyst": [
         ("working", "구별 범죄와 CCTV 관계 분석", None),
-        ("connected", "상관관계 결과를 배분 전략으로 전달", "planner"),
-        ("idle", "대기 중", None),
-    ],
-    "planner": [
         ("working", "신규 CCTV 배분 계산", None),
-        ("connected", "배분 결과를 지도 제작으로 전달", "cartographer"),
-        ("idle", "대기 중", None),
-    ],
-    "cartographer": [
         ("working", "Folium 지도 렌더링", None),
         ("mail", "지도 결과를 메일로 공유", None),
         ("idle", "대기 중", None),

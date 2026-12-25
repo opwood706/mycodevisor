@@ -10,7 +10,7 @@ import { Line, OrbitControls } from "@react-three/drei";
 import * as THREE from "three";
 import { BakedRoom, BlobShadow, CLICK_SLOP, CharacterLights, usePointerCursor } from "@/components/baked-room";
 import { CharacterModel, HIP_Y, lookOf, type Rig, type SetPart } from "@/components/office-character";
-import { FLOORS, type DoorId, type FloorLabel, type OfficeDoor } from "@/lib/office-floors";
+import { FLOORS, type DoorId, type FloorLabel, type OfficeDoor, type WallSign } from "@/lib/office-floors";
 import {
   FLOOR_SIZE,
   MEETING_ROOM_NAME,
@@ -71,6 +71,50 @@ function Door({ door, onEnter }: { door: OfficeDoor; onEnter: () => void }) {
       <boxGeometry args={[w, h, d]} />
       <meshBasicMaterial colorWrite={false} depthWrite={false} />
     </mesh>
+  );
+}
+
+// 벽에 거는 명패: 은색 테두리 안에 남색 판과 글자. 글자는 캔버스에 한 번 그려 붙인다.
+const SIGN_FRAME = 0.04;
+function drawSign({ title, sub, width, height }: WallSign): THREE.CanvasTexture {
+  const canvas = document.createElement("canvas");
+  canvas.width = 1024;
+  canvas.height = Math.round((canvas.width * height) / width);
+  const context = canvas.getContext("2d");
+  if (context) {
+    const [w, h] = [canvas.width, canvas.height];
+    const font = "'Pretendard', 'Noto Sans KR', 'Malgun Gothic', sans-serif";
+    context.fillStyle = "#1c3166";
+    context.fillRect(0, 0, w, h);
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    context.fillStyle = "#ffffff";
+    context.font = `800 ${h * 0.44}px ${font}`;
+    context.fillText(title, w / 2, h * 0.36, w * 0.9);
+    context.fillStyle = "#7fe3ff";
+    context.font = `700 ${h * 0.21}px ${font}`;
+    context.fillText(sub, w / 2, h * 0.77, w * 0.9);
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 8;
+  return texture;
+}
+
+function NamePlate({ sign }: { sign: WallSign }) {
+  const texture = useMemo(() => drawSign(sign), [sign]);
+  useEffect(() => () => texture.dispose(), [texture]);
+  return (
+    <group position={[sign.at.x, sign.at.z, sign.at.y]}>
+      <mesh position={[0, 0, 0.03]}>
+        <boxGeometry args={[sign.width + SIGN_FRAME * 2, sign.height + SIGN_FRAME * 2, 0.06]} />
+        <meshBasicMaterial color="#9fb2d6" toneMapped={false} />
+      </mesh>
+      <mesh position={[0, 0, 0.065]}>
+        <planeGeometry args={[sign.width, sign.height]} />
+        <meshBasicMaterial map={texture} toneMapped={false} />
+      </mesh>
+    </group>
   );
 }
 
@@ -416,6 +460,7 @@ function Scene({
       <Suspense fallback={null}>
         <BakedRoom key={floor.id} model={floor.model} lightMap={floor.lightMap} figures={floor.figures} />
       </Suspense>
+      {floor.sign && <NamePlate sign={floor.sign} />}
       {floor.doors.map((door) => (
         <Door key={`${floor.id}-${door.id}`} door={door} onEnter={() => onEnter(door.id)} />
       ))}
@@ -467,17 +512,21 @@ function anchorRef(anchorsRef: AnchorsRef, key: string) {
   };
 }
 
-// 영상 속 AI 오피스처럼 머리 위에 항상 떠 있는 작은 이름표(역할 · 상태). 고른 계정이 있으면 계정 이름 · 직원 이름이다.
+// 영상 속 AI 오피스처럼 머리 위에 항상 떠 있는 작은 이름표(역할 · 상태). 고른 계정이 있으면 계정 이름 · 직원 이름이고,
+// 점은 업무 상태 대신 그 사람이 지금 사무실을 이용 중인지(초록불) 알려 준다.
+const ONLINE_COLOR = "#22c55e";
 function AgentTag({ agent, anchorsRef }: { agent: Agent; anchorsRef: AnchorsRef }) {
   const state = useOfficeStore((store) => store.agentStates[agent.id]);
   const member = useOfficeStore((store) => memberOf(store.members, agent.id));
-  const color = state ? STATUS_COLORS[state.status] : STATUS_COLORS.idle;
+  const online = member?.is_online ?? false;
+  const color = online ? ONLINE_COLOR : state && !member ? STATUS_COLORS[state.status] : STATUS_COLORS.idle;
   return (
     <div ref={anchorRef(anchorsRef, `tag:${agent.id}`)} className="absolute top-0 left-0" style={HIDDEN_STYLE}>
       <span className="flex -translate-x-1/2 -translate-y-full items-center gap-1 rounded-full border border-white/70 bg-white/85 px-2 py-0.5 text-[10px] font-semibold whitespace-nowrap text-slate-700 shadow-sm backdrop-blur-sm">
-        <span className="size-1.5 rounded-full" style={{ backgroundColor: color }} aria-hidden="true" />
+        <span className={online ? "size-2 rounded-full" : "size-1.5 rounded-full"} style={{ backgroundColor: color, boxShadow: online ? `0 0 5px ${ONLINE_COLOR}` : undefined }} aria-hidden="true" />
         {member ? <span className={member.is_me ? "text-sky-700" : ""}>{member.display_name}</span> : agentTitle(agent)}
         <span className="font-normal text-slate-500">· {member ? agentTitle(agent) : state ? STATUS_LABELS[state.status] : agentDuty(agent)}</span>
+        {online && <span className="text-emerald-700">· 이용 중</span>}
       </span>
     </div>
   );

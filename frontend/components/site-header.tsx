@@ -10,8 +10,9 @@ import { BrandName } from "@/components/brand-name";
 import { Button } from "@/components/ui/button";
 import { API_BASE_URL } from "@/lib/api";
 import logo from "@/public/brand-logo.png";
-import { useAppStore } from "@/lib/app-store";
+import { officePath, useAppStore } from "@/lib/app-store";
 import { CHAT_READY } from "@/lib/chat-status";
+import { leaveOffice } from "@/lib/office";
 
 // 넓은 화면에서만 보인다. 좁은 화면에서는 같은 메뉴를 앱 런처로 연다.
 const NAV_ITEMS = [
@@ -34,6 +35,7 @@ function toggleTheme() {
 export function SiteHeader() {
   const pathname = usePathname();
   const router = useRouter();
+  const isAdmin = useAppStore((state) => state.isAdmin);
   const loggedIn = useAppStore((state) => state.loggedIn);
   const login = useAppStore((state) => state.login);
   const logout = useAppStore((state) => state.logout);
@@ -58,6 +60,8 @@ export function SiteHeader() {
 
   async function handleLogout() {
     setLogoutError(null);
+    // 로그아웃하면 권한이 없어 보낼 수 없으므로, 사무실 이용 표시를 먼저 끈다.
+    if (pathname === officePath(isAdmin)) await leaveOffice();
     try {
       const response = await fetch(`${API_BASE_URL}/logout`, {
         method: "POST",

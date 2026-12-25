@@ -13,6 +13,11 @@ MEMBER_APIS = [
     ("GET", "/office/members", None),
     ("PUT", "/office/members/me", {"agent_id": AGENT}),
     ("DELETE", "/office/members/me", None),
+    ("GET", "/office/members/me/agent", None),
+    ("POST", "/office/members/me/agent", STAFF),
+    ("DELETE", "/office/members/me/agent", None),
+    ("POST", "/office/presence", None),
+    ("DELETE", "/office/presence", None),
     ("POST", "/office/meeting", None),
     ("DELETE", "/office/meeting", None),
     ("PUT", "/office/meeting/seat", {"meeting_seat_id": "head"}),
@@ -25,7 +30,7 @@ ADMIN_APIS = [
     ("DELETE", f"/office/staff/{AGENT}", None),
     ("POST", f"/office/staff/{AGENT}/restore", None),
     ("PUT", f"/office/staff/{AGENT}/name", {"name": "새 이름"}),
-    ("PUT", f"/office/staff/{AGENT}/room", {"room_id": "office"}),
+    ("PUT", f"/office/staff/{AGENT}/room", {"room_id": "office_1f"}),
     ("GET", "/office/meeting/approvals", None),
     ("PUT", f"/office/meeting/approvals/{AGENT}", {"is_approved": True}),
     ("POST", "/send-email", MAIL),
@@ -73,7 +78,7 @@ def test_public_api_stays_public(client, path):
 def test_api_paths_are_unchanged(client):
     """화면이 쓰는 API 주소가 사라지지 않았는지 확인한다."""
     paths = client.get("/openapi.json").json()["paths"]
-    assert len(paths) == 45
+    assert len(paths) == 47
     assert {
         "/login", "/logout", "/session", "/login/google/start", "/login/google", "/auth/google/callback",
         "/signup/code", "/signup/verify", "/signup/password", "/shortcuts", "/shortcuts/{shortcut_id}",

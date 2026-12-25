@@ -3,7 +3,13 @@ from collections.abc import Callable
 from fastapi import APIRouter, Cookie, Depends, HTTPException
 
 from backend.shared.auth.domain.constants.auth_constants import SESSION_COOKIE
-from backend.spokes.workspace.office.adapter.inbound.api.v1.schema.office_schema import MeetingSeatInput, OfficeMemberInput, OfficeMembersSchema
+from backend.spokes.workspace.office.adapter.inbound.api.v1.schema.office_schema import (
+    MeetingSeatInput,
+    OfficeMemberInput,
+    OfficeMembersSchema,
+    OfficePersonalAgentSchema,
+    OfficeStaffInput,
+)
 from backend.spokes.workspace.office.adapter.outbound.repositories.supabase_office_repository import SupabaseOfficeRepository
 from backend.spokes.workspace.office.domain.entities.office_staff_error import OfficeStaffError
 from backend.spokes.workspace.office.use_cases.interactors.office_member_interactors import OfficeMemberInteractors
@@ -36,6 +42,41 @@ def create_office_member_router(require_member: Callable[..., dict]) -> APIRoute
     def clear_agent(members: OfficeMemberInteractors = Depends(member_interactors)):
         try:
             return members.clear_agent()
+        except OfficeStaffError as error:
+            raise HTTPException(status_code=error.status_code, detail=error.detail)
+
+    @router.get("/members/me/agent", response_model=OfficePersonalAgentSchema)  # 내가 만든 직원과 전체 직원·선택 현황
+    def get_personal_agent(members: OfficeMemberInteractors = Depends(member_interactors)):
+        try:
+            return members.get_personal_agent()
+        except OfficeStaffError as error:
+            raise HTTPException(status_code=error.status_code, detail=error.detail)
+
+    @router.post("/members/me/agent", response_model=OfficePersonalAgentSchema, status_code=201)  # 내 직원을 만듦(계정당 한 명)
+    def create_personal_agent(data: OfficeStaffInput, members: OfficeMemberInteractors = Depends(member_interactors)):
+        try:
+            return members.create_personal_agent(data.name, data.role, data.sprite)
+        except OfficeStaffError as error:
+            raise HTTPException(status_code=error.status_code, detail=error.detail)
+
+    @router.delete("/members/me/agent", response_model=OfficePersonalAgentSchema)  # 내가 만든 직원을 삭제함
+    def delete_personal_agent(members: OfficeMemberInteractors = Depends(member_interactors)):
+        try:
+            return members.delete_personal_agent()
+        except OfficeStaffError as error:
+            raise HTTPException(status_code=error.status_code, detail=error.detail)
+
+    @router.post("/presence", response_model=OfficePersonalAgentSchema)  # 사무실을 이용 중이라고 알리고 최신 직원·선택 현황을 받음
+    def enter_office(members: OfficeMemberInteractors = Depends(member_interactors)):
+        try:
+            return members.enter_office()
+        except OfficeStaffError as error:
+            raise HTTPException(status_code=error.status_code, detail=error.detail)
+
+    @router.delete("/presence", status_code=204)  # 사무실 화면에서 나감
+    def leave_office(members: OfficeMemberInteractors = Depends(member_interactors)):
+        try:
+            members.leave_office()
         except OfficeStaffError as error:
             raise HTTPException(status_code=error.status_code, detail=error.detail)
 

@@ -18,18 +18,22 @@ export type OfficeSnapshot = { agents: OfficeAgentState[] };
 
 // 백엔드 OfficeStaffInput, OfficeAddedAgent, OfficeStaffSchema와 필드명이 같아야 한다.
 export type OfficeStaffInput = { name: string; role: string; sprite: SpriteRole };
-export type OfficeAddedAgent = OfficeStaffInput & { agent_id: string; seat_index: number };
-// 백엔드 OfficeRoomId, OfficeAgentRoom과 필드명이 같아야 한다. agent_rooms에 없는 직원은 제1 사무실 자기 자리에 있다.
-export type OfficeRoomId = "office" | "agent_room" | "meeting_room";
+// room_id, seat_index: 자기 책상이 있는 층과 자리. is_personal: 사용자가 만든 내 직원
+export type OfficeAddedAgent = OfficeStaffInput & { agent_id: string; room_id: OfficeRoomId; seat_index: number; is_personal: boolean };
+// 백엔드 OfficeRoomId, OfficeAgentRoom과 필드명이 같아야 한다. agent_rooms에 없는 직원은 자기 층의 자기 자리에 있다.
+export type OfficeRoomId = "office_1f" | "office_2f" | "agent_room" | "meeting_room";
 export type OfficeAgentRoom = { agent_id: string; room_id: OfficeRoomId; seat_index: number | null };
 // 백엔드 OfficeRenamedAgent와 필드명이 같아야 한다. 관리자가 이름을 바꾼 기본 직원이다.
 export type OfficeRenamedAgent = { agent_id: string; name: string };
 export type OfficeStaff = { added_agents: OfficeAddedAgent[]; removed_agent_ids: string[]; agent_rooms: OfficeAgentRoom[]; renamed_agents: OfficeRenamedAgent[] };
 
 // 백엔드 OfficeMember, OfficeMembersSchema와 필드명이 같아야 한다. 계정마다 고른 직원이다.
+// is_online: 지금 로그인해 사무실 화면을 보고 있는지
 // meeting_seat_id: 회의실에서 앉은 의자(서 있거나 회의실 밖이면 null)
-export type OfficeMember = { agent_id: string; display_name: string; is_me: boolean; meeting_seat_id: string | null };
+export type OfficeMember = { agent_id: string; display_name: string; is_me: boolean; is_online: boolean; meeting_seat_id: string | null };
 export type OfficeMembers = { members: OfficeMember[] };
+// 백엔드 OfficePersonalAgentSchema와 필드명이 같아야 한다. personal_agent_id: 내가 만든 직원(없으면 null)
+export type OfficePersonalAgent = OfficeMembers & { personal_agent_id: string | null; staff: OfficeStaff };
 
 // 백엔드 MeetingApproval, MeetingApprovalsSchema와 필드명이 같아야 한다. 직원을 고른 계정마다 제1회의실에 들어갈 수 있는지다.
 export type MeetingApproval = { agent_id: string; display_name: string; is_approved: boolean };
@@ -88,6 +92,24 @@ export const fetchMembers = () => requestOffice<OfficeMembers>("/members", {});
 export const selectMyAgent = (agentId: string) =>
   requestOffice<OfficeMembers>("/members/me", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ agent_id: agentId }) });
 export const clearMyAgent = () => requestOffice<OfficeMembers>("/members/me", { method: "DELETE" });
+
+// 내가 만든 직원(계정당 한 명)
+export const fetchPersonalAgent = () => requestOffice<OfficePersonalAgent>("/members/me/agent", {});
+export const createPersonalAgent = (input: OfficeStaffInput) =>
+  requestOffice<OfficePersonalAgent>("/members/me/agent", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input) });
+export const deletePersonalAgent = () => requestOffice<OfficePersonalAgent>("/members/me/agent", { method: "DELETE" });
+
+// 사무실 이용 표시: 화면이 열려 있는 동안 계속 enterOffice를 불러야 이용 중으로 남는다.
+// 늦게 처리된 입장이 퇴장을 되돌리지 않게 한 줄로 세워 보낸다.
+let presenceQueue: Promise<unknown> = Promise.resolve();
+function queuePresence<T>(task: () => Promise<T>): Promise<T> {
+  const result = presenceQueue.then(task);
+  presenceQueue = result.catch(() => {});
+  return result;
+}
+export const enterOffice = () => queuePresence(() => requestOffice<OfficePersonalAgent>("/presence", { method: "POST" }));
+// 창을 닫는 중에도 보내지게 keepalive를 쓴다. 실패해도 시간이 지나면 백엔드가 나간 것으로 처리하므로 결과를 확인하지 않는다.
+export const leaveOffice = () => queuePresence(() => fetch(`${API_BASE_URL}/office/presence`, { method: "DELETE", credentials: "include", keepalive: true })).then(() => {}, () => {});
 
 // 제1회의실 인증(관리자 전용)
 export const fetchMeetingApprovals = () => requestOffice<MeetingApprovals>("/meeting/approvals", {});

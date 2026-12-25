@@ -1,5 +1,5 @@
 import COLLIDERS from "@/lib/office-colliders.json";
-import { AGENT_ROOM_NAME, MEETING_ROOM_NAME, type FloorId, type Point3 } from "@/lib/office-layout";
+import { AGENT_ROOM_NAME, FLOOR_NAMES, MEETING_ROOM_NAME, type FloorId, type Point3 } from "@/lib/office-layout";
 
 // 사무실의 층별 정보. 방과 가구의 모양은 Blender로 만들어 빛을 구운 3D 파일(model + lightMap)이고,
 // 여기에는 그 위에 얹는 여우 그림·이름표·문과, 직원이 피해 갈 가구 자리를 적는다.
@@ -11,6 +11,7 @@ export type Volume = { x: number; y: number; z: number; w: number; d: number; h:
 export type OfficeDoor = { id: DoorId; hit: Volume }; // hit: 누를 수 있는 범위
 export type FloorLabel = { door: DoorId; text: string; sub: string; at: Point3 }; // 문 위에 떠 있는 이름표(눌러도 들어간다)
 export type FoxFigure = { src: string; ratio: number; height: number; at: Point3 }; // ratio: 그림의 가로/세로
+export type WallSign = { title: string; sub: string; at: Point3; width: number; height: number }; // 오른쪽 벽(y=0)에 거는 명패. at은 명패의 가운데
 export type OfficeFloor = {
   id: FloorId;
   name: string;
@@ -19,6 +20,7 @@ export type OfficeFloor = {
   lightMap: string;
   minimap: { ground: string; furniture: string };
   figures: FoxFigure[];
+  sign?: WallSign; // 2층 간판은 3D 파일에 들어 있다.
   labels: FloorLabel[];
   doors: OfficeDoor[];
   colliders: number[][]; // 직원이 지나갈 수 없는 가구 자리 [x, y, 너비, 깊이]
@@ -28,11 +30,11 @@ export type OfficeFloor = {
 const spot = (x: number, y: number): Point3 => ({ x, y, z: 0 });
 
 export const FLOORS: Record<FloorId, OfficeFloor> = {
-  // 1층 제1 사무실(실무/오퍼레이션): 스태프와 고객, 총괄 비서
+  // 1층 제1사무실(실무/오퍼레이션): 스태프와 고객, 총괄 비서
   "1f": {
     id: "1f",
-    name: "제1 사무실",
-    badge: "1F · 실무 / 오퍼레이션",
+    name: FLOOR_NAMES["1f"],
+    badge: `${FLOOR_NAMES["1f"]} · 1F · 실무 / 오퍼레이션`,
     model: "/office/floor-1.glb",
     lightMap: "/office/floor-1-light.webp",
     minimap: { ground: "#dbe6f8", furniture: "#6f8cc4" },
@@ -42,6 +44,7 @@ export const FLOORS: Record<FloorId, OfficeFloor> = {
       { src: "/office/fox-captain.webp", ratio: 0.67, height: 0.82, at: { x: 15.48, y: 6.35, z: 0.72 } },
       { src: "/office/fox-success.webp", ratio: 0.77, height: 0.78, at: { x: 15.48, y: 7.35, z: 0.72 } },
     ],
+    sign: { title: FLOOR_NAMES["1f"], sub: "STAFF LOUNGE", at: { x: 7.8, y: 0, z: 1.68 }, width: 2.05, height: 0.66 },
     labels: [
       { door: "elevator", text: "엘리베이터", sub: "2F 이동", at: { x: 1.3, y: 1.3, z: 2.75 } },
       { door: "meeting", text: MEETING_ROOM_NAME, sub: "인증된 팀원", at: { x: 0, y: 3.95, z: 2.1 } },
@@ -56,11 +59,11 @@ export const FLOORS: Record<FloorId, OfficeFloor> = {
     colliders: COLLIDERS["1f"],
     wanderSpots: [spot(4.6, 5.2), spot(8.6, 4.2), spot(14.6, 5.4), spot(10.7, 11.2), spot(9.6, 9.0), spot(7.2, 15.1), spot(3.4, 8.0), spot(10.2, 6.6)],
   },
-  // 2층 제2 사무실(R&D LOUNGE, 전략/연구): LLM 임원과 매니저, 총괄 비서
+  // 2층 제2사무실(R&D LOUNGE, 전략/연구): LLM 임원과 매니저, 총괄 비서
   "2f": {
     id: "2f",
-    name: "제2 사무실",
-    badge: "2F · 전략 / 연구",
+    name: FLOOR_NAMES["2f"],
+    badge: `${FLOOR_NAMES["2f"]} · 2F · 전략 / 연구`,
     model: "/office/floor-2.glb",
     lightMap: "/office/floor-2-light.webp",
     minimap: { ground: "#9a6547", furniture: "#22315a" },

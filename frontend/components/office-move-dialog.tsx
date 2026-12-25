@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { fetchStaff, moveStaff, type OfficeRoomId } from "@/lib/office";
-import { ROOM_NAMES, agentDuty, agentTitle } from "@/lib/office-layout";
+import { ROOM_NAMES, agentDuty, agentTitle, roomOf } from "@/lib/office-layout";
 import { useOfficeStore } from "@/lib/office-store";
 
 const ROOM_IDS = Object.keys(ROOM_NAMES) as OfficeRoomId[];
@@ -70,7 +70,7 @@ function StaffMover() {
   return (
     <>
       <DialogDescription className="text-xs">
-        공간을 고르면 그 공간의 빈자리로 옮겨집니다. {ROOM_NAMES.office}로 옮기면 자기 자리로 돌아갑니다.
+        공간을 고르면 그 공간의 빈자리로 옮겨집니다. 원래 있던 층으로 옮기면 자기 자리로 돌아갑니다.
       </DialogDescription>
       {error && (
         <p role="alert" className="mt-1 text-sm font-medium text-destructive">
@@ -88,13 +88,14 @@ function StaffMover() {
               <NativeSelect
                 id={id}
                 size="sm"
-                value={agent.room ?? "office"}
+                value={roomOf(agent)}
                 disabled={!loaded || pendingId !== null}
                 onChange={(event) => void move(agent.id, event.target.value as OfficeRoomId)}
               >
-                {ROOM_IDS.map((roomId) => (
+                {/* 모든 층에 상주하는 직원은 층을 고르지 않는다. */}
+                {ROOM_IDS.filter((roomId) => !agent.seats || roomId !== "office_2f").map((roomId) => (
                   <NativeSelectOption key={roomId} value={roomId}>
-                    {ROOM_NAMES[roomId]}
+                    {agent.seats && roomId === "office_1f" ? "사무실 : 모든 층" : ROOM_NAMES[roomId]}
                   </NativeSelectOption>
                 ))}
               </NativeSelect>

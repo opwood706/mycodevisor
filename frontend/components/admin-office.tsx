@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { AgentsPanel, ConsolePanel, Dock, FloorSwitch, SkillTreePanel, TopLeftHud, TopRightHud } from "@/components/office-hud";
-import { enterMeeting, fetchMembers, fetchOfficeSnapshot, fetchStaff, subscribeOfficeEvents } from "@/lib/office";
+import { enterMeeting, enterOffice, fetchOfficeSnapshot, fetchPersonalAgent, leaveOffice, subscribeOfficeEvents } from "@/lib/office";
 import type { DoorId } from "@/lib/office-floors";
 import { agentById } from "@/lib/office-layout";
 import { useOfficeStore } from "@/lib/office-store";
@@ -49,6 +49,59 @@ function useOfficeStream() {
   }, []);
 }
 
+const PRESENCE_MS = 10000; // 백엔드 ONLINE_TIMEOUT(25초)보다 충분히 짧아야 한다.
+
+// 사무실 화면(회의실 포함)을 보고 있는 동안 이용 중이라고 알리고, 최신 직원과 선택 현황을 받아 반영한다.
+// 화면을 나가거나 다른 탭으로 옮기면 바로 이용을 끝내고, 돌아오면 다시 알린다.
+function useOfficePresence() {
+  useEffect(() => {
+    let active = true;
+    let loaded = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // 이용 표시 없이 직원만 불러온다. 이것도 실패하면 기본 직원을 보여 주고, 이유는 직원 관리·선택 창이 다시 불러오며 알려 준다.
+    const load = () => {
+      loaded = true;
+      fetchPersonalAgent().then(useOfficeStore.getState().applyPersonalAgent, () => {});
+    };
+    async function refresh() {
+      clearTimeout(timer);
+      if (!active || document.hidden) return;
+      const before = useOfficeStore.getState();
+      try {
+        const latest = await enterOffice();
+        const current = useOfficeStore.getState();
+        // 기다리는 동안 직원이나 선택을 바꿨으면 그보다 오래된 응답일 수 있어 버린다.
+        if (active && current.agents === before.agents && current.members === before.members) current.applyPersonalAgent(latest);
+        loaded = true;
+      } catch {
+        if (!active) return;
+        // 확인할 수 없으면 이용 중으로 보여 주지 않는다.
+        const { members, applyMembers } = useOfficeStore.getState();
+        applyMembers({ members: members.map((member) => ({ ...member, is_online: false })) });
+        if (!loaded) load();
+      }
+      if (!active) return;
+      clearTimeout(timer);
+      timer = setTimeout(() => void refresh(), PRESENCE_MS);
+    }
+    const leave = () => {
+      clearTimeout(timer);
+      void leaveOffice();
+    };
+    const onVisibility = () => (document.hidden ? leave() : void refresh());
+    if (document.hidden) load();
+    else void refresh();
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("pagehide", leave);
+    return () => {
+      active = false;
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("pagehide", leave);
+      leave();
+    };
+  }, []);
+}
+
 export function AdminOffice() {
   const viewMode = useOfficeStore((state) => state.viewMode);
   const panels = useOfficeStore((state) => state.panels);
@@ -85,11 +138,7 @@ export function AdminOffice() {
     setMotionStatusSource(() => useOfficeStore.getState().agentStates);
     return subscribeMotion(() => {});
   }, []);
-  // 저장된 직원 변경을 불러온다. 실패하면 기본 직원을 보여 주고, 이유는 직원 관리·선택 창이 다시 불러오며 알려 준다.
-  useEffect(() => {
-    fetchStaff().then(useOfficeStore.getState().applyStaff, () => {});
-    fetchMembers().then(useOfficeStore.getState().applyMembers, () => {});
-  }, []);
+  useOfficePresence();
   if (room === "meeting") {
     return (
       <div className="h-svh pt-[76px]">

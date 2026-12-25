@@ -7,20 +7,19 @@ import {
   ArrowLeftRight,
   Bot,
   BrainCircuit,
-  Calculator,
-  ChartLine,
   ChevronDown,
   ChevronRight,
   ChevronUp,
   Clapperboard,
   Cpu,
-  Database,
   Layers,
   Mail,
   Map as MapIcon,
   MapPinned,
   Menu,
+  Minus,
   MousePointerClick,
+  Plus,
   Radio,
   ShieldCheck,
   SquareTerminal,
@@ -34,6 +33,7 @@ import {
 import { OfficeApprovalDialog } from "@/components/office-approval-dialog";
 import { OfficeMemberDialog } from "@/components/office-member-dialog";
 import { OfficeMoveDialog } from "@/components/office-move-dialog";
+import { OfficeMyAgent } from "@/components/office-my-agent";
 import { OfficeStaffDialog } from "@/components/office-staff-dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Progress } from "@/components/ui/progress";
@@ -66,10 +66,7 @@ const EXP_PER_LEVEL = 100;
 const YOUTUBE_CHANNEL = "https://www.youtube.com/channel/UCCNiLhEU9knClOQhV4C1gSQ";
 
 const SKILL_ICONS: Record<string, LucideIcon> = {
-  collector: Database,
-  analyst: ChartLine,
-  planner: Calculator,
-  cartographer: MapPinned,
+  seoul_manager: MapPinned,
   engineer: WandSparkles,
   modeler: BrainCircuit,
 };
@@ -104,7 +101,39 @@ function PanelHeader({ title, onClose, children }: { title: string; onClose: () 
   );
 }
 
+// 시야를 가리는 상단 패널을 - 버튼으로 숨기고, 남은 작은 버튼(+)으로 다시 연다.
+function HideButton({ panel, label }: { panel: OfficePanel; label: string }) {
+  const togglePanel = useOfficeStore((state) => state.togglePanel);
+  return (
+    <button
+      type="button"
+      onClick={() => togglePanel(panel)}
+      aria-label={`${label} 숨기기`}
+      title="숨기기"
+      className="absolute top-1 right-1 cursor-pointer rounded p-0.5 text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+    >
+      <Minus className="size-3.5" aria-hidden="true" />
+    </button>
+  );
+}
+
+function ShowButton({ panel, label, className = "" }: { panel: OfficePanel; label: string; className?: string }) {
+  const togglePanel = useOfficeStore((state) => state.togglePanel);
+  return (
+    <button
+      type="button"
+      onClick={() => togglePanel(panel)}
+      aria-label={`${label} 보이기`}
+      title={`${label} 보이기`}
+      className={`${PANEL_CLASS} cursor-pointer p-1 text-slate-500 hover:bg-slate-50 hover:text-slate-800 ${className}`}
+    >
+      <Plus className="size-3.5" aria-hidden="true" />
+    </button>
+  );
+}
+
 export function TopLeftHud() {
+  const visible = useOfficeStore((state) => state.panels.title);
   const isAdmin = useAppStore((state) => state.isAdmin);
   const exp = useOfficeStore((state) => state.exp);
   const floor = useOfficeStore((state) => FLOORS[state.floor]);
@@ -112,8 +141,10 @@ export function TopLeftHud() {
   const agentStates = useOfficeStore((state) => state.agentStates);
   const connected = agents.filter((agent) => agentStates[agent.id]?.status === "connected").length;
   const level = Math.floor(exp / EXP_PER_LEVEL) + 1;
+  if (!visible) return <ShowButton panel="title" label="사무실 정보" className="absolute top-3 left-3 z-[1000]" />;
   return (
-    <div className={`${PANEL_CLASS} absolute top-3 left-3 z-[1000] px-3 py-2`}>
+    <div className={`${PANEL_CLASS} absolute top-3 left-3 z-[1000] py-2 pr-7 pl-3`}>
+      <HideButton panel="title" label="사무실 정보" />
       <p className="text-[13px] font-extrabold tracking-wide">
         NAJOMDOWA / MULTI-AGENT ORCHESTRATION PLATFORM{isAdmin && <span className="text-sky-700"> [ADMIN MODE]</span>}
         <span className="ml-2 rounded border border-slate-300 bg-slate-50 px-1.5 py-0.5 text-[10px] font-bold text-slate-700">{floor.badge}</span>
@@ -196,6 +227,7 @@ export function TopRightHud() {
   const streamStatus = useOfficeStore((state) => state.streamStatus);
   const selectedAgentId = useOfficeStore((state) => state.selectedAgentId);
   const showMiniMap = useOfficeStore((state) => state.panels.minimap);
+  const showStats = useOfficeStore((state) => state.panels.stats);
   const active = agents.filter((agent) => {
     const status = agentStates[agent.id]?.status;
     return status !== undefined && status !== "idle";
@@ -204,40 +236,50 @@ export function TopRightHud() {
   const stream = STREAM_LABELS[streamStatus];
   return (
     <div className="absolute top-3 right-3 z-[1000] flex items-start gap-2">
-      <dl className={`${PANEL_CLASS} grid grid-cols-[auto_auto] gap-x-5 gap-y-1.5 px-3 py-2 text-[11px]`}>
-        <div className="flex items-center gap-1.5">
-          <Bot className="size-3.5 text-slate-500" aria-hidden="true" />
-          <dt>활성 에이전트</dt>
-          <dd className="font-bold">
-            {active} / {agents.length}
-          </dd>
+      {showStats ? (
+        <div className="relative">
+          <dl className={`${PANEL_CLASS} grid grid-cols-[auto_auto] gap-x-5 gap-y-1.5 py-2 pr-7 pl-3 text-[11px]`}>
+            <div className="flex items-center gap-1.5">
+              <Bot className="size-3.5 text-slate-500" aria-hidden="true" />
+              <dt>활성 에이전트</dt>
+              <dd className="font-bold">
+                {active} / {agents.length}
+              </dd>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <Users className="size-3.5 text-slate-500" aria-hidden="true" />
+              <dt>팀</dt>
+              <dd className="font-bold">{TEAMS.length}</dd>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <Cpu className="size-3.5 text-slate-500" aria-hidden="true" />
+              <dt>컴퓨트</dt>
+              <dd className="font-bold text-violet-600">학습 {training}</dd>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <Radio className="size-3.5 text-slate-500" aria-hidden="true" />
+              <dt>스트림</dt>
+              <dd className={`font-bold ${stream.color}`}>{stream.text}</dd>
+            </div>
+            <div className="col-span-2 flex items-center gap-1.5">
+              <MousePointerClick className="size-3.5 text-slate-500" aria-hidden="true" />
+              <dt>선택</dt>
+              <dd className="font-bold">{titleOf(agents, selectedAgentId)}</dd>
+            </div>
+          </dl>
+          <HideButton panel="stats" label="사무실 현황" />
         </div>
-        <div className="flex items-center gap-1.5">
-          <Users className="size-3.5 text-slate-500" aria-hidden="true" />
-          <dt>팀</dt>
-          <dd className="font-bold">{TEAMS.length}</dd>
-        </div>
-        <div className="flex items-center gap-1.5">
-          <Cpu className="size-3.5 text-slate-500" aria-hidden="true" />
-          <dt>컴퓨트</dt>
-          <dd className="font-bold text-violet-600">학습 {training}</dd>
-        </div>
-        <div className="flex items-center gap-1.5">
-          <Radio className="size-3.5 text-slate-500" aria-hidden="true" />
-          <dt>스트림</dt>
-          <dd className={`font-bold ${stream.color}`}>{stream.text}</dd>
-        </div>
-        <div className="col-span-2 flex items-center gap-1.5">
-          <MousePointerClick className="size-3.5 text-slate-500" aria-hidden="true" />
-          <dt>선택</dt>
-          <dd className="font-bold">{titleOf(agents, selectedAgentId)}</dd>
-        </div>
-      </dl>
-      {showMiniMap && (
-        <div className={`${PANEL_CLASS} p-1`}>
-          <MiniMap />
-        </div>
+      ) : (
+        <ShowButton panel="stats" label="사무실 현황" />
       )}
+      <div className="flex flex-col gap-2">
+        {showMiniMap && (
+          <div className={`${PANEL_CLASS} p-1`}>
+            <MiniMap />
+          </div>
+        )}
+        <OfficeMyAgent />
+      </div>
     </div>
   );
 }
