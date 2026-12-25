@@ -44,15 +44,15 @@ export function SeoulCharts({ group }: SeoulChartsProps) {
             type="button"
             aria-pressed={chart.name === selected.name}
             onClick={() => setSelectedName(chart.name)}
-            className="cursor-pointer rounded-lg border bg-background px-3 py-1.5 text-xs font-medium hover:bg-muted aria-pressed:border-emerald-700 aria-pressed:bg-emerald-700 aria-pressed:text-white"
+            className="cursor-pointer rounded-full border bg-background px-4 py-2 text-sm font-medium hover:bg-muted aria-pressed:border-brand-blue aria-pressed:bg-brand-blue aria-pressed:text-white"
           >
             {chart.label}
           </button>
         ))}
       </div>
 
-      <div className="mt-3 rounded-xl border bg-muted/40 p-4">
-        <p className="text-xs leading-relaxed">{selected.description}</p>
+      <div className="mt-3 rounded-2xl bg-brand-ice/50 p-5 dark:bg-brand-navy">
+        <p className="text-sm leading-relaxed break-keep">{selected.description}</p>
         <a
           href={chartImageUrl(selected.name)}
           target="_blank"
@@ -70,7 +70,7 @@ export function SeoulCharts({ group }: SeoulChartsProps) {
             className="h-auto w-full"
           />
         </a>
-        <p className="mt-2 text-center text-[11px] text-muted-foreground">그래프를 선택하면 새 탭에서 확대할 수 있습니다.</p>
+        <p className="mt-2 text-center text-xs text-muted-foreground">그래프를 선택하면 새 탭에서 확대할 수 있습니다.</p>
       </div>
     </div>
   );

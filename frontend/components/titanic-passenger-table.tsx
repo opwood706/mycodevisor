@@ -87,10 +87,10 @@ export function TitanicPassengerTable() {
     setFilter((prev) => ({ ...prev, page: 1, ...changes }));
 
   return (
-    <div>
-      <h3 className="text-sm font-bold">train.csv 원본</h3>
+    <div className="mt-2 rounded-3xl border bg-card p-5 shadow-lg shadow-brand-indigo/10 md:p-8">
+      <h3 className="text-lg font-bold">train.csv 원본</h3>
 
-      <div className="mt-2 flex gap-2">
+      <div className="mt-3 flex gap-2">
         <NativeSelect
           aria-label="검색할 열"
           value={filter.column}
@@ -159,9 +159,9 @@ export function TitanicPassengerTable() {
             </div>
           </div>
 
-          <div className="mt-2 overflow-hidden rounded-md border border-neutral-200">
+          <div className="mt-2 overflow-hidden rounded-xl border border-neutral-200">
             <Table className="text-xs">
-              <TableHeader className="bg-neutral-100">
+              <TableHeader className="bg-brand-ice dark:bg-brand-indigo">
                 <TableRow>
                   {COLUMNS.map(({ key, label }) => (
                     <TableHead key={key} className="text-xs font-bold">

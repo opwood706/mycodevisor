@@ -45,8 +45,8 @@ export function TitanicSteps() {
       {stepsError && <p className="col-span-full text-xs text-red-500">{stepsError}</p>}
       {summary &&
         DATA_SUMMARY.map(({ label, key, unit, href }, index) => (
-          <div key={key} className="rounded-md border border-neutral-200 bg-neutral-50 p-2.5">
-            <p className="mb-2 text-xs font-semibold text-neutral-700">
+          <div key={key} className="rounded-2xl bg-brand-ice p-3 dark:bg-brand-navy">
+            <p className="mb-2 text-sm font-semibold text-brand-navy dark:text-white">
               {index + 1}. {PROJECT_STEPS[index]}
             </p>
             {key === "count" ? (
@@ -54,10 +54,10 @@ export function TitanicSteps() {
                 type="button"
                 aria-expanded={trainOpen}
                 onClick={() => setTrainOpen(!trainOpen)}
-                className="relative block w-full cursor-pointer rounded-md border border-neutral-200 bg-card px-3 py-2.5 text-left transition-colors hover:border-emerald-400 aria-expanded:border-neutral-900"
+                className="relative block w-full cursor-pointer rounded-xl border border-transparent bg-card px-3 py-3 text-left transition-colors hover:border-brand-blue aria-expanded:border-brand-blue"
               >
-                <span className="block text-[11px] text-neutral-500">{label}</span>
-                <span className="mt-0.5 block text-lg font-bold">
+                <span className="block text-xs text-muted-foreground">{label}</span>
+                <span className="mt-0.5 block text-2xl font-bold">
                   {summary[key]}
                   <span className="ml-0.5 text-xs font-normal text-neutral-500">{unit}</span>
                 </span>
@@ -66,18 +66,18 @@ export function TitanicSteps() {
             ) : href ? (
               <Link
                 href={href}
-                className="block rounded-md border border-neutral-200 bg-card px-3 py-2.5 transition-colors hover:border-emerald-400"
+                className="block rounded-xl border border-transparent bg-card px-3 py-3 transition-colors hover:border-brand-blue"
               >
-                <p className="text-[11px] text-neutral-500">{label}</p>
-                <p className="mt-0.5 text-lg font-bold">
+                <p className="text-xs text-muted-foreground">{label}</p>
+                <p className="mt-0.5 text-2xl font-bold">
                   {summary[key]}
                   <span className="ml-0.5 text-xs font-normal text-neutral-500">{unit}</span>
                 </p>
               </Link>
             ) : (
-              <div className="rounded-md border border-neutral-200 bg-card px-3 py-2.5">
-                <p className="text-[11px] text-neutral-500">{label}</p>
-                <p className="mt-0.5 text-lg font-bold">
+              <div className="rounded-xl border border-transparent bg-card px-3 py-3">
+                <p className="text-xs text-muted-foreground">{label}</p>
+                <p className="mt-0.5 text-2xl font-bold">
                   {summary[key]}
                   <span className="ml-0.5 text-xs font-normal text-neutral-500">{unit}</span>
                 </p>
@@ -92,7 +92,7 @@ export function TitanicSteps() {
       )}
       <Link
         href="/titanic/features"
-        className="col-span-full rounded-md border border-neutral-200 bg-card px-3 py-2.5 text-center text-xs font-semibold transition-colors hover:border-emerald-400"
+        className="col-span-full rounded-xl border border-transparent bg-card px-3 border-brand-sky! py-3.5 text-center text-sm font-bold text-brand-blue dark:border-brand-indigo! dark:text-brand-sky transition-colors hover:border-brand-blue"
       >
         피처 엔지니어링 →
       </Link>

@@ -34,7 +34,7 @@ export function SeoulToc({ groups }: SeoulTocProps) {
           aria-expanded={open}
           aria-controls="seoul-toc"
           onClick={() => setOpen(!open)}
-          className="h-9 rounded-xl px-4 text-xs font-bold"
+          className="h-11 rounded-full bg-brand-navy px-5 font-bold text-white hover:bg-brand-indigo dark:bg-brand-indigo"
         >
           <Icon aria-hidden="true" />
           {open ? "목차 닫기" : "목차 보기"}
@@ -45,7 +45,7 @@ export function SeoulToc({ groups }: SeoulTocProps) {
         id="seoul-toc"
         aria-label="서울 CCTV 목차"
         hidden={!open}
-        className="mt-3 rounded-2xl border border-neutral-200 bg-card p-4 text-neutral-900"
+        className="mt-3 rounded-3xl border bg-card p-4 shadow-lg shadow-brand-indigo/10"
       >
         <div className="grid gap-4 sm:grid-cols-3">
           {groups.map((group) => (
@@ -65,7 +65,7 @@ export function SeoulToc({ groups }: SeoulTocProps) {
                           document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
                         });
                       }}
-                      className="flex h-10 w-full cursor-pointer items-center gap-3 rounded-xl px-2 text-left text-sm text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900 aria-[current]:bg-neutral-200 aria-[current]:font-bold aria-[current]:text-neutral-900"
+                      className="flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-xl px-2 text-left text-sm text-muted-foreground hover:bg-muted hover:text-foreground aria-[current]:bg-brand-ice aria-[current]:font-bold aria-[current]:text-brand-navy dark:aria-[current]:bg-brand-indigo dark:aria-[current]:text-white"
                     >
                       <span>{number}</span>
                       {label}

@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, Cctv, ChartNoAxesCombined, ChevronRight, HandHeart, HardHat } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { ArrowRight, ChartNoAxesCombined, ChevronRight, HandHeart, HardHat } from "lucide-react";
+import { PageBanner } from "@/components/page-banner";
 import { SeoulFoliumSection } from "@/components/seoul-folium-section";
 import { SeoulSection } from "@/components/seoul-section";
 import { SeoulToc } from "@/components/seoul-toc";
@@ -49,7 +49,6 @@ const DATASETS = [
     tags: ["5대 범죄", "발생·검거", "연도별"],
     href: "https://data.seoul.go.kr/dataList/OA-759/S/1/datasetView.do",
     Icon: HardHat,
-    iconColor: "text-emerald-700",
   },
   {
     category: "일반행정",
@@ -58,7 +57,6 @@ const DATASETS = [
     tags: ["방범용 CCTV", "자치구별", "설치 대수"],
     href: "https://data.seoul.go.kr/dataList/OA-2734/F/1/datasetView.do",
     Icon: ChartNoAxesCombined,
-    iconColor: "text-blue-600",
   },
   {
     category: "인구/가구",
@@ -67,99 +65,86 @@ const DATASETS = [
     tags: ["세대 수", "성별 인구", "자치구별"],
     href: "https://data.seoul.go.kr/bsp/wgs/dataView/data300View/109.do",
     Icon: HandHeart,
-    iconColor: "text-emerald-700",
   },
 ] as const;
 
 export default function SeoulPage() {
   return (
-    <div className="min-h-svh bg-background px-6 pt-19 pb-5">
-      <main className="mx-auto w-full max-w-[830px]">
-        <nav aria-label="현재 위치" className="mb-2 flex items-center gap-1.5 text-xs">
+    <div className="min-h-svh bg-background pt-19 pb-14">
+      <PageBanner
+        title="서울 CCTV"
+        description="내가 서울시장이라면 CCTV 1,000대를 어디에 배분할까?"
+        fox="guide"
+        badge="실습 프로젝트 02"
+      />
+      <main className="mx-auto max-w-5xl px-6 pt-5">
+        <nav aria-label="현재 위치" className="flex items-center gap-1.5 text-sm">
           <Link href="/" className="text-muted-foreground hover:text-foreground">홈</Link>
           <ChevronRight className="size-3 text-muted-foreground" aria-hidden="true" />
           <span aria-current="page" className="font-bold">서울 CCTV</span>
         </nav>
 
-        <Image
-          src="/seoul-smart-policing-banner.png"
-          alt="안전한 우리 동네, 24시간 함께 지킵니다 - 지능형 CCTV와 순찰차"
-          width={1920}
-          height={600}
-          priority
-          sizes="(min-width: 878px) 830px, 100vw"
-          className="h-auto w-full rounded-xl"
-        />
-
         <SeoulToc groups={TOC_GROUPS} />
 
-        <div className="mt-4 rounded-xl border p-4">
-          <header className="flex flex-wrap items-center justify-between gap-3 border-b pb-5">
-            <div className="flex items-center gap-3">
-              <Cctv className="size-9 shrink-0 text-blue-600 dark:text-blue-400" aria-hidden="true" />
-              <div>
-                <h1 className="text-lg font-bold break-keep">내가 서울시장이라면 CCTV 1,000대를 어디에 배분할까?</h1>
-                <p className="text-xs text-muted-foreground">Seoul CCTV · Data Analysis Project</p>
-              </div>
-            </div>
-            <Badge variant="secondary">실습 프로젝트 02</Badge>
-          </header>
-
-          <SeoulSection id={COLLECT_SECTION.id}>
-            <section id={COLLECT_SECTION.id} aria-labelledby="collect-title" className="scroll-mt-20 pt-4">
-              <h2 id="collect-title" className="font-bold">
-                {COLLECT_SECTION.number} {COLLECT_SECTION.label}
-              </h2>
-              <ul className="mt-3 grid gap-4 md:grid-cols-3">
-                {DATASETS.map(({ category, title, description, tags, href, Icon, iconColor }) => (
-                  // 시안처럼 다크 모드에서도 카드는 흰색으로 둔다.
-                  <li key={title} className="flex flex-col overflow-hidden rounded-xl border bg-white text-black">
-                    <div className="flex h-36 items-center justify-center bg-black/[0.03]">
-                      <span className="flex size-20 items-center justify-center rounded-full border border-black/15">
-                        <Icon className={`size-10 ${iconColor}`} strokeWidth={1.5} aria-hidden="true" />
-                      </span>
-                    </div>
-                    <div className="flex flex-1 flex-col p-3">
-                      <p className="mt-1 text-center text-[11px] text-black/60">
-                        <strong className="text-black">{category}</strong> · 서울 데이터 허브
-                      </p>
-                      <h3 className="mt-3 text-center text-sm font-bold break-keep">{title}</h3>
-                      <p className="mt-2 text-xs leading-relaxed break-keep text-black/60">{description}</p>
-                      <ul className="mt-3 mb-12 flex flex-wrap gap-1.5">
-                        {tags.map((tag) => (
-                          <li key={tag} className="rounded bg-black/5 px-1.5 py-1 text-[10px]">{tag}</li>
-                        ))}
-                      </ul>
-                      <a
-                        href={href}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        aria-label={`${title} 데이터 원문 보기`}
-                        className="mt-auto flex w-fit items-center gap-1.5 text-xs font-bold hover:opacity-70"
-                      >
-                        <span className="underline underline-offset-2">데이터 원문 보기</span>
-                        <ArrowRight className="size-3.5" aria-hidden="true" />
-                      </a>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          </SeoulSection>
-        </div>
+        <SeoulSection id={COLLECT_SECTION.id}>
+          <section id={COLLECT_SECTION.id} aria-labelledby="collect-title" className="mt-4 scroll-mt-20">
+            <h2 id="collect-title" className="flex items-center gap-2 text-xl font-bold">
+              <span className="text-brand-blue dark:text-brand-glow">{COLLECT_SECTION.number}</span>
+              {COLLECT_SECTION.label}
+            </h2>
+            <ul className="mt-5 grid gap-5 md:grid-cols-3">
+              {DATASETS.map(({ category, title, description, tags, href, Icon }) => (
+                // 시안처럼 다크 모드에서도 카드는 흰색으로 둔다.
+                <li key={title} className="flex flex-col overflow-hidden rounded-2xl bg-white text-black shadow-lg shadow-brand-indigo/10">
+                  <div className="flex h-36 items-center justify-center bg-brand-ice">
+                    <span className="flex size-20 items-center justify-center rounded-full bg-white">
+                      <Icon className="size-10 text-brand-blue" strokeWidth={1.5} aria-hidden="true" />
+                    </span>
+                  </div>
+                  <div className="flex flex-1 flex-col p-5">
+                    <p className="mt-1 text-center text-xs text-black/60">
+                      <strong className="text-black">{category}</strong> · 서울 데이터 허브
+                    </p>
+                    <h3 className="mt-3 text-center text-base font-bold break-keep">{title}</h3>
+                    <p className="mt-2 text-sm leading-relaxed break-keep text-black/60">{description}</p>
+                    <ul className="mt-3 mb-6 flex flex-wrap gap-1.5">
+                      {tags.map((tag) => (
+                        <li key={tag} className="rounded-full bg-brand-ice px-2.5 py-1 text-xs text-brand-indigo">{tag}</li>
+                      ))}
+                    </ul>
+                    <a
+                      href={href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={`${title} 데이터 원문 보기`}
+                      className="mt-auto flex w-fit items-center gap-1.5 text-sm font-bold text-brand-blue hover:opacity-70"
+                    >
+                      <span className="underline underline-offset-2">데이터 원문 보기</span>
+                      <ArrowRight className="size-3.5" aria-hidden="true" />
+                    </a>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+        </SeoulSection>
 
         <SeoulSection id={FOLIUM_SECTION.id}>
           <SeoulFoliumSection {...FOLIUM_SECTION} />
         </SeoulSection>
 
-        {/* 아직 준비되지 않은 섹션은 제목과 빈 영역만 보여준다. */}
+        {/* 아직 준비되지 않은 섹션은 제목과 빈 화면용 여우만 보여준다. */}
         {PENDING_SECTIONS.map(({ id, number, label }) => (
           <SeoulSection key={id} id={id}>
-            <section id={id} aria-label={`${number} ${label}`} className="mt-4 scroll-mt-20 rounded-xl border p-4">
-              <h2 className="font-bold">
-                {number} {label}
+            <section id={id} aria-label={`${number} ${label}`} className="mt-4 scroll-mt-20 rounded-3xl border bg-card p-5 shadow-lg shadow-brand-indigo/10 md:p-8">
+              <h2 className="flex items-center gap-2 text-xl font-bold">
+                <span className="text-brand-blue dark:text-brand-glow">{number}</span>
+                {label}
               </h2>
-              <div className="mt-3 h-60 rounded-xl border border-dashed" />
+              <div className="mt-5 flex h-60 flex-col items-center justify-center gap-2 rounded-2xl bg-brand-ice/50 dark:bg-brand-navy">
+                <Image src="/mascot/dowadream-fox-empty-v2-0.png" alt="" width={1440} height={1440} sizes="160px" className="size-40" />
+                <p className="text-sm text-muted-foreground">준비 중입니다.</p>
+              </div>
             </section>
           </SeoulSection>
         ))}

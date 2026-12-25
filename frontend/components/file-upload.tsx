@@ -130,7 +130,7 @@ export function FileUpload() {
   }
 
   return (
-    <section aria-label="파일 업로드" className="mt-4">
+    <section aria-label="파일 업로드">
       <label
         onDragOver={(event) => {
           event.preventDefault();
@@ -139,18 +139,20 @@ export function FileUpload() {
         onDragLeave={() => setDragging(false)}
         onDrop={handleDrop}
         className={cn(
-          "flex cursor-pointer flex-col items-center gap-2 rounded-md border-2 border-dashed border-neutral-300 bg-neutral-50 px-4 py-12 text-center transition-colors hover:border-emerald-400 has-focus-visible:border-emerald-400 has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
-          dragging && "border-emerald-400 bg-emerald-50 dark:bg-emerald-950"
+          "flex cursor-pointer flex-col items-center gap-3 rounded-3xl border-2 border-dashed border-brand-sky bg-brand-ice/50 px-4 py-14 text-center break-keep transition-colors hover:border-brand-blue has-focus-visible:border-brand-blue dark:border-brand-indigo dark:bg-brand-navy has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
+          dragging && "border-brand-blue bg-brand-ice dark:border-brand-glow dark:bg-brand-indigo"
         )}
       >
-        <Upload className="size-8 text-neutral-400" aria-hidden="true" />
-        <span className="text-sm font-semibold">파일을 끌어다 놓거나 클릭해서 선택하세요</span>
-        <span className="text-xs text-neutral-500">파일 · 10MB 이하 · 여러 개 선택 가능 · 업로드 버튼을 누르면 저장됩니다</span>
+        <span className="flex size-16 items-center justify-center rounded-full bg-brand-blue text-white">
+          <Upload className="size-7" aria-hidden="true" />
+        </span>
+        <span className="text-base font-bold">파일을 끌어다 놓거나 클릭해서 선택하세요</span>
+        <span className="text-sm text-muted-foreground">파일 · 10MB 이하 · 여러 개 선택 가능 · 업로드 버튼을 누르면 저장됩니다</span>
         <input type="file" accept=".csv,.xls,.xlsx" multiple disabled={uploading} onChange={handleChange} className="sr-only" />
       </label>
 
       {error && (
-        <p role="alert" className="mt-2 text-xs text-red-500">
+        <p role="alert" className="mt-3 text-sm text-red-500">
           {error}
         </p>
       )}
@@ -160,20 +162,20 @@ export function FileUpload() {
           type="button"
           disabled={uploading || uploadable.length === 0}
           onClick={() => uploadable.forEach(({ file }) => void uploadFile(file))}
-          className="h-10 bg-emerald-400 px-5 font-bold text-neutral-900 shadow-sm dark:text-black hover:bg-emerald-500"
+          className="h-11 rounded-xl bg-brand-blue px-6 font-bold text-white hover:bg-blue-700"
         >
           {uploading ? "업로드 중..." : "업로드"}
         </Button>
       </div>
 
       {items.length > 0 && (
-        <section aria-label="업로드 결과" className="mt-4 rounded-md border border-neutral-200 p-4">
-          <h2 className="text-sm font-bold">업로드 결과</h2>
+        <section aria-label="업로드 결과" className="mt-6 rounded-3xl border bg-card p-5 shadow-lg shadow-brand-indigo/10 md:p-8">
+          <h2 className="text-lg font-bold">업로드 결과</h2>
           <ul className="mt-3 flex flex-col gap-6">
             {items.map(({ file, status, message, preview }) => (
               <li key={file.name}>
-                <div className="flex items-center gap-2 text-xs">
-                  <FileText className="size-4 shrink-0 text-emerald-600" aria-hidden="true" />
+                <div className="flex items-center gap-2 text-sm">
+                  <FileText className="size-4 shrink-0 text-brand-blue dark:text-brand-glow" aria-hidden="true" />
                   <span className="min-w-0 truncate font-semibold">{file.name}</span>
                   <span className="shrink-0 text-neutral-500">
                     {preview && `· ${preview.row_count}행 · ${preview.column_count}열 `}· {formatSize(file.size)}
@@ -182,7 +184,7 @@ export function FileUpload() {
                     role="status"
                     className={cn(
                       "ml-auto shrink-0 font-medium text-neutral-500",
-                      status === "saved" && "text-emerald-600",
+                      status === "saved" && "text-emerald-600 dark:text-emerald-400",
                       status === "failed" && "text-red-500"
                     )}
                   >
@@ -195,10 +197,10 @@ export function FileUpload() {
                     tabIndex={0}
                     role="region"
                     aria-label={`${file.name} 미리보기`}
-                    className="mt-2 max-h-96 overflow-auto rounded-md border border-neutral-200 *:data-[slot=table-container]:overflow-x-visible"
+                    className="mt-2 max-h-96 overflow-auto rounded-xl border border-neutral-200 *:data-[slot=table-container]:overflow-x-visible"
                   >
                     <Table className="text-xs">
-                      <TableHeader className="sticky top-0 bg-neutral-200">
+                      <TableHeader className="sticky top-0 bg-brand-ice dark:bg-brand-indigo">
                         <TableRow>
                           {preview.columns.map((column, index) => (
                             <TableHead key={index} className="text-xs font-semibold">
@@ -222,7 +224,7 @@ export function FileUpload() {
               </li>
             ))}
           </ul>
-          <p className="mt-2 text-[11px] text-neutral-500">앞 20행만 보여줍니다. 엑셀은 첫 번째 시트를 읽습니다.</p>
+          <p className="mt-3 text-xs text-neutral-500">앞 20행만 보여줍니다. 엑셀은 첫 번째 시트를 읽습니다.</p>
         </section>
       )}
     </section>

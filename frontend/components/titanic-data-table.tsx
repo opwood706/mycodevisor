@@ -18,7 +18,7 @@ const TITANIC_COLUMNS = [
 
 export function TitanicDataTable() {
   return (
-    <Table className="mt-4 text-xs">
+    <Table className="text-xs">
       <TableHeader>
         <TableRow>
           {TITANIC_COLUMNS.map((column) => (

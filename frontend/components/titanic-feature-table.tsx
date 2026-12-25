@@ -179,7 +179,7 @@ export function TitanicFeatureTable() {
               </TableRow>
             );
           })}
-          <TableRow className="bg-neutral-100 hover:bg-neutral-100">
+          <TableRow className="bg-brand-ice hover:bg-brand-ice dark:bg-brand-navy dark:hover:bg-brand-navy">
             <TableCell colSpan={COLUMNS.length} className="py-3">
               <span className="font-bold">파생 피처 · {derivedCount}개 선택</span>
               <span className="ml-3 text-neutral-500">연습용 선택입니다. 전처리 결과에는 반영되지 않습니다.</span>
@@ -189,7 +189,7 @@ export function TitanicFeatureTable() {
             const label = FEATURE_LABELS[feature.name] ?? feature.name;
             const used = selectedDerived[feature.name] ?? false;
             return (
-              <TableRow key={feature.name} className="bg-neutral-50">
+              <TableRow key={feature.name} className="bg-brand-ice/40 dark:bg-brand-navy/40">
                 <TableCell>
                   <Checkbox
                     checked={used}
@@ -225,7 +225,7 @@ export function TitanicFeatureTable() {
         </TableBody>
       </Table>
       <div className="mt-4 flex justify-end">
-        <Button type="button" className="h-10 bg-emerald-400 px-5 font-bold text-neutral-900 shadow-sm dark:text-black hover:bg-emerald-500">
+        <Button type="button" className="h-11 rounded-xl bg-brand-blue px-6 font-bold text-white hover:bg-blue-700">
           전처리 적용
         </Button>
       </div>

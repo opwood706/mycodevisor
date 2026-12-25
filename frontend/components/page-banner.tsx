@@ -1,6 +1,6 @@
 import Image from "next/image";
 
-type PageBannerProps = { title: string; description: string; fox: "guide" | "thinking"; badge?: string };
+type PageBannerProps = { title: string; description: string; fox: "guide" | "thinking" | "working"; badge?: string };
 
 // 서비스 화면 맨 위의 배너. 홈과 같은 배경을 쓰고, 여우가 배경의 바위 위에 서 있도록 둘을 한 상자에 담는다.
 export function PageBanner({ title, description, fox, badge }: PageBannerProps) {
@@ -20,7 +20,7 @@ export function PageBanner({ title, description, fox, badge }: PageBannerProps) 
       </div>
       <div className="relative mx-auto flex h-full max-w-5xl flex-col items-start justify-center gap-2 px-6">
         {badge && <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-medium">{badge}</span>}
-        <h1 className="text-2xl font-bold break-keep md:text-4xl">{title}</h1>
+        <h1 className="max-w-36 text-2xl font-bold break-keep md:max-w-none md:text-4xl">{title}</h1>
         <p className="max-w-36 text-sm break-keep text-brand-ice md:max-w-md md:text-base">{description}</p>
       </div>
     </header>

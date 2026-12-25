@@ -42,8 +42,8 @@ const TABS = [
 
 type TabId = (typeof TABS)[number]["id"];
 
-const TABLE_HEAD_CLASS = "sticky top-0 bg-muted px-3 py-2 text-left font-medium";
-const TABLE_CELL_CLASS = "px-3 py-2";
+const TABLE_HEAD_CLASS = "sticky top-0 bg-muted px-3 py-2 text-left font-medium whitespace-nowrap";
+const TABLE_CELL_CLASS = "px-3 py-2 whitespace-nowrap";
 
 function formatCount(value: string | number) {
   return Number(value).toLocaleString("ko-KR");
@@ -110,13 +110,14 @@ export function SeoulFoliumSection({ id, number, label }: SeoulFoliumSectionProp
   const rateChange = result === null ? 0 : result.expected_arrest_rate - result.current_arrest_rate;
 
   return (
-    <section id={id} aria-labelledby={`${id}-title`} className="mt-4 scroll-mt-20 rounded-xl border p-4">
-      <h2 id={`${id}-title`} className="font-bold">
-        {number} {label}
+    <section id={id} aria-labelledby={`${id}-title`} className="mt-4 scroll-mt-20 rounded-3xl border bg-card p-5 shadow-lg shadow-brand-indigo/10 md:p-8">
+      <h2 id={`${id}-title`} className="flex items-center gap-2 text-xl font-bold">
+        <span className="text-brand-blue dark:text-brand-glow">{number}</span>
+        {label}
       </h2>
 
       <form
-        className="mt-4 rounded-xl border bg-muted/40 p-4"
+        className="mt-5 rounded-2xl bg-brand-ice/50 p-4 md:p-5 dark:bg-brand-navy"
         onSubmit={(event) => {
           event.preventDefault();
           void send();
@@ -124,7 +125,7 @@ export function SeoulFoliumSection({ id, number, label }: SeoulFoliumSectionProp
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <h3 className="flex items-center gap-2 text-sm font-bold">
+            <h3 className="flex items-center gap-2 text-base font-bold">
               <SlidersHorizontal className="size-4" aria-hidden="true" />
               시뮬레이션 설정
             </h3>
@@ -144,7 +145,7 @@ export function SeoulFoliumSection({ id, number, label }: SeoulFoliumSectionProp
               <RotateCcw aria-hidden="true" />
               초기화
             </Button>
-            <Button type="submit" size="sm" disabled={rangeInvalid || sending} className="bg-emerald-700 text-white hover:bg-emerald-800">
+            <Button type="submit" size="sm" disabled={rangeInvalid || sending} className="bg-brand-blue text-white hover:bg-blue-700">
               <Send aria-hidden="true" />
               {sending ? "계산 중…" : "전송"}
             </Button>
@@ -176,7 +177,7 @@ export function SeoulFoliumSection({ id, number, label }: SeoulFoliumSectionProp
                 step={field.step}
                 value={draft[field.key]}
                 onChange={(event) => setDraft({ ...draft, [field.key]: event.target.value })}
-                className="block h-1.5 w-full cursor-pointer accent-emerald-700"
+                className="block h-1.5 w-full cursor-pointer accent-brand-blue"
               />
               <Input
                 id={`seoul-${field.key}`}
@@ -206,7 +207,7 @@ export function SeoulFoliumSection({ id, number, label }: SeoulFoliumSectionProp
           </div>
         </div>
 
-        <p className="mt-3 text-[11px] leading-relaxed text-muted-foreground">
+        <p className="mt-3 text-xs leading-relaxed break-keep text-muted-foreground">
           {rangeInvalid
             ? "자치구별 최소 대수가 최대 대수보다 클 수 없습니다."
             : "서울 25개 구 · 전송하면 고른 전략으로 구별 신규 CCTV를 배분해 아래 표와 지도에 표시합니다. 예상 검거율은 미검거 범죄 × log(1 + 신규 CCTV ÷ 기존 CCTV)만큼 검거가 늘어난다고 가정한 실증용 추정치입니다."}
@@ -229,7 +230,7 @@ export function SeoulFoliumSection({ id, number, label }: SeoulFoliumSectionProp
                   </span>
                 </p>
               </div>
-              <div className="mt-2 max-h-72 overflow-y-auto rounded-lg border bg-background">
+              <div className="mt-2 max-h-72 overflow-auto rounded-lg border bg-background">
                 <table className="w-full text-xs">
                   <thead>
                     <tr>
@@ -270,7 +271,7 @@ export function SeoulFoliumSection({ id, number, label }: SeoulFoliumSectionProp
             aria-selected={tab === item.id}
             aria-controls={`${id}-panel`}
             onClick={() => setTab(item.id)}
-            className="-mb-px cursor-pointer border-b-2 border-transparent px-1 py-2 text-muted-foreground hover:text-foreground aria-selected:border-foreground aria-selected:font-bold aria-selected:text-foreground"
+            className="-mb-px cursor-pointer border-b-2 border-transparent px-1 py-2 break-keep text-muted-foreground hover:text-foreground aria-selected:border-brand-blue aria-selected:font-bold aria-selected:text-foreground"
           >
             {item.label}
           </button>
@@ -286,8 +287,8 @@ export function SeoulFoliumSection({ id, number, label }: SeoulFoliumSectionProp
         {tab === "heatmap" && <SeoulCharts group="heatmap" />}
       </div>
 
-      <h3 className="mt-6 font-bold">서울 CCTV 배분에서 AI 의사결정 에이전트까지</h3>
-      <div className="mt-3 rounded-xl border p-4">
+      <h3 className="mt-8 text-lg font-bold">서울 CCTV 배분에서 AI 의사결정 에이전트까지</h3>
+      <div className="mt-3 rounded-2xl border p-5">
         <div className="flex items-center gap-4">
           <Image
             src="/seoul-smart-policing-banner.png"
@@ -299,23 +300,23 @@ export function SeoulFoliumSection({ id, number, label }: SeoulFoliumSectionProp
           />
           <div className="min-w-0">
             <p className="text-sm font-bold">Seoul — 자원 배분 최적화</p>
-            <p className="text-[11px] text-blue-600 dark:text-blue-400">Strategy · Builder · Chain of Responsibility · Facade</p>
+            <p className="text-xs text-brand-blue dark:text-brand-glow">Strategy · Builder · Chain of Responsibility · Facade</p>
             <p className="mt-1 text-xs text-muted-foreground">총량과 자치구별 한도를 지키면서 배분 목표에 가장 잘 맞는 안을 찾습니다.</p>
           </div>
         </div>
         <ArrowDown className="mx-auto my-2 size-4 text-muted-foreground" aria-hidden="true" />
         <div className="flex items-center gap-4">
-          <span className="flex h-16 w-28 shrink-0 items-center justify-center rounded-md bg-neutral-900 text-white">
+          <span className="flex h-16 w-28 shrink-0 items-center justify-center rounded-md bg-brand-navy text-white">
             <Bot className="size-8" strokeWidth={1.5} aria-hidden="true" />
           </span>
           <div className="min-w-0">
             <p className="text-sm font-bold">AI Agent — 자연어 기반 의사결정</p>
-            <p className="text-[11px] text-blue-600 dark:text-blue-400">Command · Builder · Strategy · Facade</p>
+            <p className="text-xs text-brand-blue dark:text-brand-glow">Command · Builder · Strategy · Facade</p>
             <p className="mt-1 text-xs text-muted-foreground">사용자의 자연어 질문을 실행 가능한 분석 요청으로 바꿉니다.</p>
           </div>
         </div>
       </div>
-      <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
+      <p className="mt-3 text-sm leading-relaxed break-keep text-muted-foreground">
         “2027년에 CCTV 1,000대를 구별로 10~150대씩, 치안 수요에 맞춰 배분해 줘.” 향후 LLM을 연결해 AI 에이전트로
         확장하면 <strong className="text-foreground">Builder</strong>가 요청 조건을 묶고,{" "}
         <strong className="text-foreground">Strategy</strong>가 배분안을 계산하고,{" "}

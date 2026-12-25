@@ -43,7 +43,7 @@ export function TitanicToc({ activeId, onSelect }: TitanicTocProps) {
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Badge asChild className="h-7 cursor-pointer rounded-md px-2.5 font-bold hover:bg-primary/80">
+        <Badge asChild className="h-11 cursor-pointer text-sm [&>svg]:size-4! rounded-full bg-brand-navy px-5 font-bold text-white hover:bg-brand-indigo dark:bg-brand-indigo">
           <button type="button">
             <Icon aria-hidden="true" />
             {open ? "목차 닫기" : "목차"}
@@ -70,7 +70,7 @@ export function TitanicToc({ activeId, onSelect }: TitanicTocProps) {
                         disabled={disabled}
                         aria-current={id === activeId ? "true" : undefined}
                         onClick={() => onSelect(id)}
-                        className="h-10 w-full justify-start gap-3 rounded-xl px-2 font-normal text-neutral-500 aria-[current]:bg-neutral-200 aria-[current]:font-bold aria-[current]:text-neutral-900"
+                        className="h-11 w-full justify-start gap-3 rounded-xl px-2 font-normal text-muted-foreground aria-[current]:bg-brand-ice aria-[current]:font-bold aria-[current]:text-brand-navy dark:aria-[current]:bg-brand-indigo dark:aria-[current]:text-white"
                       >
                         <span>{number}</span>
                         {label}

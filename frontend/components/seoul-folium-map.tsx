@@ -119,7 +119,7 @@ export function SeoulFoliumMap({ allocations }: SeoulFoliumMapProps) {
                   </li>
                 ))}
               </ul>
-              <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
+              <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
                 막대 길이는 25개 구 중 최댓값 대비 비율입니다.
               </p>
             </>
@@ -127,7 +127,7 @@ export function SeoulFoliumMap({ allocations }: SeoulFoliumMapProps) {
         </aside>
       </div>
 
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
         <div className="flex items-center gap-1.5">
           <span>낮음</span>
           {LEGEND_COLORS.map((color) => (

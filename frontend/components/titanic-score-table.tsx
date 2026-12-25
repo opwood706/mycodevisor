@@ -28,7 +28,7 @@ export function TitanicScoreTable() {
   if (!data) return <p className="mt-4 text-xs text-neutral-500">모델을 평가하는 중...</p>;
 
   return (
-    <Table className="mt-3 text-xs">
+    <Table className="mt-3 text-sm">
       <TableHeader>
         <TableRow>
           <TableHead className="w-12 text-xs">순위</TableHead>
@@ -45,7 +45,7 @@ export function TitanicScoreTable() {
               <Progress
                 value={accuracy * 100}
                 aria-label={`${name} 정확도`}
-                className="mt-1.5 h-2 bg-neutral-100 *:data-[slot=progress-indicator]:bg-emerald-500"
+                className="mt-1.5 h-2 bg-brand-ice *:data-[slot=progress-indicator]:bg-brand-blue dark:bg-brand-navy"
               />
             </TableCell>
             <TableCell className="text-right">{accuracy.toFixed(4)}</TableCell>
