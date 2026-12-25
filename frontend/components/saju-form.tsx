@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { FormEvent, ReactNode } from "react";
+import type { FormEvent } from "react";
+import Image from "next/image";
 import { SAJU_SECTIONS, SajuToc } from "@/components/saju-toc";
 import type { SajuSectionId } from "@/components/saju-toc";
 import { Button } from "@/components/ui/button";
@@ -51,9 +52,9 @@ const ELEMENT_COLORS: Record<string, string> = {
   수: "*:data-[slot=progress-indicator]:bg-sky-600",
 };
 
-const FIELD_CLASS = "h-10 w-full bg-neutral-50 focus-visible:border-violet-400";
+const FIELD_CLASS = "h-11 w-full bg-brand-ice/40 focus-visible:border-brand-blue";
 
-export function SajuForm({ header }: { header: ReactNode }) {
+export function SajuForm() {
   const [activeId, setActiveId] = useState<SajuSectionId>("input");
   const [tocOpen, setTocOpen] = useState(false);
   const [name, setName] = useState("");
@@ -100,29 +101,28 @@ export function SajuForm({ header }: { header: ReactNode }) {
   const total = result ? Object.values(result.elements).reduce((a, b) => a + b, 0) : 0;
 
   return (
-    <div className="mx-auto w-full max-w-[830px]">
+    <div className="mx-auto w-full max-w-3xl">
       <SajuToc open={tocOpen} activeId={activeId} onOpenChange={setTocOpen} onSelect={setActiveId} />
 
-      <div className="border border-neutral-200 bg-card p-4 text-neutral-900">
-        {header}
-
-        <Card className="mt-4 rounded-md py-0">
-          <CardContent className="p-4">
-            <h2 className="text-base font-bold">
-              {activeSection?.number} {activeSection?.label}
+      <div>
+        <Card className="rounded-3xl py-0 shadow-lg shadow-brand-indigo/10">
+          <CardContent className="p-6 md:p-8">
+            <h2 className="flex items-center gap-2 text-xl font-bold">
+              <span className="text-brand-blue dark:text-brand-glow">{activeSection?.number}</span>
+              {activeSection?.label}
             </h2>
 
             {activeId === "input" ? (
               <>
-                <p className="mt-1 text-[11px] text-neutral-500">양력 기준 · 시간은 모르면 비워 두세요</p>
+                <p className="mt-1 text-xs text-muted-foreground">양력 기준 · 시간은 모르면 비워 두세요</p>
 
-                <form onSubmit={handleSubmit} className="mt-3 flex flex-col gap-3">
+                <form onSubmit={handleSubmit} className="mt-5 flex flex-col gap-4">
                   <div className="flex flex-col gap-1.5">
-                    <Label htmlFor="name" className="text-xs font-normal text-neutral-600">이름 (선택)</Label>
+                    <Label htmlFor="name" className="text-sm font-medium">이름 (선택)</Label>
                     <Input id="name" value={name} onChange={(e) => setName(e.target.value)} placeholder="홍길동" className={FIELD_CLASS} />
                   </div>
                   <div className="flex flex-col gap-1.5">
-                    <Label htmlFor="birth-date" className="text-xs font-normal text-neutral-600">생년월일</Label>
+                    <Label htmlFor="birth-date" className="text-sm font-medium">생년월일</Label>
                     <Input
                       id="birth-date"
                       type="date"
@@ -135,29 +135,30 @@ export function SajuForm({ header }: { header: ReactNode }) {
                     />
                   </div>
                   <div className="flex flex-col gap-1.5">
-                    <Label htmlFor="birth-time" className="text-xs font-normal text-neutral-600">태어난 시간 (선택)</Label>
+                    <Label htmlFor="birth-time" className="text-sm font-medium">태어난 시간 (선택)</Label>
                     <Input id="birth-time" type="time" value={birthTime} onChange={(e) => setBirthTime(e.target.value)} className={FIELD_CLASS} />
                   </div>
                   <Button
                     type="submit"
                     disabled={loading}
-                    className="mt-1 h-10 bg-violet-500 font-bold text-white shadow-sm hover:bg-violet-600"
+                    className="mt-2 h-12 rounded-xl bg-brand-blue text-base font-bold text-white hover:bg-blue-700"
                   >
                     {loading ? "계산 중..." : "사주 보기"}
                   </Button>
-                  {error && <p role="alert" className="text-xs text-red-600">{error}</p>}
+                  {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
                 </form>
               </>
             ) : !result ? (
-              <div className="flex min-h-60 flex-col items-center justify-center gap-3 text-center text-xs text-neutral-500">
+              <div className="flex min-h-60 flex-col items-center justify-center gap-3 text-center text-sm break-keep text-muted-foreground">
+                <Image src="/mascot/dowadream-fox-empty-v2-0.png" alt="" width={1440} height={1440} sizes="176px" className="size-44" />
                 <p>생년월일을 입력하고 &lsquo;사주 보기&rsquo;를 누르면 풀이가 여기에 나타납니다.</p>
-                <Button type="button" variant="outline" onClick={() => setActiveId("input")}>
+                <Button type="button" variant="outline" className="h-11 rounded-full px-5" onClick={() => setActiveId("input")}>
                   생년월일 입력하기
                 </Button>
               </div>
             ) : (
-              <div className="mt-1 flex flex-col gap-4">
-                <p className="text-[11px] text-neutral-500">
+              <div className="mt-2 flex flex-col gap-5">
+                <p className="text-xs text-muted-foreground">
                   {result.name ? `${result.name}님의 사주` : "나의 사주"} · {result.saju_year}년생 {result.zodiac_animal}띠 · {result.solar_term} 이후 출생 · 일간 {result.day_master.stem}({result.day_master.element})
                 </p>
 
@@ -166,18 +167,18 @@ export function SajuForm({ header }: { header: ReactNode }) {
                     {PILLAR_LABELS.map(([key, label]) => {
                       const pillar = result.pillars[key];
                       return (
-                        <div key={key} className="rounded-md border border-neutral-200 py-3">
-                          <p className="text-[11px] text-neutral-500">{label}</p>
+                        <div key={key} className="rounded-2xl bg-brand-ice py-4 dark:bg-brand-navy">
+                          <p className="text-xs text-muted-foreground">{label}</p>
                           {pillar ? (
                             <>
-                              <p className="mt-1 text-2xl font-bold">{pillar.hanja}</p>
-                              <p className="text-xs">{pillar.name}</p>
-                              <p className="mt-1 text-[11px] text-neutral-500">
+                              <p className="mt-1 text-2xl font-bold text-brand-navy md:text-4xl dark:text-white">{pillar.hanja}</p>
+                              <p className="mt-1 text-sm">{pillar.name}</p>
+                              <p className="mt-1 text-xs text-muted-foreground">
                                 {pillar.stem_element} · {pillar.branch_element}
                               </p>
                             </>
                           ) : (
-                            <p className="mt-3 text-xs text-neutral-400">시간 미입력</p>
+                            <p className="mt-3 text-xs text-muted-foreground">시간 미입력</p>
                           )}
                         </div>
                       );
@@ -186,14 +187,14 @@ export function SajuForm({ header }: { header: ReactNode }) {
                 )}
 
                 {activeId === "elements" && (
-                  <ul className="flex flex-col gap-2">
+                  <ul className="flex flex-col gap-4">
                     {Object.entries(result.elements).map(([element, count]) => (
-                      <li key={element} className="flex items-center gap-2 text-xs">
+                      <li key={element} className="flex items-center gap-3 text-sm">
                         <span className="w-4">{element}</span>
                         <Progress
                           value={total ? (count / total) * 100 : 0}
                           aria-label={`${element} 기운 ${count}개`}
-                          className={`h-2.5 flex-1 bg-neutral-100 ${ELEMENT_COLORS[element] ?? ""}`}
+                          className={`h-3 flex-1 bg-brand-ice dark:bg-brand-navy ${ELEMENT_COLORS[element] ?? ""}`}
                         />
                         <span className="w-6 text-right font-bold">{count}</span>
                       </li>
@@ -202,7 +203,7 @@ export function SajuForm({ header }: { header: ReactNode }) {
                 )}
 
                 {activeId === "reading" && (
-                  <div className="flex flex-col gap-1.5 rounded-md bg-neutral-50 p-3 text-xs leading-relaxed">
+                  <div className="flex flex-col gap-2 rounded-2xl bg-brand-ice p-5 text-sm leading-relaxed break-keep dark:bg-brand-navy">
                     <p>{result.reading.personality}</p>
                     <p>{result.reading.strongest}</p>
                     <p>{result.reading.balance}</p>
@@ -210,12 +211,12 @@ export function SajuForm({ header }: { header: ReactNode }) {
                 )}
 
                 {activeId === "lucky" && (
-                  <p className="rounded-md bg-neutral-50 p-3 text-xs font-bold">
+                  <p className="rounded-2xl bg-brand-ice p-5 text-base font-bold break-keep dark:bg-brand-navy">
                     행운의 색: {result.reading.lucky_color} · 행운의 방향: {result.reading.lucky_direction}
                   </p>
                 )}
 
-                <p className="text-[11px] text-neutral-400">{result.notice}</p>
+                <p className="text-xs text-muted-foreground">{result.notice}</p>
               </div>
             )}
           </CardContent>

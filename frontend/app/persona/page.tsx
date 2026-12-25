@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
+import { PageBanner } from "@/components/page-banner";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardAction, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -19,29 +20,30 @@ const PERSONA_ITEMS: { title: string; description: string; image: string; href?:
 
 export default function PersonaPage() {
   return (
-    <main className="min-h-svh bg-neutral-50 px-6 pt-24 pb-10 dark:bg-background">
-      <div className="mx-auto max-w-3xl">
-        <h1 className="text-2xl font-bold">Persona</h1>
-        <p className="mt-1 text-xs text-muted-foreground">사주팔자로 시작하는 AI 자기 탐색</p>
-
-        <ul className="mt-5 grid gap-4 sm:grid-cols-2 md:grid-cols-3">
+    <main className="min-h-svh bg-background pt-19 pb-14">
+      <PageBanner title="페르소나" description="사주팔자로 시작하는 AI 자기 탐색" fox="guide" />
+      <div className="mx-auto max-w-5xl px-6 pt-8">
+        <ul className="grid gap-5 sm:grid-cols-2 md:grid-cols-3">
           {PERSONA_ITEMS.map(({ title, description, image, href }) => (
             <li key={title}>
-              <Card className="h-full pt-0 shadow-md ring-0 transition hover:-translate-y-0.5 hover:bg-neutral-200 dark:hover:bg-accent">
-                <Image src={image} alt="" width={238} height={157} loading="eager" className="aspect-3/2 w-full object-cover" />
+              <Card className="relative h-full rounded-2xl pt-0 shadow-lg shadow-brand-indigo/10 ring-0 transition has-[a]:hover:-translate-y-0.5 has-[a]:hover:shadow-xl">
+                {/* 흑백 그림에 브랜드 파란색을 입힌다. */}
+                <div className="isolate bg-brand-sky">
+                  <Image src={image} alt="" width={320} height={211} loading="eager" className="aspect-3/2 w-full object-cover mix-blend-luminosity" />
+                </div>
                 <CardHeader>
-                  <CardTitle className="text-sm font-bold">{title}</CardTitle>
-                  <CardDescription className="text-xs">{description}</CardDescription>
+                  <CardTitle className="text-base font-bold">{title}</CardTitle>
+                  <CardDescription className="text-sm break-keep">{description}</CardDescription>
                   <CardAction>
                     {href ? (
-                      <Badge asChild>
-                        <Link href={href} aria-label={`${title} 시작하기`}>
+                      <Badge asChild className="bg-brand-blue text-white">
+                        <Link href={href} aria-label={`${title} 시작하기`} className="after:absolute after:inset-0">
                           시작하기
                           <ArrowUpRight aria-hidden="true" data-icon="inline-end" />
                         </Link>
                       </Badge>
                     ) : (
-                      <Badge variant="secondary" className="text-muted-foreground">
+                      <Badge variant="secondary" className="bg-brand-ice text-brand-indigo dark:bg-brand-indigo dark:text-brand-ice">
                         준비 중
                       </Badge>
                     )}

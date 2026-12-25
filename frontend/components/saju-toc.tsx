@@ -42,7 +42,7 @@ export function SajuToc({ open, activeId, onOpenChange, onSelect }: SajuTocProps
           aria-expanded={open}
           aria-controls="saju-toc"
           onClick={() => onOpenChange(!open)}
-          className="h-10 rounded-xl px-4 font-bold"
+          className="h-11 rounded-full bg-brand-navy px-5 font-bold text-white hover:bg-brand-indigo dark:bg-brand-indigo"
         >
           <Icon aria-hidden="true" />
           {open ? "목차 닫기" : "목차"}
@@ -53,7 +53,7 @@ export function SajuToc({ open, activeId, onOpenChange, onSelect }: SajuTocProps
         id="saju-toc"
         aria-label="사주 목차"
         hidden={!open}
-        className="mt-3 rounded-2xl border border-neutral-200 bg-card p-4 text-neutral-900"
+        className="mt-3 rounded-3xl border bg-card p-4 shadow-lg shadow-brand-indigo/10"
       >
         <div className="grid gap-4 sm:grid-cols-2">
           {SAJU_GROUPS.map((group) => (
@@ -67,7 +67,7 @@ export function SajuToc({ open, activeId, onOpenChange, onSelect }: SajuTocProps
                       variant="ghost"
                       aria-current={id === activeId ? "true" : undefined}
                       onClick={() => onSelect(id)}
-                      className="h-10 w-full justify-start gap-3 rounded-xl px-2 font-normal text-neutral-500 aria-[current]:bg-neutral-200 aria-[current]:font-bold aria-[current]:text-neutral-900"
+                      className="h-11 w-full justify-start gap-3 rounded-xl px-2 font-normal text-muted-foreground aria-[current]:bg-brand-ice aria-[current]:font-bold aria-[current]:text-brand-navy dark:aria-[current]:bg-brand-indigo dark:aria-[current]:text-white dark:aria-[current]:hover:bg-brand-indigo"
                     >
                       <span>{number}</span>
                       {label}
