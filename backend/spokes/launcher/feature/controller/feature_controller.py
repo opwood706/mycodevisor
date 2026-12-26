@@ -1,6 +1,5 @@
 from fastapi import APIRouter, Body, HTTPException #컨트롤러에 살고있는 애들을 라우터
 from backend.spokes.launcher.feature.model.feature_model import FeatureFile, FeatureFilePreview
-from backend.spokes.launcher.feature.service.feature_service import FeatureService
 
 
 router = APIRouter(prefix="/features") # 라우터 객체 생성 
@@ -12,6 +11,7 @@ def features():
 
 @file_router.post("/files/preview", response_model=FeatureFilePreview) # 파일을 저장하지 않고 앞부분만 읽어서 돌려줌
 def preview_feature_file(file_name: str, content: bytes = Body(b"", media_type="application/octet-stream")):
+    from backend.spokes.launcher.feature.service.feature_service import FeatureService
     try:
         return FeatureService().preview_file(file_name, content)
     except ValueError as error:
@@ -19,6 +19,7 @@ def preview_feature_file(file_name: str, content: bytes = Body(b"", media_type="
 
 @file_router.post("/files", response_model=FeatureFile) # 프론트에서 드롭한 csv 파일 하나를 받아 저장함
 def upload_feature_file(file_name: str, content: bytes = Body(b"", media_type="text/csv")):
+    from backend.spokes.launcher.feature.service.feature_service import FeatureService
     try:
         return FeatureService().save_csv(file_name, content)
     except ValueError as error:
@@ -28,6 +29,7 @@ def upload_feature_file(file_name: str, content: bytes = Body(b"", media_type="t
 
 @file_router.post("/files/xls", response_model=FeatureFile) # 프론트에서 드롭한 xls 파일 하나를 받아 저장함
 def upload_feature_xls_file(file_name: str, content: bytes = Body(b"", media_type="application/vnd.ms-excel")):
+    from backend.spokes.launcher.feature.service.feature_service import FeatureService
     try:
         return FeatureService().save_xls(file_name, content)
     except ValueError as error:
@@ -37,6 +39,7 @@ def upload_feature_xls_file(file_name: str, content: bytes = Body(b"", media_typ
 
 @file_router.post("/files/xlsx", response_model=FeatureFile) # 프론트에서 드롭한 xlsx 파일 하나를 받아 저장함
 def upload_feature_xlsx_file(file_name: str, content: bytes = Body(b"", media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")):
+    from backend.spokes.launcher.feature.service.feature_service import FeatureService
     try:
         return FeatureService().save_xlsx(file_name, content)
     except ValueError as error:
