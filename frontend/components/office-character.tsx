@@ -1,64 +1,12 @@
 "use client";
 
+import { useMemo, useRef, useState } from "react";
+import { useFrame } from "@react-three/fiber";
+import { useGLTF } from "@react-three/drei";
 import * as THREE from "three";
-import { hairGeometry, type HairStyle } from "@/lib/office-hair";
-import type { Agent } from "@/lib/office-layout";
-import type { SpriteRole } from "@/lib/office-sprites";
+import type { CharacterKind } from "@/lib/office-layout";
 
-// 도형으로 만든 3D 직원. 관절(엉덩이·무릎·팔·머리)이 있어 의자에 앉고 걷고 타자를 친다.
-
-export type Look = {
-  hair: string;
-  hairStyle: HairStyle;
-  torso: string; // 재킷·가디건·후드
-  sleeve: string;
-  collar: string; // 안에 입은 셔츠
-  bottom: string; // 치마 또는 바지
-  skirt: boolean;
-  socks: string; // 치마일 때 종아리 색
-  shoes: string;
-  suit?: string; // 정장 깃 색(정장일 때)
-  tie?: string;
-  brow?: string;
-  glasses?: boolean;
-  headset?: boolean;
-  headband?: string;
-  clip?: string;
-  lanyard?: string;
-};
-
-// 바지 정장
-const suit = (hair: string, hairStyle: HairStyle, color: string, lapel: string, tie: string): Look => ({
-  hair,
-  hairStyle,
-  torso: color,
-  sleeve: color,
-  collar: "#f4f6fb",
-  bottom: lapel,
-  skirt: false,
-  socks: lapel,
-  shoes: "#23252e",
-  suit: lapel,
-  tie,
-});
-
-// 역할별 차림(추가한 직원). 기본 직원은 fox-character.tsx의 여우다.
-export const LOOKS: Record<SpriteRole, Look> = {
-  secretary: { ...suit("#3a2a26", "bob", "#33466f", "#24345a", "#7fb8f2"), clip: "#d9b44a" },
-  marketing: { hair: "#ee8f80", hairStyle: "wavy", torso: "#e2b45c", sleeve: "#e2b45c", collar: "#b8d6ee", bottom: "#4d9a80", skirt: true, socks: "#f8f8f6", shoes: "#c98d52", headband: "#9adac8" },
-  eng_qa: { hair: "#4a74cf", hairStyle: "messy", torso: "#6d93cc", sleeve: "#6d93cc", collar: "#f8fafc", bottom: "#33405f", skirt: false, socks: "#33405f", shoes: "#eef0f3", glasses: true },
-  hr: { hair: "#5a4034", hairStyle: "short", torso: "#5b7ea6", sleeve: "#5b7ea6", collar: "#f3f5fa", bottom: "#39435c", skirt: false, socks: "#39435c", shoes: "#2c2f3a", lanyard: "#7fb8f2" },
-};
-
-export const lookOf = (agent: Agent): Look => LOOKS[agent.sprite];
-
-const SKIN = "#fbe0cf";
-export const HIP_Y = 0.3;
-
-function Std({ color, roughness = 0.7 }: { color: string; roughness?: number }) {
-  return <meshStandardMaterial color={color} roughness={roughness} />;
-}
-
+// 3D 직원. 관절(엉덩이·무릎·팔·머리)이 있어 의자에 앉고 걷고 타자를 친다. 원본 3D 파일을 tools/office-fox로 줄인 것이다.
 export type Rig = {
   body: THREE.Group | null;
   head: THREE.Group | null;
@@ -66,209 +14,156 @@ export type Rig = {
   knees: (THREE.Group | null)[];
   arms: (THREE.Group | null)[];
 };
+// 관절 그룹을 부모의 리그에 등록한다. 애니메이션은 Agent3D의 useFrame이 돌린다.
+export type SetPart = (key: keyof Rig, index?: number) => (group: THREE.Group | null) => void;
+export const HIP_Y = 0.3; // 의자에 앉았을 때 엉덩이 관절의 높이
 
-function Hair({ look }: { look: Look }) {
-  const { hair, hairStyle } = look;
-  return (
-    <group position={[0, 0.3, 0]}>
-      <mesh geometry={hairGeometry(hairStyle)} scale={[1.02, 1, 1.02]}>
-        <meshStandardMaterial color={hair} roughness={0.5} side={THREE.DoubleSide} />
-      </mesh>
-      {hairStyle === "bun" && (
-        <mesh position={[0, 0.36, -0.08]} scale={[1, 0.85, 1]}>
-          <sphereGeometry args={[0.15, 20, 16]} />
-          <Std color={hair} roughness={0.5} />
-        </mesh>
-      )}
-      {/* 후드 귀 */}
-      {hairStyle === "hood" &&
-        [-1, 1].map((side) => (
-          <mesh key={side} position={[side * 0.17, 0.3, 0.04]}>
-            <sphereGeometry args={[0.085, 18, 14]} />
-            <Std color={hair} />
-          </mesh>
-        ))}
-      {look.headband && (
-        <mesh rotation={[-0.3, 0, 0]}>
-          <torusGeometry args={[0.345, 0.026, 8, 32, Math.PI]} />
-          <Std color={look.headband} roughness={0.5} />
-        </mesh>
-      )}
-      {look.clip && (
-        <mesh position={[-0.19, 0.15, 0.27]} rotation={[0, -0.5, 0.5]}>
-          <boxGeometry args={[0.1, 0.028, 0.02]} />
-          <meshStandardMaterial color={look.clip} metalness={0.5} roughness={0.3} />
-        </mesh>
-      )}
-      {look.headset && (
-        <>
-          <mesh rotation={[-0.1, 0, 0]}>
-            <torusGeometry args={[0.365, 0.018, 8, 36, Math.PI]} />
-            <Std color="#262b38" roughness={0.4} />
-          </mesh>
-          {[-1, 1].map((side) => (
-            <mesh key={side} position={[side * 0.345, -0.03, 0]} rotation={[0, 0, Math.PI / 2]}>
-              <cylinderGeometry args={[0.075, 0.075, 0.06, 20]} />
-              <Std color="#262b38" roughness={0.4} />
-            </mesh>
-          ))}
-          <mesh position={[0.24, -0.17, 0.2]} rotation={[0.5, 0.9, 0.35]}>
-            <capsuleGeometry args={[0.012, 0.16, 4, 8]} />
-            <Std color="#262b38" />
-          </mesh>
-        </>
-      )}
-    </group>
-  );
+const MODELS: Record<CharacterKind, string> = {
+  general_manager: "/office/fox-general-manager.glb",
+  manager: "/office/fox-manager.glb",
+  staff: "/office/fox-staff.glb",
+  male_staff: "/office/cat-male-staff.glb",
+  female_staff: "/office/cat-female-staff.glb",
+};
+// 매니저별 정장 색(없으면 기본 남색). 털 색은 모두 같다.
+const DEFAULT_SUIT = "#1e2446";
+const SUIT_COLORS: Record<string, string> = {
+  claude_code: "#d97757",
+  claude_duet: "#d97757",
+  muse: "#0668e1",
+  gemini: "#9b72cb",
+  codex: "#000000",
+};
+const SCALE = 0.9; // 다른 직원과 키를 맞춘다.
+const FOX_BRIGHTNESS = 0.9; // 톤매핑을 끄고 원본 색을 살리되, 흰 털이 하얗게 날아가지 않게 한다.
+const CAT_BRIGHTNESS = 1.06; // 고양이 털은 흰색보다 어두운 크림색이라 조금 밝힌다.
+const SKIRT_LEGS = { y: -0.05, z: 0.12 }; // 치마를 입고 앉으면 다리가 치마 앞으로 나오게 옮긴다.
+const SEAT_LIFT = 0.03; // 허벅지가 굵어 좌판에 덜 묻히게 올린다.
+const WAVE_AFTER = 0.4; // 걸음을 멈추고 인사를 시작하기까지(초)
+const LIMBS = ["R", "L"]; // 관절 순서: 0이 -x(캐릭터의 오른쪽)
+
+// 매니저 파일은 그림의 투명도(255: 그대로, 128: 정장)로 정장 부분을 표시해 두었다. 그 부분에만 정장 색을 곱한다.
+function dyeSuit(material: THREE.MeshStandardMaterial, color: string) {
+  const suitColor = { value: new THREE.Color(color) };
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.suitColor = suitColor;
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", "#include <common>\nuniform vec3 suitColor;")
+      .replace("#include <map_fragment>", "#include <map_fragment>\ndiffuseColor.rgb *= mix(vec3(1.0), suitColor, clamp((1.0 - sampledDiffuseColor.a) * 2.0, 0.0, 1.0));");
+  };
 }
 
-function Face({ look }: { look: Look }) {
+export function OfficeCharacter({ agentId, kind, setPart }: { agentId: string; kind: CharacterKind; setPart: SetPart }) {
+  const { scene } = useGLTF(MODELS[kind]);
+  const parts = useMemo(() => {
+    const copy = scene.clone();
+    const made = new Map<THREE.Material, THREE.MeshStandardMaterial>();
+    copy.traverse((object) => {
+      if (!(object instanceof THREE.Mesh)) return;
+      const source = object.material as THREE.MeshStandardMaterial;
+      let material = made.get(source);
+      if (!material) {
+        material = source.clone();
+        material.toneMapped = false;
+        material.color.multiplyScalar(kind === "male_staff" || kind === "female_staff" ? CAT_BRIGHTNESS : FOX_BRIGHTNESS);
+        if (material.map) {
+          material.map.anisotropy = 8;
+          // 축소본(mipmap)을 쓰면 그림에서 이웃한 흰 발과 남색 바지의 색이 섞여 이음새에 선이 생긴다. 눈이 있는 얼굴만 축소본을 쓴다.
+          if (source.name !== "Head") {
+            material.map.generateMipmaps = false;
+            material.map.minFilter = THREE.LinearFilter;
+          }
+        }
+        if (kind === "manager" && /^(Body|Arm|Leg)/.test(source.name)) dyeSuit(material, SUIT_COLORS[agentId] ?? DEFAULT_SUIT);
+        made.set(source, material);
+      }
+      object.material = material;
+    });
+    // 관절 위치는 부모 그룹이 맡고, 모양은 그 안의 원점에 둔다.
+    return new Map(
+      copy.children.map((shape) => {
+        const at = shape.position.clone();
+        shape.position.set(0, 0, 0);
+        return [shape.name, { shape, at }];
+      }),
+    );
+  }, [agentId, kind, scene]);
+  const rootRef = useRef<THREE.Group>(null);
+  const hipRef = useRef<THREE.Group | null>(null);
+  const legsRef = useRef<THREE.Group>(null);
+  const tailRef = useRef<THREE.Group>(null);
+  const itemRef = useRef<THREE.Group>(null);
+  const rightArmRef = useRef<THREE.Group | null>(null);
+  const loweredRef = useRef<THREE.Group>(null);
+  const waveRef = useRef<THREE.Group>(null);
+  const busyAt = useRef(0); // 마지막으로 걷거나 앉거나 팔을 쓴 시각
+  const [phase] = useState(() => Math.random() * Math.PI * 2); // 여러 명의 꼬리가 똑같이 움직이지 않게 한다.
+  const at = (name: string) => parts.get(name)?.at ?? new THREE.Vector3();
+  const shape = (name: string) => {
+    const part = parts.get(name);
+    return part ? <primitive object={part.shape} /> : null;
+  };
+  const hipDrop = HIP_Y - at("ThighL").y * SCALE + SEAT_LIFT;
+
+  // 꼬리는 살랑거리고, 앉으면 등받이를 피해 옆으로 돌린다. 손에 든 물건은 두 손을 쓰는 동안(앉아 있을 때) 치운다.
+  useFrame(({ clock }) => {
+    const sit = THREE.MathUtils.clamp((hipRef.current?.rotation.x ?? 0) / (-Math.PI / 2), 0, 1);
+    if (rootRef.current) rootRef.current.position.y = hipDrop * sit;
+    if (legsRef.current && kind === "female_staff") legsRef.current.position.set(0, SKIRT_LEGS.y * sit, SKIRT_LEGS.z * sit);
+    if (tailRef.current) tailRef.current.rotation.set(0, Math.sin(clock.elapsedTime * 1.8 + phase) * 0.1 - sit * 0.25, sit * 0.2);
+    if (itemRef.current) itemRef.current.visible = sit < 0.75;
+    // 1층 직원은 가만히 서 있을 때만 든 팔로 인사하고, 그 밖에는 내린 팔을 쓴다.
+    if (waveRef.current && loweredRef.current && rightArmRef.current) {
+      const { x, z } = rightArmRef.current.rotation;
+      if (Math.abs(hipRef.current?.rotation.x ?? 0) > 0.03 || Math.abs(x) > 0.3 || Math.abs(z) > 0.5) busyAt.current = clock.elapsedTime;
+      const waving = clock.elapsedTime - busyAt.current > WAVE_AFTER;
+      waveRef.current.visible = waving;
+      loweredRef.current.visible = !waving;
+      waveRef.current.rotation.z = Math.sin(clock.elapsedTime * 5 + phase) * 0.08;
+    }
+  });
+
   return (
-    <group position={[0, 0.3, 0]}>
-      <mesh>
-        <sphereGeometry args={[0.29, 32, 24]} />
-        <Std color={SKIN} roughness={0.6} />
-      </mesh>
-      {[-1, 1].map((side) => (
-        <group key={side}>
-          {/* 큰 눈 + 하이라이트 */}
-          <mesh position={[side * 0.105, -0.01, 0.258]} scale={[0.8, 1.15, 0.45]}>
-            <sphereGeometry args={[0.062, 16, 12]} />
-            <meshStandardMaterial color="#2a2324" roughness={0.25} />
-          </mesh>
-          <mesh position={[side * 0.105 + 0.018, 0.015, 0.285]}>
-            <sphereGeometry args={[0.016, 8, 6]} />
-            <meshBasicMaterial color="#ffffff" />
-          </mesh>
-          {/* 눈썹 */}
-          <mesh position={[side * 0.108, 0.088, 0.262]} rotation={[0, 0, Math.PI / 2 - side * 0.14]}>
-            <capsuleGeometry args={[0.009, 0.05, 4, 8]} />
-            <Std color={look.brow ?? look.hair} />
-          </mesh>
-          {/* 볼터치 */}
-          <mesh position={[side * 0.17, -0.1, 0.22]} scale={[1, 0.55, 0.35]}>
-            <sphereGeometry args={[0.05, 12, 8]} />
-            <meshStandardMaterial color="#f7a3a8" roughness={0.9} transparent opacity={0.75} />
-          </mesh>
-          {/* 귀 */}
-          <mesh position={[side * 0.285, -0.02, 0]} scale={[0.5, 0.9, 0.7]}>
-            <sphereGeometry args={[0.06, 10, 8]} />
-            <Std color={SKIN} />
-          </mesh>
-          {look.glasses && (
-            <mesh position={[side * 0.105, -0.01, 0.29]}>
-              <torusGeometry args={[0.08, 0.012, 8, 24]} />
-              <meshStandardMaterial color="#2b2b30" roughness={0.4} />
-            </mesh>
-          )}
+    <group ref={rootRef} scale={SCALE}>
+      <group ref={setPart("body")}>
+        <group position={at("Body")}>{shape("Body")}</group>
+        <group ref={tailRef} position={at("Tail")}>
+          {shape("Tail")}
         </group>
-      ))}
-      {look.glasses && (
-        <mesh position={[0, -0.02, 0.3]}>
-          <boxGeometry args={[0.06, 0.012, 0.012]} />
-          <meshStandardMaterial color="#2b2b30" />
-        </mesh>
-      )}
-      {/* 웃는 입 */}
-      <mesh position={[0, -0.12, 0.262]} rotation={[0.25, 0, Math.PI]}>
-        <torusGeometry args={[0.035, 0.008, 6, 14, Math.PI]} />
-        <meshStandardMaterial color="#9b4a4a" />
-      </mesh>
-    </group>
-  );
-}
-
-type PartKey = "body" | "head" | "hips" | "knees" | "arms";
-export type SetPart = (key: PartKey, index?: number) => (group: THREE.Group | null) => void;
-
-// setPart로 관절 그룹(몸통·머리·엉덩이·무릎·팔)을 부모의 리그에 등록한다. 애니메이션은 Agent3D의 useFrame이 돌린다.
-export function CharacterModel({ look, setPart }: { look: Look; setPart: SetPart }) {
-  return (
-    <group ref={setPart("body")}>
-      {/* 다리: 엉덩이(허벅지) → 무릎(종아리·신발) 두 마디 */}
-      {[-1, 1].map((side, index) => (
-        <group key={side} ref={setPart("hips", index)} position={[side * 0.075, HIP_Y, 0]}>
-          <mesh position={[0, -0.075, 0]}>
-            <capsuleGeometry args={[0.058, 0.08, 4, 10]} />
-            <Std color={look.skirt ? SKIN : look.bottom} />
-          </mesh>
-          <group ref={setPart("knees", index)} position={[0, -0.15, 0]}>
-            <mesh position={[0, -0.055, 0]}>
-              <capsuleGeometry args={[0.052, 0.06, 4, 10]} />
-              <Std color={look.socks} />
-            </mesh>
-            <mesh position={[0, -0.125, 0.035]} scale={[1, 0.6, 1.45]}>
-              <sphereGeometry args={[0.065, 14, 10]} />
-              <Std color={look.shoes} roughness={0.45} />
-            </mesh>
+        <group ref={legsRef}>
+          {LIMBS.map((side, index) => (
+            <group
+              key={side}
+              ref={(group) => {
+                setPart("hips", index)(group);
+                if (index === 0) hipRef.current = group;
+              }}
+              position={at(`Thigh${side}`)}
+            >
+              {shape(`Thigh${side}`)}
+              <group ref={setPart("knees", index)} position={at(`Shin${side}`)}>
+                {shape(`Shin${side}`)}
+              </group>
+            </group>
+          ))}
+        </group>
+        {LIMBS.map((side, index) => (
+          <group
+            key={side}
+            ref={(group) => {
+              setPart("arms", index)(group);
+              if (side === "R") rightArmRef.current = group;
+            }}
+            position={at(`Arm${side}`)}
+          >
+            <group ref={side === "R" ? loweredRef : undefined}>{shape(`Arm${side}`)}</group>
+            {side === "R" && parts.has("ArmWave") && <group ref={waveRef}>{shape("ArmWave")}</group>}
+            {side === "L" && <group ref={itemRef}>{shape("Item")}</group>}
           </group>
+        ))}
+        <group ref={setPart("head")} position={at("Head")}>
+          {shape("Head")}
         </group>
-      ))}
-      {/* 치마 또는 바지 허리 */}
-      {look.skirt ? (
-        <mesh position={[0, 0.29, 0]}>
-          <cylinderGeometry args={[0.135, 0.2, 0.17, 20]} />
-          <Std color={look.bottom} />
-        </mesh>
-      ) : (
-        <mesh position={[0, 0.32, 0]} scale={[1, 0.7, 0.85]}>
-          <sphereGeometry args={[0.15, 18, 12]} />
-          <Std color={look.bottom} />
-        </mesh>
-      )}
-      {/* 몸통과 셔츠 깃 */}
-      <mesh position={[0, 0.46, 0]} scale={[1, 1, 0.82]}>
-        <capsuleGeometry args={[0.15, 0.12, 8, 18]} />
-        <Std color={look.torso} />
-      </mesh>
-      <mesh position={[0, 0.55, 0.1]} rotation={[0.35, 0, Math.PI / 4]} scale={[1, 1, 0.4]}>
-        <boxGeometry args={[0.11, 0.11, 0.08]} />
-        <Std color={look.collar} />
-      </mesh>
-      {look.lanyard && (
-        <>
-          <mesh position={[0, 0.56, 0.02]} rotation={[1.25, 0, 0]}>
-            <torusGeometry args={[0.13, 0.009, 6, 24, Math.PI]} />
-            <Std color={look.lanyard} />
-          </mesh>
-          <mesh position={[0, 0.43, 0.135]}>
-            <boxGeometry args={[0.08, 0.1, 0.012]} />
-            <Std color="#ffffff" roughness={0.4} />
-          </mesh>
-        </>
-      )}
-      {/* 정장 깃과 넥타이 */}
-      {look.suit !== undefined && (
-        <>
-          {[-1, 1].map((side) => (
-            <mesh key={side} position={[side * 0.052, 0.5, 0.122]} rotation={[-0.22, side * 0.3, side * 0.32]}>
-              <boxGeometry args={[0.05, 0.16, 0.022]} />
-              <Std color={look.suit ?? look.torso} />
-            </mesh>
-          ))}
-          <mesh position={[0, 0.5, 0.13]} rotation={[-0.2, 0, 0]}>
-            <boxGeometry args={[0.03, 0.14, 0.014]} />
-            <Std color={look.tie ?? look.collar} />
-          </mesh>
-        </>
-      )}
-      {/* 팔: 어깨에서 돈다 */}
-      {[-1, 1].map((side, index) => (
-        <group key={side} ref={setPart("arms", index)} position={[side * 0.19, 0.57, 0]}>
-          <mesh position={[0, -0.1, 0]}>
-            <capsuleGeometry args={[0.048, 0.13, 4, 10]} />
-            <Std color={look.sleeve} />
-          </mesh>
-          <mesh position={[0, -0.2, 0]}>
-            <sphereGeometry args={[0.046, 12, 10]} />
-            <Std color={SKIN} />
-          </mesh>
-        </group>
-      ))}
-      {/* 머리 */}
-      <group ref={setPart("head")} position={[0, 0.62, 0]}>
-        <Face look={look} />
-        <Hair look={look} />
       </group>
     </group>
   );

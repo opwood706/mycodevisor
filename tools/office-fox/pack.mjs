@@ -1,4 +1,4 @@
-// 원본 GLB(부위별로 나뉜 여우)를 사무실용으로 바꾼다: 무릎과 손에 든 물건을 나누고, 면을 줄이고 압축한다.
+// 원본 GLB(부위별로 나뉜 여우·고양이)를 사무실용으로 바꾼다: 무릎과 손에 든 물건을 나누고, 면을 줄이고 압축한다.
 // 실행: node pack.mjs <원본.glb> <결과.glb> [모양 오차] [suit]
 // suit: 정장 색을 화면에서 바꿀 수 있게 정장 부분을 그림의 투명도에 표시한다.
 import { readFileSync, writeFileSync } from "node:fs";
@@ -12,7 +12,6 @@ const ERROR = Number(process.argv[4] ?? 0.00025); // 면을 줄일 때 허용하
 const MARK_SUIT = process.argv[5] === "suit";
 const SUIT = [30, 36, 70]; // 원본 그림의 정장 색. 털은 더 밝은 남색(38, 46, 88)이라 구분된다.
 const WHITE = [243, 242, 248];
-const KNEE = -0.14; // 다리 관절에서 무릎까지의 높이
 const SCALE = 0.8; // 정수로 저장하는 좌표의 최댓값
 
 const [source, target] = process.argv.slice(2);
@@ -28,6 +27,9 @@ function read(index) {
   const at = bin.byteOffset + (view.byteOffset ?? 0) + byteOffset;
   return new Type(bin.buffer.slice(at, at + count * SIZE[type] * Type.BYTES_PER_ELEMENT));
 }
+// 다리 관절에서 무릎까지의 높이. 고양이는 여우보다 다리가 짧다.
+const nodeY = (name) => gltf.nodes.find((node) => node.name === name).translation[1];
+const KNEE = nodeY("Body") + nodeY("LegL") > 0.26 ? -0.14 : -0.11;
 const parts = []; // { name, at, material, p, n, u, f }
 for (const node of gltf.nodes) {
   if (node.mesh === undefined) continue;
@@ -43,10 +45,36 @@ for (const node of gltf.nodes) {
 // 오른팔을 들고 있는 원본은 그 팔을 인사용(ArmWave)으로 두고, 내린 오른팔은 왼팔을 뒤집어 쓴다(아래 nodes).
 const raised = parts.filter((part) => part.name === "ArmR" && part.p.some((v, i) => i % 3 === 1 && v > 0.2));
 for (const part of raised) part.name = "ArmWave";
-function splitLeg(part) {
+// 무릎 높이를 길게 가로지르는 면은 그 높이에서 잘라, 허벅지와 종아리의 끝이 찢어지지 않게 한다.
+function cutAtKnee(part) {
+  const [p, n, u, f] = [part.p, part.n, part.u, []].map((v) => Array.from(v)), made = new Map();
+  const cut = (a, b) => {
+    const key = a < b ? `${a},${b}` : `${b},${a}`;
+    if (!made.has(key)) {
+      const t = (KNEE - p[a * 3 + 1]) / (p[b * 3 + 1] - p[a * 3 + 1]), mix = (v, size) => { for (let k = 0; k < size; k++) v.push(v[a * size + k] * (1 - t) + v[b * size + k] * t); };
+      made.set(key, p.length / 3); mix(p, 3); mix(n, 3); mix(u, 2);
+    }
+    return made.get(key);
+  };
+  for (let i = 0; i < part.f.length; i += 3) {
+    let [a, b, c] = part.f.subarray(i, i + 3);
+    const y = [a, b, c].map((v) => part.p[v * 3 + 1]), up = y.map((v) => v > KNEE);
+    if (Math.max(...y) - Math.min(...y) < 0.1 || up.every((v) => v === up[0])) { f.push(a, b, c); continue; }
+    const alone = up.findIndex((v) => up.filter((w) => w === v).length === 1); // 혼자 다른 쪽에 있는 꼭짓점을 a로 둔다.
+    [a, b, c] = [0, 1, 2].map((k) => [a, b, c][(alone + k) % 3]);
+    const [ab, ac] = [cut(a, b), cut(a, c)];
+    f.push(a, ab, ac, ab, b, c, ab, c, ac);
+  }
+  return { ...part, p: Float32Array.from(p), n: Float32Array.from(n), u: Float32Array.from(u), f: Uint32Array.from(f) };
+}
+function splitLeg(source) {
+  const part = cutAtKnee(source);
   const { p, u, f } = part;
   const thigh = [], shin = [];
   for (let i = 0; i < f.length; i += 3) ((p[f[i] * 3 + 1] + p[f[i + 1] * 3 + 1] + p[f[i + 2] * 3 + 1]) / 3 > KNEE ? thigh : shin).push(f[i], f[i + 1], f[i + 2]);
+  const side = part.name.slice(-1);
+  const shinP = p.map((v, i) => (i % 3 === 1 ? v - KNEE : v));
+  if (thigh.length === 0) return parts.push({ ...part, name: `Shin${side}`, at: [0, KNEE, 0], p: shinP, f: Uint32Array.from(shin), edge: true }); // 신발처럼 무릎 아래에만 있는 부분
   // 무릎을 굽혔을 때 틈을 메우는 공. 무릎 높이의 다리 단면보다 조금 작다.
   const ring = []; for (let i = 0; i < p.length; i += 3) if (Math.abs(p[i + 1] - KNEE) < 0.012) ring.push([p[i], p[i + 2]]);
   const [x, z] = [0, 1].map((k) => { const v = ring.map((q) => q[k]), [a, b] = [Math.min(...v), Math.max(...v)]; return { middle: (a + b) / 2, radius: ((b - a) / 2) * 0.96 }; });
@@ -59,8 +87,6 @@ function splitLeg(part) {
     ball.n.push(...n); ball.p.push(x.middle + n[0] * x.radius, KNEE + n[1] * z.radius, z.middle + n[2] * z.radius); ball.u.push(u[pick * 2], u[pick * 2 + 1]);
     if (r < rows && c < cols) { const k = r * (cols + 1) + c; ball.f.push(k, k + 1, k + cols + 1, k + 1, k + cols + 2, k + cols + 1); }
   }
-  const side = part.name.slice(-1);
-  const shinP = p.map((v, i) => (i % 3 === 1 ? v - KNEE : v));
   parts.push({ ...part, name: `Thigh${side}`, f: Uint32Array.from(thigh), edge: true });
   parts.push({ ...part, name: `Thigh${side}`, p: Float32Array.from(ball.p), n: Float32Array.from(ball.n), u: Float32Array.from(ball.u), f: Uint32Array.from(ball.f), edge: true });
   parts.push({ ...part, name: `Shin${side}`, at: [0, KNEE, 0], p: shinP, f: Uint32Array.from(shin), edge: true });

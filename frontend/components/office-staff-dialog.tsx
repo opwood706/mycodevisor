@@ -44,7 +44,7 @@ function StaffManager() {
   const [confirmId, setConfirmId] = useState<string | null>(null); // 삭제 확인을 기다리는 직원
   const [name, setName] = useState("");
   const [role, setRole] = useState("");
-  const [sprite, setSprite] = useState<SpriteRole>("secretary");
+  const [sprite, setSprite] = useState<SpriteRole>("male_staff");
   const [editingId, setEditingId] = useState<string | null>(null); // 이름을 고치고 있는 직원
   const [draftName, setDraftName] = useState("");
 

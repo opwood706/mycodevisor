@@ -123,8 +123,6 @@ for i in range(4):
 ch(cx,cy-.35,0);a=math.radians(42);monitor(cx+1.3*math.cos(a),cy+1.3*math.sin(a),225,.61,'s-dash',.62,.38,1.1,lambda:mat('mshell','#aab3c4'))
 with T(cx+1.4*math.cos(math.radians(18)),cy+1.4*math.sin(math.radians(18)),252,.61):quad([(-.24,0,.03),(.24,0,.03),(.24,0,.4),(-.24,0,.4)],mat('holo','#ffffff','holo.png',glow=.8));quad([(.24,-.01,.03),(-.24,-.01,.03),(-.24,-.01,.4),(.24,-.01,.4)],mat('holo'))
 for a in list(range(10,67,9))+list(range(116,337,10)):hit(cx+1.45*math.cos(math.radians(a))-.17,cy+1.45*math.sin(math.radians(a))-.17,.34,.34)
-# 여우 발판
-fx,fy=10.75,7.35;cyl(fx,fy,0,1.15,.07,NVD(),seg=80,bev=.015);arc(fx,fy,.0,1.15,1.19,.05,0,360,GOLD(),110);disc(fx,fy,.0715,1.08,mat('pad','#ffffff','pad.png',glow=1.1),-math.pi/4,80);hit(fx-.8,fy-.8,1.6,1.6)
 # 개발 라운지
 rugq(.75,10.6,3.75,4.6,CR)
 sofa(.75,12.35,90,2.6,'#2f4a8a','sofab','#c07a45');sofa(2.85,10.55,0,2.3,'#b9683a','sofao','#2f4a8a');sofa(2.55,14.75,180,2.5,'#2f4a8a','sofab','#c07a45');ctable(2.6,12.65,1.5,.95,mat('ctop','#2a2e3b',rough=.35))
@@ -142,6 +140,6 @@ world('#c9d6f2',.42);light('SUN',(0,0,9),1.15,'#fff3e2',.15,(math.radians(36),ma
 light('AREA',(8,8,6),330,'#fff1de',9)
 for p in((.45,4,2.25),(.45,12.4,2.25),(.45,1.2,2.25),(7.8,.45,2.25),(13.1,.45,2.25)):light('SPOT',p,28,'#cfe0ff',.05,(0,0,0),1.5,.9)
 for p in((.3,9.38,1.3),(5.7,.3,1.3),(10,.3,1.3)):light('POINT',p,7,'#ffcf8a',.06)
-light('POINT',(fx,fy,.45),10,'#63c8ff',.4);light('POINT',(cx,cy,1.5),14,'#9fd8ff',.4)
+light('POINT',(cx,cy,1.5),14,'#9fd8ff',.4)
 print('POLY',sum(len(o.data.polygons) for o in OBJS),len(OBJS))
 if len(sys.argv)>1 and sys.argv[1]=='pre':preview('/tmp/p2.png',samples=24)

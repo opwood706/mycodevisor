@@ -14,6 +14,8 @@ ALL_FLOORS_AGENT_IDS = {"manager"}
 ROOM_NAMES = {"office_1f": "제1사무실", "office_2f": "제2사무실", "agent_room": "제2회의실"}
 # 제2회의실(agent_room) 자리 수. 프론트엔드 lib/agent-room-layout.ts의 AGENT_ROOM_SEATS 개수, office_agent_rooms.sql의 seat_index 범위와 같아야 한다.
 AGENT_ROOM_SEAT_COUNT = 12
+# 캐릭터가 네 가지이던 때 저장된 값. 지금의 남직원·여직원으로 바꿔 보여 준다.
+LEGACY_SPRITES = {"secretary": "female_staff", "marketing": "female_staff", "eng_qa": "male_staff", "hr": "male_staff"}
 
 
 class OfficeStaffInteractors:
@@ -25,11 +27,11 @@ class OfficeStaffInteractors:
     def list_staff(self) -> dict:
         rows = self.repository.list_rows()
         added_agents = [
-            {**{key: row[key] for key in ("agent_id", "name", "role", "sprite", "seat_index")}, "room_id": "office_1f", "is_personal": False}
+            {**{key: row[key] for key in ("agent_id", "name", "role", "seat_index")}, "sprite": LEGACY_SPRITES.get(row["sprite"], row["sprite"]), "room_id": "office_1f", "is_personal": False}
             for row in rows
             if not row["is_removed"]
         ] + [
-            {**{key: row[key] for key in ("agent_id", "name", "role", "sprite", "seat_index", "room_id")}, "is_personal": True}
+            {**{key: row[key] for key in ("agent_id", "name", "role", "seat_index", "room_id")}, "sprite": LEGACY_SPRITES.get(row["sprite"], row["sprite"]), "is_personal": True}
             for row in self.repository.list_member_agents()
         ]
         removed_agent_ids = [row["agent_id"] for row in rows if row["is_removed"]]

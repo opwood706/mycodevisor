@@ -4,7 +4,7 @@ import pytest
 
 from backend.tests.conftest import ADMIN, MEMBER, OTHER_TEAM, token_for
 
-STAFF = {"name": "이름", "role": "역할", "sprite": "hr"}
+STAFF = {"name": "이름", "role": "역할", "sprite": "male_staff"}
 MAIL = {"to": "to@example.com", "subject": "제목", "message": "내용"}
 AGENT = "mail"
 

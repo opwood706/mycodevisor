@@ -140,18 +140,25 @@ def test_only_admins_pick_built_in_staff(repository):
     with pytest.raises(OfficeStaffError) as error:
         me.select_agent("codex")
     assert error.value.status_code == 403 and repository.members == {}
-    added = OfficeStaffInteractors(repository).add_agent("고객 A", "고객", "hr")["added_agents"][0]
+    added = OfficeStaffInteractors(repository).add_agent("고객 A", "고객", "male_staff")["added_agents"][0]
     assert me.select_agent(added["agent_id"])["members"][0]["agent_id"] == added["agent_id"]
+
+
+def test_staff_saved_with_an_old_character_show_the_new_one(repository):
+    for seat_index, sprite in enumerate(("secretary", "marketing", "eng_qa", "hr", "male_staff", "female_staff")):
+        repository.insert_row({"agent_id": sprite, "name": "이름", "role": "역할", "sprite": sprite, "seat_index": seat_index})
+    shown = [agent["sprite"] for agent in OfficeStaffInteractors(repository).list_staff()["added_agents"]]
+    assert shown == ["female_staff", "female_staff", "male_staff", "male_staff", "male_staff", "female_staff"]
 
 
 def test_each_account_makes_one_staff_member(repository):
     me, other = (OfficeMemberInteractors(repository, user_id, MEMBER, False) for user_id in ("user-1", "user-2"))
-    made = me.create_personal_agent("나비", "디자인", "hr")
+    made = me.create_personal_agent("나비", "디자인", "male_staff")
     agent_id = made["personal_agent_id"]
     assert made["members"][0]["agent_id"] == agent_id and made["members"][0]["is_me"]
     assert [agent["is_personal"] for agent in made["staff"]["added_agents"]] == [True] and "user-1" not in json.dumps(made)
     assert other.get_personal_agent()["personal_agent_id"] is None
-    for action, status in ((lambda: me.create_personal_agent("둘째", "개발", "hr"), 409), (lambda: other.select_agent(agent_id), 403), (other.delete_personal_agent, 404)):
+    for action, status in ((lambda: me.create_personal_agent("둘째", "개발", "male_staff"), 409), (lambda: other.select_agent(agent_id), 403), (other.delete_personal_agent, 404)):
         with pytest.raises(OfficeStaffError) as error:
             action()
         assert error.value.status_code == status
@@ -162,7 +169,7 @@ def test_each_account_makes_one_staff_member(repository):
 
 def test_online_only_while_in_the_office_with_a_choice(repository):
     me, other = (OfficeMemberInteractors(repository, user_id, MEMBER, False) for user_id in ("user-1", "user-2"))
-    agent_id = me.create_personal_agent("나비", "디자인", "hr")["personal_agent_id"]
+    agent_id = me.create_personal_agent("나비", "디자인", "male_staff")["personal_agent_id"]
     online = lambda: [row["is_online"] for row in other.list_members()["members"]]
     assert online() == [False]
     me.enter_office()
@@ -181,22 +188,22 @@ def test_online_only_while_in_the_office_with_a_choice(repository):
 
 def test_personal_staff_fill_both_floors_without_sharing_a_desk(repository):
     staff = OfficeStaffInteractors(repository)
-    staff.add_agent("고객 A", "고객", "hr")
+    staff.add_agent("고객 A", "고객", "male_staff")
     staff.move_agent("mail", "office_2f")
     total = sum(FLOOR_SEAT_COUNTS.values()) - 2
     for number in range(total):
-        staff.add_personal_agent(f"user-{number}", "이름", "역할", "hr")
+        staff.add_personal_agent(f"user-{number}", "이름", "역할", "male_staff")
     after = staff.list_staff()
     desks = [(item["room_id"], item["seat_index"]) for item in after["added_agents"] + after["agent_rooms"]]
     assert len(desks) == len(set(desks)) == total + 2
     with pytest.raises(OfficeStaffError) as error:
-        staff.add_personal_agent("user-last", "이름", "역할", "hr")
+        staff.add_personal_agent("user-last", "이름", "역할", "male_staff")
     assert error.value.status_code == 409
 
 
 def test_admin_renames_and_removes_personal_staff(repository):
     staff = OfficeStaffInteractors(repository)
-    agent_id = staff.add_personal_agent("user-1", "나비", "디자인", "hr")
+    agent_id = staff.add_personal_agent("user-1", "나비", "디자인", "male_staff")
     assert staff.rename_agent(agent_id, "호랑이")["added_agents"][0]["name"] == "호랑이"
     assert staff.remove_agent(agent_id)["added_agents"] == []
 
@@ -223,7 +230,7 @@ def test_second_floor_agent_can_be_removed_and_restored(repository, agent_id):
 
 
 def test_new_staff_sits_in_the_office(repository):
-    staff = OfficeStaffInteractors(repository).add_agent("고객 A", "고객", "hr")
+    staff = OfficeStaffInteractors(repository).add_agent("고객 A", "고객", "male_staff")
     assert [agent["seat_index"] for agent in staff["added_agents"]] == [0]
     assert staff["agent_rooms"] == []
 
@@ -256,15 +263,15 @@ def test_the_manager_is_on_every_floor(repository):
 
 def test_visitors_and_added_staff_never_share_a_desk(repository):
     staff = OfficeStaffInteractors(repository)
-    added = staff.add_agent("고객 A", "고객", "hr")["added_agents"][0]
+    added = staff.add_agent("고객 A", "고객", "male_staff")["added_agents"][0]
     staff.move_agent(added["agent_id"], "office_2f") # 자리를 비워도 자기 책상은 남는다.
     for agent_id in sorted(SECOND_FLOOR_AGENT_IDS):
         staff.move_agent(agent_id, "office_1f")
-    after = staff.add_agent("고객 B", "고객", "hr")
+    after = staff.add_agent("고객 B", "고객", "male_staff")
     desks = [agent["seat_index"] for agent in after["added_agents"]] + [room["seat_index"] for room in after["agent_rooms"] if room["room_id"] == "office_1f"]
     assert sorted(desks) == list(range(10))
     with pytest.raises(OfficeStaffError) as error:
-        staff.add_agent("고객 C", "고객", "hr")
+        staff.add_agent("고객 C", "고객", "male_staff")
     assert error.value.status_code == 409
 
 
@@ -304,7 +311,7 @@ def test_member_without_approval_gets_403_from_the_api(login):
 
 def test_position_is_shared_and_reset_on_entering(repository):
     me, other = (OfficeMemberInteractors(repository, user_id, MEMBER, False) for user_id in ("user-1", "user-2"))
-    agent_id = me.create_personal_agent("나비", "디자인", "hr")["personal_agent_id"]
+    agent_id = me.create_personal_agent("나비", "디자인", "male_staff")["personal_agent_id"]
     me.enter_office()
     moved = me.save_position("agent_room", 3.5, 4.5)
     assert moved == {"positions": [{"agent_id": agent_id, "is_me": True, "x": 3.5, "y": 4.5}]}
@@ -355,7 +362,7 @@ def test_invalid_moves_and_messages_are_422(login, method, path, body):
 def test_a_chair_is_for_one_account_until_they_stand_up(repository):
     me, other = (OfficeMemberInteractors(repository, user_id, MEMBER, False) for user_id in ("user-1", "user-2"))
     for account in (me, other):
-        account.create_personal_agent("나비", "디자인", "hr")
+        account.create_personal_agent("나비", "디자인", "male_staff")
         account.enter_office()
     me.save_position("office_1f", 4.95, 12.98, True)
     me.save_position("office_1f", 4.95, 12.98, True) # 이미 내가 앉은 의자는 다시 눌러도 된다.

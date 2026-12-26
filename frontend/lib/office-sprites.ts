@@ -2,16 +2,14 @@ import type { OfficeAgentStatus } from "@/lib/office";
 
 // 직원 캐릭터의 종류와 동작. 모양은 components/office-character.tsx가 그린다.
 
-export type SpriteRole = "secretary" | "eng_qa" | "marketing" | "hr";
+export type SpriteRole = "male_staff" | "female_staff"; // 직원을 만들 때 고르는 캐릭터
 export type SpriteState = "idle" | "walk" | "work" | "report" | "approve";
 // 에이전트별 마지막 상태 변경 기록(클라이언트 전용). 업무를 마친 직후의 환호 동작에 쓴다.
 export type StatusChange = { previous: OfficeAgentStatus | undefined; changedAt: number };
 
 export const SPRITE_ROLES: { role: SpriteRole; label: string }[] = [
-  { role: "secretary", label: "비서" },
-  { role: "eng_qa", label: "개발·QA" },
-  { role: "marketing", label: "마케팅" },
-  { role: "hr", label: "HR·채용" },
+  { role: "male_staff", label: "남직원" },
+  { role: "female_staff", label: "여직원" },
 ];
 
 const APPROVE_MS = 3000;

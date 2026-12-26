@@ -19,7 +19,7 @@ export type Agent = {
   desk?: string; // 기본 직원의 담당 업무
   greeting: string;
   team: TeamId;
-  sprite: SpriteRole; // 캐릭터 스프라이트 시트(역할별 공유)
+  sprite?: SpriteRole; // 추가한 직원만 있다. 만들 때 고른 캐릭터
   home: Point3; // 자기 책상 뒤(카메라를 보고 앉는 자리)
   facing: "+x" | "-x" | "+y" | "-y"; // 자리에 앉았을 때 바라보는 방향(책상·모니터 쪽). 3D 뷰가 쓴다.
   floor?: FloorId; // 자리가 있는 층(없으면 1층)
@@ -52,36 +52,36 @@ const GUEST_Y = 14.25; // 1층 앞쪽의 고객·직원 공용 책상
 
 export const AGENTS: Agent[] = [
   // 총괄 비서(오케스트레이터): 모든 층에 상주한다.
-  { id: "manager", role: "총괄 비서", desk: "오케스트레이터", greeting: "안녕하세요. 어느 층에서든 필요한 일을 말씀해 주세요.", team: "ops", sprite: "secretary", ...seat(7.5, 6.9, "+y"), seats: { "1f": seat(7.5, 6.9, "+y"), "2f": seat(7.6, 7.3, "+y") }, hair: "#2f3550" },
+  { id: "manager", role: "총괄 비서", desk: "오케스트레이터", greeting: "안녕하세요. 어느 층에서든 필요한 일을 말씀해 주세요.", team: "ops", ...seat(7.5, 6.9, "+y"), seats: { "1f": seat(7.5, 6.9, "+y"), "2f": seat(7.6, 7.3, "+y") }, hair: "#2f3550" },
 
   // 1층 스태프
-  { id: "mail", role: "잡화상인", desk: "메일관리자", greeting: "새로 들어온 분의 메일을 관리하고 있어요.", team: "ops", sprite: "secretary", ...seat(2.4, ISLAND_FRONT, "-y"), href: "/admin/mail", hair: "#2f3550" },
-  { id: "seoul_manager", role: "서울 CCTV", desk: "CCTV 매니저", greeting: "데이터 수집부터 분석, 배분, 지도까지 서울 CCTV 업무를 총괄합니다.", team: "manager", sprite: "eng_qa", ...seat(11.25, CCTV_Y, "+y"), href: "/seoul", hair: "#2f3550" },
-  { id: "engineer", role: "피처 엔지니어", desk: "피처작업", greeting: "올려 주신 데이터에서 쓸 만한 피처를 찾고 있어요.", team: "ml", sprite: "eng_qa", ...seat(4.95, ISLAND_BACK, "+y"), href: "/feature-work", hair: "#3b5bd6", glasses: true },
-  { id: "modeler", role: "모델러", desk: "타이타닉", greeting: "승객 데이터로 생존 예측 모델을 다듬고 있어요.", team: "ml", sprite: "eng_qa", ...seat(7.15, ISLAND_BACK, "+y"), href: "/titanic", robot: true },
-  { id: "persona", role: "페르소나 디자이너", desk: "페르소나", greeting: "새 캐릭터의 성격을 설계하고 있어요.", team: "content", sprite: "marketing", ...seat(12.15, 5.75, "+x"), href: "/persona", hair: "#f59e4b" },
-  { id: "fortune", role: "사주풀이 관리자", desk: "사주풀이 관리", greeting: "사주풀이 페이지를 관리하고 있어요.", team: "content", sprite: "hr", ...seat(12.15, 8.05, "+x"), href: "/admin/saju", hair: "#b79ce0" },
+  { id: "mail", role: "잡화상인", desk: "메일관리자", greeting: "새로 들어온 분의 메일을 관리하고 있어요.", team: "ops", ...seat(2.4, ISLAND_FRONT, "-y"), href: "/admin/mail", hair: "#2f3550" },
+  { id: "seoul_manager", role: "서울 CCTV", desk: "CCTV 매니저", greeting: "데이터 수집부터 분석, 배분, 지도까지 서울 CCTV 업무를 총괄합니다.", team: "manager", ...seat(11.25, CCTV_Y, "+y"), href: "/seoul", hair: "#2f3550" },
+  { id: "engineer", role: "피처 엔지니어", desk: "피처작업", greeting: "올려 주신 데이터에서 쓸 만한 피처를 찾고 있어요.", team: "ml", ...seat(4.95, ISLAND_BACK, "+y"), href: "/feature-work", hair: "#3b5bd6", glasses: true },
+  { id: "modeler", role: "모델러", desk: "타이타닉", greeting: "승객 데이터로 생존 예측 모델을 다듬고 있어요.", team: "ml", ...seat(7.15, ISLAND_BACK, "+y"), href: "/titanic", robot: true },
+  { id: "persona", role: "페르소나 디자이너", desk: "페르소나", greeting: "새 캐릭터의 성격을 설계하고 있어요.", team: "content", ...seat(12.15, 5.75, "+x"), href: "/persona", hair: "#f59e4b" },
+  { id: "fortune", role: "사주풀이 관리자", desk: "사주풀이 관리", greeting: "사주풀이 페이지를 관리하고 있어요.", team: "content", ...seat(12.15, 8.05, "+x"), href: "/admin/saju", hair: "#b79ce0" },
 
   // 2층 LLM 임원
-  { id: "claude_code", role: "클로드 코드", desk: "개발 및 실행", greeting: "기능을 개발하고 실행까지 확인합니다.", team: "llm", sprite: "eng_qa", floor: "2f", ...seat(1.2, 12.35, "+x"), hair: "#3b5bd6" },
-  { id: "claude_duet", role: "클로드 듀엣", desk: "자동 개발자", greeting: "맡겨 두신 개발을 알아서 이어 갑니다.", team: "llm", sprite: "hr", floor: "2f", ...seat(2.85, 11.0, "+y"), hair: "#b79ce0" },
-  { id: "codex", role: "코덱스", desk: "코드 검토", greeting: "올라온 코드를 꼼꼼히 검토합니다.", team: "llm", sprite: "secretary", floor: "2f", ...seat(7.95, 11.9, "+y"), hair: "#2f3550" },
-  { id: "gemini", role: "제미나이", desk: "디자인 제작 및 초안", greeting: "디자인 초안을 그려 드려요.", team: "llm", sprite: "marketing", floor: "2f", ...seat(3.9, 3.95, "-x"), hair: "#f08a7e" },
-  { id: "muse", role: "뮤즈", desk: "SNS 관리", greeting: "SNS에 올릴 소식을 준비하고 있어요.", team: "llm", sprite: "hr", floor: "2f", ...seat(3.9, 2.0, "-x"), hair: "#b79ce0" },
-  { id: "pickle_adotall", role: "픽클 에이닷올", desk: "주식·경제·뉴스", greeting: "주식, 경제, 뉴스를 챙겨 봅니다.", team: "llm", sprite: "eng_qa", floor: "2f", ...seat(9.02, 2.4, "-y"), robot: true },
+  { id: "claude_code", role: "클로드 코드", desk: "개발 및 실행", greeting: "기능을 개발하고 실행까지 확인합니다.", team: "llm", floor: "2f", ...seat(1.2, 12.35, "+x"), hair: "#3b5bd6" },
+  { id: "claude_duet", role: "클로드 듀엣", desk: "자동 개발자", greeting: "맡겨 두신 개발을 알아서 이어 갑니다.", team: "llm", floor: "2f", ...seat(2.85, 11.0, "+y"), hair: "#b79ce0" },
+  { id: "codex", role: "코덱스", desk: "코드 검토", greeting: "올라온 코드를 꼼꼼히 검토합니다.", team: "llm", floor: "2f", ...seat(7.95, 11.9, "+y"), hair: "#2f3550" },
+  { id: "gemini", role: "제미나이", desk: "디자인 제작 및 초안", greeting: "디자인 초안을 그려 드려요.", team: "llm", floor: "2f", ...seat(3.9, 3.95, "-x"), hair: "#f08a7e" },
+  { id: "muse", role: "뮤즈", desk: "SNS 관리", greeting: "SNS에 올릴 소식을 준비하고 있어요.", team: "llm", floor: "2f", ...seat(3.9, 2.0, "-x"), hair: "#b79ce0" },
+  { id: "pickle_adotall", role: "픽클 에이닷올", desk: "주식·경제·뉴스", greeting: "주식, 경제, 뉴스를 챙겨 봅니다.", team: "llm", floor: "2f", ...seat(9.02, 2.4, "-y"), robot: true },
 
   // 2층 매니저(서브 에이전트)
-  { id: "titanic_manager", role: "타이타닉", desk: "타이타닉 매니저", greeting: "타이타닉 업무를 총괄합니다.", team: "manager", sprite: "secretary", floor: "2f", ...seat(13.75, 9.95, "-y"), href: "/titanic", hair: "#2f3550" },
-  { id: "persona_manager", role: "페르소나", desk: "페르소나 매니저", greeting: "페르소나 업무를 총괄합니다.", team: "manager", sprite: "marketing", floor: "2f", ...seat(13.65, 14.55, "-y"), href: "/persona", hair: "#f59e4b" },
+  { id: "titanic_manager", role: "타이타닉", desk: "타이타닉 매니저", greeting: "타이타닉 업무를 총괄합니다.", team: "manager", floor: "2f", ...seat(13.75, 9.95, "-y"), href: "/titanic", hair: "#2f3550" },
+  { id: "persona_manager", role: "페르소나", desk: "페르소나 매니저", greeting: "페르소나 업무를 총괄합니다.", team: "manager", floor: "2f", ...seat(13.65, 14.55, "-y"), href: "/persona", hair: "#f59e4b" },
 ];
 
 // 기본 직원은 모두 여우다: 총괄 매니저, 매니저(2층 직원과 서울 CCTV), 1층 직원. 다른 공간으로 옮겨도 같다.
-// 관리자나 사용자가 추가한 직원은 직접 고른 캐릭터를 쓰므로 undefined다.
-export type FoxRole = "general_manager" | "manager" | "staff";
-export function foxRoleOf(agent: Agent): FoxRole | undefined {
+// 관리자나 사용자가 추가한 직원은 만들 때 고른 고양이(남직원·여직원)다.
+export type CharacterKind = "general_manager" | "manager" | "staff" | SpriteRole;
+export function characterOf(agent: Agent): CharacterKind {
   if (agent.id === "manager") return "general_manager";
   if (agent.team === "llm" || agent.team === "manager") return "manager";
-  return AGENTS.some(({ id }) => id === agent.id) ? "staff" : undefined;
+  return agent.sprite ?? "staff";
 }
 
 // 추가한 직원이 앉는 1층 빈자리. 개수는 백엔드 office_staff_interactors.py의 SPARE_SEAT_COUNT와 같아야 한다.

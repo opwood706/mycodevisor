@@ -28,7 +28,7 @@ def pad(name,inner,outer,ds=3.2):
     path(x,P);x.set_source_rgba(*h('#6fd0ff'),.25);x.set_line_width(7);x.stroke()
     path(x,P);g=c.LinearGradient(0,0,0,100);g.add_color_stop_rgb(0,*h('#a5ecff'));g.add_color_stop_rgb(1,*h('#4a9bff'));x.set_source(g);x.fill()
     s.write_to_png(f'tex/{name}.png')
-pad('rug','#24375f','#111d38');pad('pad','#2a6fc9','#122a55',3.0)
+pad('rug','#24375f','#111d38')
 s=c.ImageSurface(c.FORMAT_ARGB32,900,480);x=c.Context(s);x.set_source_rgb(*h('#0e2442'));x.paint()
 x.set_source_rgb(*h('#8fdcff'));x.select_font_face('sans-serif',0,1);x.set_font_size(44);x.move_to(255,66);x.show_text('STRATEGY MEETING')
 x.set_line_width(4)

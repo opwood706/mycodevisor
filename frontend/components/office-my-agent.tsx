@@ -27,7 +27,7 @@ export function OfficeMyAgent() {
   const [error, setError] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [role, setRole] = useState("");
-  const [sprite, setSprite] = useState<SpriteRole>("secretary");
+  const [sprite, setSprite] = useState<SpriteRole>("male_staff");
   const agent = personalAgentId ? agentById(agents, personalAgentId) : undefined;
 
   async function run(request: () => Promise<OfficePersonalAgent>): Promise<boolean> {

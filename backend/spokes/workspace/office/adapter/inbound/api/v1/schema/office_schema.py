@@ -30,7 +30,7 @@ class OfficeSchema(BaseModel):
 
 
 # 직원 캐릭터. 프론트엔드 lib/office-sprites.ts의 SpriteRole과 같아야 한다.
-OfficeSprite = Literal["secretary", "marketing", "eng_qa", "hr"]
+OfficeSprite = Literal["male_staff", "female_staff"]
 OfficeStaffText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=20)]
 
 

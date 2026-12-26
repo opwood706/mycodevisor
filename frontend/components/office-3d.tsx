@@ -9,8 +9,7 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Line, OrbitControls } from "@react-three/drei";
 import * as THREE from "three";
 import { BakedRoom, BlobShadow, CLICK_SLOP, ChairTarget, CharacterLights, WalkFloor, usePointerCursor } from "@/components/baked-room";
-import { FoxCharacter } from "@/components/fox-character";
-import { CharacterModel, HIP_Y, lookOf, type Rig, type SetPart } from "@/components/office-character";
+import { HIP_Y, OfficeCharacter, type Rig, type SetPart } from "@/components/office-character";
 import { FLOORS, type DoorId, type FloorLabel, type OfficeDoor, type WallSign } from "@/lib/office-floors";
 import {
   FLOOR_SIZE,
@@ -25,7 +24,7 @@ import {
   agentSpot,
   agentTitle,
   chairAt,
-  foxRoleOf,
+  characterOf,
   teamOf,
   type Agent,
   type OfficeSeat,
@@ -138,13 +137,11 @@ function angleLerp(from: number, to: number, t: number) {
   return from + delta * t;
 }
 
-// 기본 직원은 여우 마스코트이고, 추가한 직원은 도형으로 만든 캐릭터다. 여우 파일을 읽는 동안에는 여우만 비워 둔다.
+// 캐릭터 파일을 읽는 동안에는 그 직원만 비워 둔다.
 function AgentModel({ agent, setPart }: { agent: Agent; setPart: SetPart }) {
-  const role = foxRoleOf(agent);
-  if (!role) return <CharacterModel look={lookOf(agent)} setPart={setPart} />;
   return (
     <Suspense fallback={null}>
-      <FoxCharacter agentId={agent.id} role={role} setPart={setPart} />
+      <OfficeCharacter agentId={agent.id} kind={characterOf(agent)} setPart={setPart} />
     </Suspense>
   );
 }
