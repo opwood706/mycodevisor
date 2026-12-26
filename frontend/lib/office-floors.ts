@@ -39,7 +39,6 @@ export const FLOORS: Record<FloorId, OfficeFloor> = {
     lightMap: "/office/floor-1-light.webp",
     minimap: { ground: "#dbe6f8", furniture: "#6f8cc4" },
     figures: [
-      { src: "/office/fox-greeting.webp", ratio: 0.79, height: 2.1, at: { x: 14.55, y: 11.75, z: 0.2 } },
       { src: "/office/fox-police.webp", ratio: 0.77, height: 0.82, at: { x: 15.48, y: 5.35, z: 0.72 } },
       { src: "/office/fox-captain.webp", ratio: 0.67, height: 0.82, at: { x: 15.48, y: 6.35, z: 0.72 } },
       { src: "/office/fox-success.webp", ratio: 0.77, height: 0.78, at: { x: 15.48, y: 7.35, z: 0.72 } },
@@ -67,7 +66,7 @@ export const FLOORS: Record<FloorId, OfficeFloor> = {
     model: "/office/floor-2.glb",
     lightMap: "/office/floor-2-light.webp",
     minimap: { ground: "#9a6547", furniture: "#22315a" },
-    figures: [{ src: "/office/fox-greeting.webp", ratio: 0.79, height: 1.9, at: { x: 10.75, y: 7.35, z: 0.07 } }],
+    figures: [],
     labels: [],
     doors: [{ id: "elevator", hit: { x: 0.1, y: 6.2, z: 0, w: 2.6, d: 2.6, h: 2.6 } }],
     colliders: COLLIDERS["2f"],
