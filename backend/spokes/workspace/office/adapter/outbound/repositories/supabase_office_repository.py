@@ -12,6 +12,8 @@ NAME_FIELDS = "agent_id,name"
 MEMBER_AGENT_FIELDS = "user_id,agent_id,name,role,sprite,room_id,seat_index"
 MEMBER_FIELDS = "user_id,agent_id,display_name"
 MEETING_FIELDS = f"{MEMBER_FIELDS},meeting_seat_id"
+POSITION_FIELDS = "user_id,x,y"
+MESSAGE_FIELDS = "message_id,user_id,display_name,content,created_at"
 CHECK_VIOLATION_CODE = "23514" # 표의 check 조건이 허용하지 않는 값일 때의 오류 코드
 MISSING_COLUMN_CODES = ("42703", "PGRST204") # 조회·저장할 컬럼이 표에 없을 때의 오류 코드
 
@@ -90,6 +92,22 @@ class SupabaseOfficeRepository(OfficeRepositoryPort):
 
     def delete_presence(self, user_id: str) -> None:
         self._request("DELETE", "office_presence", params={"user_id": f"eq.{user_id}", "select": "user_id"})
+
+    def list_positions(self, room_id: str) -> list[dict]:
+        # office_positions.sql을 실행하기 전에도 화면은 열리게, 표가 없으면 아무도 움직이지 않은 것으로 본다. 저장할 때는 오류로 알린다.
+        params = {"select": POSITION_FIELDS, "room_id": f"eq.{room_id}"}
+        return self._request("GET", "office_positions", is_optional=True, params=params) or []
+
+    def save_position(self, values: dict) -> None:
+        params = {"select": POSITION_FIELDS, "on_conflict": "user_id"} # 계정마다 한 행만 둔다.
+        self._request("POST", "office_positions", prefer="resolution=merge-duplicates", params=params, json=values)
+
+    def list_messages(self, room_id: str, limit: int) -> list[dict]:
+        params = {"select": MESSAGE_FIELDS, "room_id": f"eq.{room_id}", "order": "message_id.desc", "limit": str(limit)}
+        return self._request("GET", "office_messages", params=params) or []
+
+    def insert_message(self, values: dict) -> None:
+        self._request("POST", "office_messages", params={"select": MESSAGE_FIELDS}, json=values)
 
     def save_member(self, values: dict) -> bool:
         params = {"select": MEMBER_FIELDS, "on_conflict": "user_id"} # 이미 고른 계정이면 그 행을 바꾼다.

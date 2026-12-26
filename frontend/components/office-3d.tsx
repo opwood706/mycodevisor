@@ -8,12 +8,13 @@ import { canOpenPage, useAppStore } from "@/lib/app-store";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Line, OrbitControls } from "@react-three/drei";
 import * as THREE from "three";
-import { BakedRoom, BlobShadow, CLICK_SLOP, CharacterLights, usePointerCursor } from "@/components/baked-room";
+import { BakedRoom, BlobShadow, CLICK_SLOP, ChairTarget, CharacterLights, WalkFloor, usePointerCursor } from "@/components/baked-room";
 import { CharacterModel, HIP_Y, lookOf, type Rig, type SetPart } from "@/components/office-character";
 import { FLOORS, type DoorId, type FloorLabel, type OfficeDoor, type WallSign } from "@/lib/office-floors";
 import {
   FLOOR_SIZE,
   MEETING_ROOM_NAME,
+  SEAT_BACK,
   STATUS_COLORS,
   STATUS_LABELS,
   TILE_W,
@@ -22,15 +23,18 @@ import {
   agentDuty,
   agentSpot,
   agentTitle,
+  chairAt,
   teamOf,
   type Agent,
+  type OfficeSeat,
   type Point3,
 } from "@/lib/office-layout";
 import type { OfficeAgentState } from "@/lib/office";
 import { memberOf, useOfficeStore } from "@/lib/office-store";
-import { getMotionSnapshot } from "@/lib/office-motion";
+import { getMotionSnapshot, isPosted } from "@/lib/office-motion";
 import type { MeetingPose } from "@/lib/meeting-motion";
 import { spriteStateOf } from "@/lib/office-sprites";
+import { isSamePoint } from "@/lib/path-grid";
 
 // 사무실 화면. 방과 가구는 Blender에서 빛까지 구운 3D 파일이고, 그 위에서 도형으로 만든 직원이 걷고 앉아 일한다.
 // 3D는 원근 카메라로 돌려 보고, 2D(flat)는 같은 방을 원근 없이 고정된 각도로 본다. 직원 위치는 office-motion 시뮬레이션을 따른다.
@@ -123,7 +127,8 @@ function NamePlate({ sign }: { sign: WallSign }) {
 const CHARACTER_SCALE = 1.15;
 const SEAT_TOP = 0.41; // 의자·소파 좌판 윗면(월드). 구운 3D 파일과 같아야 한다.
 const FACING_YAW: Record<Agent["facing"], number> = { "+x": Math.PI / 2, "-x": -Math.PI / 2, "+y": 0, "-y": Math.PI };
-const SEAT_BACK = 0.35; // 자리(home)에서 의자 가운데까지 뒤로 물러나는 거리
+// 자리(home)에서 의자 가운데까지 뒤로 물러나는 방향과 거리(바닥 좌표)
+const seatBack = (facing: Agent["facing"]) => ({ x: -Math.sin(FACING_YAW[facing]) * SEAT_BACK, y: -Math.cos(FACING_YAW[facing]) * SEAT_BACK });
 const SIT_LIFT = SEAT_TOP + 0.065 - HIP_Y * CHARACTER_SCALE;
 
 function angleLerp(from: number, to: number, t: number) {
@@ -152,7 +157,7 @@ function Agent3D({
     if (key === "body" || key === "head") rig.current[key] = group;
     else rig.current[key][index] = group;
   };
-  const motion = useRef({ sit: 0, yaw: FACING_YAW[agent.facing] });
+  const motion = useRef({ sit: 0, yaw: FACING_YAW[agent.facing], facing: agent.facing });
   const change = useOfficeStore((store) => store.statusChanges[agent.id]);
   // 같은 객체를 유지해야 다시 그릴 때 위치가 자리로 되돌아가지 않는다.
   const [initialPosition] = useState(() => toWorld(agent.home));
@@ -164,20 +169,24 @@ function Agent3D({
     const model = modelRef.current;
     if (!group || !model) return;
     const { position, heading, moving } = getMotionSnapshot()[agent.id];
-    const atDesk = !moving && Math.hypot(position.x - agent.home.x, position.y - agent.home.y) < 0.05;
+    // 이용자가 다른 의자에 앉혔으면 그 의자의 방향으로 앉는다.
+    const posted = isPosted(agent.id);
+    const chair = posted && !moving ? chairAt(agent.floor ?? "1f", position) : undefined;
+    const atDesk = chair !== undefined || (!moving && Math.hypot(position.x - agent.home.x, position.y - agent.home.y) < 0.05);
     const pose = spriteStateOf(state?.status, change, Date.now(), moving, atDesk);
-    const seated = atDesk && (pose === "work" || pose === "report" || agent.floor === "2f" || state?.status === "idle");
+    const seated = atDesk && (posted || pose === "work" || pose === "report" || agent.floor === "2f" || state?.status === "idle");
     const m = motion.current;
+    if (atDesk) m.facing = chair?.facing ?? agent.facing; // 일어나는 동안에는 앉았던 의자의 방향을 유지한다.
     const ease = 1 - Math.exp(-delta * 7);
     m.sit += ((seated ? 1 : 0) - m.sit) * ease;
 
     // 바라보는 방향: 걸을 때는 진행 방향, 앉으면 책상 쪽
-    const facingYaw = FACING_YAW[agent.facing];
+    const facingYaw = FACING_YAW[m.facing];
     const targetYaw = moving ? Math.atan2(heading.x, heading.y) : atDesk ? facingYaw : m.yaw;
     m.yaw = angleLerp(m.yaw, targetYaw, 1 - Math.exp(-delta * 10));
 
     // 앉을 때는 의자 쪽으로 물러나 좌판 높이에 앉는다.
-    const back = { x: -Math.sin(facingYaw) * SEAT_BACK, y: -Math.cos(facingYaw) * SEAT_BACK };
+    const back = seatBack(m.facing);
     group.position.copy(toWorld(position));
     group.position.x += back.x * m.sit;
     group.position.z += back.y * m.sit;
@@ -434,11 +443,24 @@ function CameraRig({ initialTarget, flat }: { initialTarget: THREE.Vector3; flat
   );
 }
 
+// 내 직원이 앉을 수 있는 의자. 왼쪽·오른쪽 클릭 모두 앉는다.
+function FreeChair({ seat, myAgentId, onSit }: { seat: OfficeSeat; myAgentId: string | undefined; onSit: (seat: OfficeSeat) => void }) {
+  const back = seatBack(seat.facing);
+  const isMine = () => {
+    const pose = myAgentId === undefined ? undefined : getMotionSnapshot()[myAgentId];
+    return pose !== undefined && !pose.moving && isSamePoint(pose.position, seat.home);
+  };
+  return <ChairTarget x={seat.home.x + back.x} y={seat.home.y + back.y} isMine={isMine} onSelect={() => onSit(seat)} onSit={() => onSit(seat)} />;
+}
+
 function Scene({
   registerAgent,
   projectOverlay,
   onHover,
   onEnter,
+  onMove,
+  freeSeats,
+  onSit,
   initialTarget,
   flat,
 }: {
@@ -446,6 +468,9 @@ function Scene({
   projectOverlay: ProjectOverlay;
   onHover: (agentId: string | null) => void;
   onEnter: (door: DoorId) => void;
+  onMove: (point: { x: number; y: number }) => void;
+  freeSeats: OfficeSeat[];
+  onSit: (seat: OfficeSeat) => void;
   initialTarget: THREE.Vector3;
   flat: boolean;
 }) {
@@ -453,6 +478,8 @@ function Scene({
   const selectedAgentId = useOfficeStore((state) => state.selectedAgentId);
   const agents = useOfficeStore((state) => state.officeAgents);
   const agentStates = useOfficeStore((state) => state.agentStates);
+  const closeBubble = useOfficeStore((state) => state.closeBubble);
+  const myAgentId = useOfficeStore((state) => state.members.find((member) => member.is_me)?.agent_id);
   return (
     <>
       <CharacterLights center={ROOM_CENTER.toArray()} />
@@ -460,6 +487,10 @@ function Scene({
       <Suspense fallback={null}>
         <BakedRoom key={floor.id} model={floor.model} lightMap={floor.lightMap} figures={floor.figures} />
       </Suspense>
+      <WalkFloor width={FLOOR_SIZE} depth={FLOOR_SIZE} onMove={onMove} onClick={closeBubble} />
+      {freeSeats.map((seat) => (
+        <FreeChair key={`${floor.id}-${seat.home.x}-${seat.home.y}`} seat={seat} myAgentId={myAgentId} onSit={onSit} />
+      ))}
       {floor.sign && <NamePlate sign={floor.sign} />}
       {floor.doors.map((door) => (
         <Door key={`${floor.id}-${door.id}`} door={door} onEnter={() => onEnter(door.id)} />
@@ -600,7 +631,14 @@ function AgentBubble({
 }
 
 // 원근 카메라는 공유 카메라(목표점 + zoom)에서 VIEW_DIRECTION 방향으로 떨어진 곳에서 시작한다.
-export function Office3D({ flat, onEnter }: { flat: boolean; onEnter: (door: DoorId) => void }) {
+type Office3DProps = {
+  flat: boolean;
+  onEnter: (door: DoorId) => void;
+  onMove: (point: { x: number; y: number }) => void; // 바닥을 오른쪽 클릭한 지점
+  freeSeats: OfficeSeat[]; // 내 직원이 앉을 수 있는 의자
+  onSit: (seat: OfficeSeat) => void;
+};
+export function Office3D({ flat, onEnter, onMove, freeSeats, onSit }: Office3DProps) {
   const anchorsRef = useRef<Anchors>({ elements: new Map(), agents: new Map() });
   const [start] = useState(() => {
     const { camera } = useOfficeStore.getState();
@@ -638,7 +676,7 @@ export function Office3D({ flat, onEnter }: { flat: boolean; onEnter: (door: Doo
     <div className="absolute inset-0 bg-linear-to-b from-[#b9d3ff] via-brand-ice to-white" aria-label={`${floor.name} ${flat ? "2D 뷰 (드래그로 이동, 휠로 확대)" : "3D 뷰 (드래그로 회전, 휠로 확대)"}`}>
       {/* 직원이 아닌 곳을 클릭하면(회전 드래그 제외) 말풍선을 닫는다. */}
       <Canvas dpr={[1, 2]} orthographic={flat} camera={{ position: start.position, near: 0.1, far: 200, ...(flat ? { zoom: 40 } : { fov: 36 }) }} onPointerMissed={closeBubble}>
-        <Scene registerAgent={registerAgent} projectOverlay={projectOverlay} onHover={setHoveredId} onEnter={onEnter} initialTarget={start.target} flat={flat} />
+        <Scene registerAgent={registerAgent} projectOverlay={projectOverlay} onHover={setHoveredId} onEnter={onEnter} onMove={onMove} freeSeats={freeSeats} onSit={onSit} initialTarget={start.target} flat={flat} />
       </Canvas>
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
         {floor.labels.map((label) => (

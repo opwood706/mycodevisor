@@ -12,6 +12,8 @@ MEETING_TIMEOUT = timedelta(seconds=15)
 # 이 시간 안에 신호를 보낸 계정만 사무실을 이용 중이라고 본다. 프론트엔드 admin-office.tsx는 10초마다 보낸다.
 ONLINE_TIMEOUT = timedelta(seconds=25)
 NOT_APPROVED = "제1회의실은 관리자가 인증한 팀원만 들어갈 수 있습니다. 관리자에게 인증을 요청해 주세요."
+CHAT_MESSAGE_LIMIT = 50 # 채팅창에 보여 주는 최근 메시지 수
+SAME_SPOT = 0.01 # 두 좌표가 같은 의자인지 볼 때 허용하는 차이
 SEAT_TAKEN = "다른 사람이 이미 앉은 자리입니다."
 
 
@@ -102,6 +104,67 @@ class OfficeMemberInteractors:
 
     def leave_meeting(self) -> None:
         self.repository.update_meeting(self.user_id, {"meeting_seen_at": None, "meeting_seat_id": None})
+
+    def list_positions(self, room_id: str) -> dict:
+        """Everyone looking at this room right now, and where they walked their staff member to."""
+        self._require_room(room_id)
+        return self._positions(room_id)
+
+    def save_position(self, room_id: str, x: float | None, y: float | None, is_seated: bool = False) -> dict:
+        """Walk my staff member to this spot. None sends them back to their default spot, which entering a room also does.
+        is_seated: the spot is a chair, so it is refused while someone else is on it."""
+        self._require_room(room_id)
+        if is_seated and any(self._is_same_spot(row, x, y) for row in self._positions(room_id)["positions"] if not row["is_me"]):
+            raise OfficeStaffError(409, SEAT_TAKEN)
+        self.repository.save_position({"user_id": self.user_id, "room_id": room_id, "x": x, "y": y})
+        return self._positions(room_id)
+
+    def list_messages(self, room_id: str) -> dict:
+        self._require_room(room_id)
+        return self._messages(room_id)
+
+    def send_message(self, room_id: str, content: str) -> dict:
+        self._require_room(room_id)
+        self.repository.insert_message({"room_id": room_id, "user_id": self.user_id, "display_name": self._display_name(), "content": content})
+        return self._messages(room_id)
+
+    def _require_room(self, room_id: str) -> None:
+        if room_id == "meeting_room":
+            self._require_approval()
+
+    def _is_same_spot(self, row: dict, x: float | None, y: float | None) -> bool:
+        if None in (row["x"], row["y"], x, y):
+            return False
+        return abs(row["x"] - x) < SAME_SPOT and abs(row["y"] - y) < SAME_SPOT
+
+    def _positions(self, room_id: str) -> dict:
+        rows = self.repository.list_positions(room_id)
+        if not rows:
+            return {"positions": []}
+        agent_ids = {row["user_id"]: row["agent_id"] for row in self.repository.list_members()}
+        online_ids = self._online_ids() | {self.user_id}
+        return {
+            "positions": [
+                {"agent_id": agent_ids[row["user_id"]], "is_me": row["user_id"] == self.user_id, "x": row["x"], "y": row["y"]}
+                for row in rows
+                if row["user_id"] in agent_ids and row["user_id"] in online_ids
+            ]
+        }
+
+    def _messages(self, room_id: str) -> dict:
+        """The latest messages, oldest first."""
+        return {
+            "messages": [
+                {
+                    "message_id": row["message_id"],
+                    "display_name": row["display_name"],
+                    "is_me": row["user_id"] == self.user_id,
+                    "content": row["content"],
+                    "created_at": row["created_at"],
+                }
+                for row in reversed(self.repository.list_messages(room_id, CHAT_MESSAGE_LIMIT))
+            ]
+        }
 
     def _require_approval(self) -> None:
         """Only admins and the members an admin approved may use 제1회의실."""

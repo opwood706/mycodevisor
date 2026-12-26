@@ -3,15 +3,17 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft } from "lucide-react";
 import { MeetingRoom3D } from "@/components/meeting-room-3d";
+import { RoomChat } from "@/components/room-chat";
 import { Button } from "@/components/ui/button";
 import { MEETING_ROOM_NAME, agentById, isInRoom, type Agent } from "@/lib/office-layout";
-import { SEATS, SPOTS, type Point } from "@/lib/meeting-layout";
-import { subscribeMeeting, syncMeeting } from "@/lib/meeting-motion";
+import { MEETING_GRID, SEATS, SPOTS, type Point } from "@/lib/meeting-layout";
+import { clearMeeting, subscribeMeeting, syncMeeting } from "@/lib/meeting-motion";
 import { SLIDE_COUNT, drawSlide } from "@/lib/meeting-slides";
 import { enterMeeting, fetchStaff, leaveMeeting, leaveMeetingSeat, takeMeetingSeat, type OfficeMember, type OfficeMembers } from "@/lib/office";
 import { useOfficeStore } from "@/lib/office-store";
+import { useRoomPositions } from "@/lib/use-room-positions";
 
-// 제1회의실: 지금 들어와 있는 계정들의 직원이 서 있고, 의자를 고르면 내 직원이 걸어가 앉는다.
+// 제1회의실: 지금 들어와 있는 계정들의 직원이 서 있고, 의자를 고르면 내 직원이 걸어가 앉고 바닥을 오른쪽 클릭하면 그 자리로 걸어간다.
 // 2D·3D 보기는 사무실과 같은 설정(viewMode)을 쓴다. 앉은 자리는 백엔드가 저장해 모든 참석자에게 보인다.
 
 // member: 회의실에 들어온 계정. 없으면 관리자가 회의실에 둔 직원(직원 위치 옮기기)이다.
@@ -22,6 +24,8 @@ export type MeetingViewProps = {
   slide: HTMLCanvasElement;
   selectedSeatId: string | null;
   onSelectSeat: (seatId: string | null) => void;
+  onSit: (seatId: string) => void; // 의자를 오른쪽 클릭하면 묻지 않고 바로 앉는다.
+  onMove: (point: Point) => void; // 바닥을 오른쪽 클릭한 지점
 };
 
 const SLIDE_MS = 9000;
@@ -132,32 +136,73 @@ export function MeetingRoom({ onExit }: { onExit: () => void }) {
   const viewMode = useOfficeStore((state) => state.viewMode);
   const setViewMode = useOfficeStore((state) => state.setViewMode);
   const { attendees, error, changeSeat } = useMeeting();
+  const { others, mine, error: positionError, moveTo } = useRoomPositions("meeting_room");
+  const [moveError, setMoveError] = useState<string | null>(null);
   const [selectedSeatId, setSelectedSeatId] = useState<string | null>(null);
 
-  // 서는 자리는 직원 목록 순서로 정해 누가 드나들어도 남은 사람은 움직이지 않는다.
+  // 오른쪽 클릭으로 옮긴 사람은 그 자리에, 아니면 정해진 자리에 선다. 정해진 자리는 직원 목록 순서로 정해 누가 드나들어도 남은 사람은 움직이지 않는다.
   // 관리자가 회의실에 둔 직원은 들어온 계정이 없어도 서 있다. 그 직원으로 계정이 들어오면 그 계정으로 보인다.
   const participants = useMemo(
     () =>
       agents.flatMap((agent, index): Participant[] => {
         const member = attendees.find((item) => item.agent_id === agent.id);
-        return member || isInRoom(agent, "meeting_room") ? [{ agent, member, spot: SPOTS[index] }] : [];
+        if (!member && !isInRoom(agent, "meeting_room")) return [];
+        const moved = others.find((item) => item.agent_id === agent.id);
+        const point = member?.is_me ? mine : moved && moved.x !== null && moved.y !== null ? { x: moved.x, y: moved.y } : null;
+        return [{ agent, member, spot: point ?? SPOTS[index % SPOTS.length] }];
       }),
-    [agents, attendees],
+    [agents, attendees, others, mine],
   );
   const me = participants.find(({ member }) => member?.is_me);
   useEffect(() => {
-    syncMeeting(Object.fromEntries(participants.map(({ agent, member, spot }) => [agent.id, { spot, seatId: member?.meeting_seat_id ?? null }])));
+    const places = participants.map(({ agent, member, spot }) => [agent.id, { at: spot, seat: SEATS.find((seat) => seat.id === member?.meeting_seat_id) ?? null }]);
+    syncMeeting(Object.fromEntries(places), MEETING_GRID);
   }, [participants]);
   useEffect(() => {
     const unsubscribe = subscribeMeeting(() => {});
     return () => {
       unsubscribe();
-      syncMeeting({});
+      clearMeeting();
     };
   }, []);
 
+  const moveMe = async (point: Point) => {
+    if (!me) {
+      setMoveError("회의실에 연결되면 움직일 수 있습니다.");
+      return;
+    }
+    setMoveError(null);
+    setSelectedSeatId(null);
+    // 앉아 있으면 일어나서 간다.
+    const standing = me.member?.meeting_seat_id
+      ? changeSeat(leaveMeetingSeat).then(
+          () => null,
+          (requestError: Error) => requestError.message,
+        )
+      : null;
+    const [moveFailure, seatFailure] = await Promise.all([moveTo(MEETING_GRID.nearestOpen(point)), standing]);
+    setMoveError(seatFailure ?? moveFailure);
+  };
+
+  const sit = async (seatId: string) => {
+    const sitter = attendees.find((member) => member.meeting_seat_id === seatId);
+    if (sitter?.is_me) return;
+    if (!me || sitter) {
+      setSelectedSeatId(seatId); // 앉을 수 없는 이유를 보여 준다.
+      return;
+    }
+    setMoveError(null);
+    setSelectedSeatId(null);
+    try {
+      await changeSeat(() => takeMeetingSeat(seatId));
+    } catch (requestError) {
+      setMoveError(requestError instanceof Error ? requestError.message : "자리를 바꾸지 못했습니다.");
+    }
+  };
+
   const slide = useSlide(participants, agents);
-  const view: MeetingViewProps = { flat: viewMode === "2d", participants, slide, selectedSeatId, onSelectSeat: setSelectedSeatId };
+  const problem = moveError ?? error ?? positionError;
+  const view: MeetingViewProps = { flat: viewMode === "2d", participants, slide, selectedSeatId, onSelectSeat: setSelectedSeatId, onSit: (seatId) => void sit(seatId), onMove: (point) => void moveMe(point) };
   return (
     <div className="relative size-full overflow-hidden" aria-label={`${MEETING_ROOM_NAME} (드래그로 ${viewMode === "2d" ? "이동" : "회전"}, 휠로 확대)`}>
       <MeetingRoom3D {...view} />
@@ -184,12 +229,13 @@ export function MeetingRoom({ onExit }: { onExit: () => void }) {
             </li>
           ))}
         </ul>
-        {error && (
+        {problem && (
           <p role="alert" className="mt-1.5 font-medium text-destructive">
-            {error}
+            {problem}
           </p>
         )}
       </section>
+      <RoomChat roomId="meeting_room" roomName={MEETING_ROOM_NAME} />
       {selectedSeatId ? (
         <SeatChoice
           key={selectedSeatId}
@@ -200,7 +246,7 @@ export function MeetingRoom({ onExit }: { onExit: () => void }) {
           onClose={() => setSelectedSeatId(null)}
         />
       ) : (
-        <p className="pointer-events-none absolute bottom-6 left-1/2 -translate-x-1/2 rounded-full bg-background/90 px-4 py-1.5 text-xs font-medium whitespace-nowrap shadow-sm">의자를 선택하면 앉을 수 있어요</p>
+        <p className="pointer-events-none absolute bottom-6 left-1/2 -translate-x-1/2 rounded-full bg-background/90 px-4 py-1.5 text-xs font-medium whitespace-nowrap shadow-sm">의자를 누르면 앉고, 바닥을 오른쪽 클릭하면 걸어가요</p>
       )}
     </div>
   );

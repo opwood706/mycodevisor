@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
-import { useFrame } from "@react-three/fiber";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import { Environment, Lightformer, useGLTF, useTexture } from "@react-three/drei";
 import * as THREE from "three";
 import type { FoxFigure } from "@/lib/office-floors";
@@ -72,6 +72,63 @@ export function usePointerCursor(hovered: boolean) {
       document.body.style.cursor = "";
     };
   }, [hovered]);
+}
+
+// 누를 수 있는 의자. 의자 모양은 방에 들어 있고, 여기서는 보이지 않는 상자로 클릭만 받는다.
+// isMine: 내 직원이 지금 그 의자에 있는지. 그렇다면 클릭을 뒤의 직원이나 바닥으로 넘긴다.
+type ChairTargetProps = { x: number; y: number; selected?: boolean; isMine?: () => boolean; onSelect: () => void; onSit: () => void };
+export function ChairTarget({ x, y, selected = false, isMine, onSelect, onSit }: ChairTargetProps) {
+  const [hovered, setHovered] = useState(false);
+  usePointerCursor(hovered);
+  const press = (action: () => void) => (event: ThreeEvent<MouseEvent>) => {
+    if (isMine?.()) return;
+    event.stopPropagation();
+    if (event.delta <= CLICK_SLOP) action();
+  };
+  return (
+    <group position={[x, 0, y]}>
+      <mesh
+        position={[0, 0.55, 0]}
+        onClick={press(onSelect)}
+        onContextMenu={press(onSit)}
+        onPointerOver={(event) => {
+          if (isMine?.()) return;
+          event.stopPropagation();
+          setHovered(true);
+        }}
+        onPointerOut={() => setHovered(false)}
+      >
+        <boxGeometry args={[0.8, 1.1, 0.8]} />
+        <meshBasicMaterial colorWrite={false} depthWrite={false} />
+      </mesh>
+      {(selected || hovered) && (
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, 0]}>
+          <ringGeometry args={[0.48, 0.58, 40]} />
+          <meshBasicMaterial color={selected ? "#4267f5" : "#fbbf24"} />
+        </mesh>
+      )}
+    </group>
+  );
+}
+
+// 보이지 않는 바닥. 오른쪽 클릭한 지점(바닥 좌표)을 알려 준다. 오른쪽 드래그는 화면 이동이라 무시한다.
+// 바닥이 클릭을 받으면 Canvas의 onPointerMissed가 불리지 않으므로, 빈 바닥을 눌렀을 때 할 일을 onClick으로 받는다.
+export function WalkFloor({ width, depth, onMove, onClick }: { width: number; depth: number; onMove: (point: { x: number; y: number }) => void; onClick?: () => void }) {
+  return (
+    <mesh
+      rotation={[-Math.PI / 2, 0, 0]}
+      position={[width / 2, 0, depth / 2]}
+      onContextMenu={(event) => {
+        if (event.delta <= CLICK_SLOP) onMove({ x: event.point.x, y: event.point.z });
+      }}
+      onClick={(event) => {
+        if (event.delta <= CLICK_SLOP) onClick?.();
+      }}
+    >
+      <planeGeometry args={[width, depth]} />
+      <meshBasicMaterial colorWrite={false} depthWrite={false} />
+    </mesh>
+  );
 }
 
 // 직원에게만 닿는 조명(방은 빛이 구워져 있다)

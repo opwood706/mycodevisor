@@ -39,6 +39,15 @@ export type OfficePersonalAgent = OfficeMembers & { personal_agent_id: string | 
 export type MeetingApproval = { agent_id: string; display_name: string; is_approved: boolean };
 export type MeetingApprovals = { members: MeetingApproval[] };
 
+// 백엔드 OfficePosition, OfficePositionsSchema와 필드명이 같아야 한다. 이 공간을 보고 있는 계정과 그 직원의 위치(null이면 원래 자리)다.
+export type OfficePosition = { agent_id: string; is_me: boolean; x: number | null; y: number | null };
+export type OfficePositions = { positions: OfficePosition[] };
+
+// 백엔드 OfficeChatRoomId, OfficeMessage, OfficeMessagesSchema와 필드명이 같아야 한다. 오래된 메시지가 먼저 온다.
+export type OfficeChatRoomId = Extract<OfficeRoomId, "agent_room" | "meeting_room">;
+export type OfficeMessage = { message_id: number; display_name: string; is_me: boolean; content: string; created_at: string };
+export type OfficeMessages = { messages: OfficeMessage[] };
+
 export type OfficeStreamStatus = "connecting" | "live" | "offline";
 
 const STATUSES: OfficeAgentStatus[] = ["idle", "working", "mail", "training", "connected"];
@@ -124,6 +133,17 @@ export const takeMeetingSeat = (seatId: string) =>
 export const leaveMeetingSeat = () => requestOffice<OfficeMembers>("/meeting/seat", { method: "DELETE" });
 // 응답 본문이 없고, 실패해도 백엔드가 시간이 지나면 퇴장으로 처리하므로 결과를 확인하지 않는다.
 export const leaveMeeting = () => fetch(`${API_BASE_URL}/office/meeting`, { method: "DELETE", credentials: "include" });
+
+// 공간에서 내 직원 옮기기. point가 null이면 원래 자리로 돌아간다(공간에 들어올 때 부른다).
+// isSeated: 의자에 앉는다. 다른 사람이 앉은 의자면 실패한다.
+export const fetchRoomPositions = (roomId: OfficeRoomId) => requestOffice<OfficePositions>(`/rooms/${roomId}/positions`, {});
+export const saveMyPosition = (roomId: OfficeRoomId, point: { x: number; y: number } | null, isSeated = false) =>
+  requestOffice<OfficePositions>(`/rooms/${roomId}/positions/me`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ x: point?.x ?? null, y: point?.y ?? null, is_seated: isSeated }) });
+
+// 회의실 채팅. 제1회의실은 관리자와 인증된 팀원만 쓸 수 있다(아니면 실패한다).
+export const fetchRoomMessages = (roomId: OfficeChatRoomId) => requestOffice<OfficeMessages>(`/rooms/${roomId}/messages`, {});
+export const sendRoomMessage = (roomId: OfficeChatRoomId, content: string) =>
+  requestOffice<OfficeMessages>(`/rooms/${roomId}/messages`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ content }) });
 
 // GET /office/events (Server-Sent Events) 구독. 반환한 함수로 연결을 닫는다.
 export function subscribeOfficeEvents(onEvent: (event: OfficeEvent) => void, onStatus: (status: OfficeStreamStatus) => void): () => void {

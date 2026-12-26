@@ -4,9 +4,9 @@ import { Suspense, useEffect, useMemo, type ReactNode } from "react";
 import { Canvas, type RootState } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
 import * as THREE from "three";
-import { BakedRoom, CharacterLights, type BakedRoomFiles } from "@/components/baked-room";
+import { BakedRoom, CharacterLights, WalkFloor, type BakedRoomFiles } from "@/components/baked-room";
 import { FLAT_DIRECTION } from "@/components/office-3d";
-import { ROOM } from "@/lib/meeting-layout";
+import { ROOM, type Point } from "@/lib/meeting-layout";
 
 // 두 회의실이 함께 쓰는 화면: 구운 방 + 카메라. 3D는 돌려 보고, 2D(flat)는 고정된 각도로 본다.
 
@@ -25,7 +25,7 @@ function fitRoom({ camera, size }: RootState) {
   camera.position.sub(TARGET).multiplyScalar(back).add(TARGET);
 }
 
-export function RoomCanvas({ flat, room, onPointerMissed, children }: { flat: boolean; room: BakedRoomFiles; onPointerMissed?: () => void; children: ReactNode }) {
+export function RoomCanvas({ flat, room, onMove, onPointerMissed, children }: { flat: boolean; room: BakedRoomFiles; onMove: (point: Point) => void; onPointerMissed?: () => void; children: ReactNode }) {
   const eye = flat ? TARGET.clone().add(FLAT_DIRECTION.clone().multiplyScalar(30)) : EYE;
   return (
     <div className="absolute inset-0 bg-linear-to-b from-[#b9d3ff] via-brand-ice to-white">
@@ -34,6 +34,7 @@ export function RoomCanvas({ flat, room, onPointerMissed, children }: { flat: bo
         <Suspense fallback={null}>
           <BakedRoom {...room} />
         </Suspense>
+        <WalkFloor width={ROOM.w} depth={ROOM.d} onMove={onMove} onClick={onPointerMissed} />
         {children}
         {/* 벽 뒤로 돌아가 방이 가려지지 않는 각도까지만 돌린다. */}
         <OrbitControls

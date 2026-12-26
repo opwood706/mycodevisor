@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Annotated, Literal, Optional
 
-from pydantic import BaseModel, StringConstraints
+from pydantic import BaseModel, Field, StringConstraints, model_validator
 
 # 관리자 사무실 에이전트 상태. 프론트엔드 lib/office.ts의 OfficeAgentStatus와 같아야 한다.
 OfficeAgentStatus = Literal["idle", "working", "mail", "training", "connected"]
@@ -128,6 +128,66 @@ class OfficeMembersSchema(BaseModel):
     """Response of every /office/members API, and of the /office/meeting APIs (only members in the meeting room)."""
 
     members: list[OfficeMember]
+
+
+# 사무실 바닥은 16칸이다(회의실은 더 작다). 프론트엔드 lib/office-layout.ts의 FLOOR_SIZE와 같아야 한다.
+OfficeCoordinate = Annotated[float, Field(ge=0, le=16)]
+
+
+class OfficePositionInput(BaseModel):
+    """PUT /office/rooms/{room_id}/positions/me request: where to walk. Both None: back to the default spot.
+    is_seated: the spot is a chair, which only one account may take."""
+
+    x: Optional[OfficeCoordinate] = None
+    y: Optional[OfficeCoordinate] = None
+    is_seated: bool = False
+
+    @model_validator(mode="after")
+    def check_both(self):
+        if (self.x is None) != (self.y is None):
+            raise ValueError("x와 y는 함께 보내야 합니다.")
+        return self
+
+
+class OfficePosition(BaseModel):
+    """One account looking at this room, and where their staff member stands (None: the default spot)."""
+
+    agent_id: str
+    is_me: bool
+    x: Optional[float] = None
+    y: Optional[float] = None
+
+
+class OfficePositionsSchema(BaseModel):
+    """Response of the /office/rooms/{room_id}/positions APIs."""
+
+    positions: list[OfficePosition]
+
+
+# 채팅이 있는 공간. 프론트엔드 lib/office.ts의 OfficeChatRoomId와 같아야 한다.
+OfficeChatRoomId = Literal["agent_room", "meeting_room"]
+
+
+class OfficeMessageInput(BaseModel):
+    """POST /office/rooms/{room_id}/messages request."""
+
+    content: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
+
+
+class OfficeMessage(BaseModel):
+    """One chat message."""
+
+    message_id: int
+    display_name: str
+    is_me: bool
+    content: str
+    created_at: datetime
+
+
+class OfficeMessagesSchema(BaseModel):
+    """Response of the /office/rooms/{room_id}/messages APIs: the latest messages, oldest first."""
+
+    messages: list[OfficeMessage]
 
 
 class OfficePersonalAgentSchema(BaseModel):

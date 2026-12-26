@@ -1,11 +1,13 @@
 import { useSyncExternalStore } from "react";
 import { FLOORS } from "@/lib/office-floors";
+import { createPathGrid } from "@/lib/path-grid";
 import { AGENTS, FLOOR_SIZE, STAIR_BOTTOM, STAIR_TOP, agentSpot, agentsOnFloor, type Agent, type FloorId, type Point3 } from "@/lib/office-layout";
 import type { OfficeAgentState } from "@/lib/office";
 
 // 사무실 직원 이동 시뮬레이션(화면 연출 전용, 백엔드와 무관).
 // 백엔드 상태가 정한 장소(자리·메일·학습)를 따르고, 대기 중에는 가끔 사무실을 산책하고 돌아온다.
-// 지금 보는 층의 바닥을 0.25칸 격자로 나눠 가구 칸을 막고 A*로 통로를 찾는다. 덱(2층)은 계단으로 오르내린다.
+// 이용자가 오른쪽 클릭으로 옮긴 직원은 업무·산책 대신 그 자리에 머문다.
+// 지금 보는 층의 가구를 피해 통로를 찾는다(path-grid). 덱(2층)은 계단으로 오르내린다.
 // 위치는 프레임마다 바뀌므로 Zustand 대신 이 모듈의 스냅샷을 구독한다(2D는 리렌더, 3D는 useFrame에서 직접 읽기).
 
 export type AgentPose = {
@@ -17,9 +19,6 @@ export type AgentPose = {
 };
 export type MotionSnapshot = Record<string, AgentPose>;
 
-const CELL = 0.25;
-const GRID = Math.round(FLOOR_SIZE / CELL);
-const PAD = 0.15; // 가구와 띄우는 간격
 const SPEED = 1.5; // 초당 바닥 칸 수
 const MAX_DT = 0.1;
 const REST_MS: [number, number] = [15000, 40000]; // 자리에서 일하는 시간(참조 이미지처럼 대부분 자리를 지킨다)
@@ -29,135 +28,14 @@ const COWORKER_OFFSET = { x: 0.7, y: 0.4 };
 
 // ---- 격자와 길찾기 ----
 
-const clampCell = (value: number) => Math.min(GRID - 1, Math.max(0, Math.floor(value / CELL)));
-const cellOf = (point: { x: number; y: number }) => clampCell(point.y) * GRID + clampCell(point.x);
+const gridOf = (floor: FloorId) => createPathGrid(FLOOR_SIZE, FLOOR_SIZE, FLOORS[floor].colliders, FLOORS[floor].wanderSpots[0]);
 let currentFloor: FloorId = "1f";
-let blocked = blockedCells(currentFloor);
+let grid = gridOf(currentFloor);
 
-function blockedCells(floor: FloorId): Uint8Array {
-  const cells = new Uint8Array(GRID * GRID);
-  for (const [x, y, w, d] of FLOORS[floor].colliders) {
-    for (let j = 0; j < GRID; j++) {
-      for (let i = 0; i < GRID; i++) {
-        const overlapX = x - PAD < (i + 1) * CELL && x + w + PAD > i * CELL;
-        const overlapY = y - PAD < (j + 1) * CELL && y + d + PAD > j * CELL;
-        if (overlapX && overlapY) cells[j * GRID + i] = 1;
-      }
-    }
-  }
-  return closePockets(cells, FLOORS[floor].wanderSpots[0]);
-}
+const groundPath = (from: Point3, to: Point3): Point3[] => grid.path(from, to).map((point) => ({ ...point, z: 0 }));
 
-// 가구에 둘러싸여 걸어서 갈 수 없는 빈칸도 막는다. 목적지로 뽑히면 가구를 뚫고 가게 되기 때문이다.
-function closePockets(cells: Uint8Array, open: Point3): Uint8Array {
-  const closed = new Uint8Array(GRID * GRID).fill(1);
-  const queue = [cellOf(open)];
-  closed[queue[0]] = 0;
-  while (queue.length > 0) {
-    const cell = queue.pop() as number;
-    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      const [i, j] = [(cell % GRID) + di, Math.floor(cell / GRID) + dj];
-      const next = j * GRID + i;
-      if (i < 0 || j < 0 || i >= GRID || j >= GRID || cells[next] === 1 || closed[next] === 0) continue;
-      closed[next] = 0;
-      queue.push(next);
-    }
-  }
-  return closed;
-}
-
-const centerOf = (cell: number): Point3 => ({ x: ((cell % GRID) + 0.5) * CELL, y: (Math.floor(cell / GRID) + 0.5) * CELL, z: 0 });
-const free = (cell: number) => blocked[cell] === 0;
-
-// 가구 칸에 선 지점(책상 바로 앞 자리 등)에서 가장 가까운 빈칸
-function nearestFree(cell: number): number {
-  if (free(cell)) return cell;
-  const seen = new Set([cell]);
-  const queue = [cell];
-  while (queue.length > 0) {
-    const current = queue.shift() as number;
-    if (free(current)) return current;
-    const ci = current % GRID;
-    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      const ni = ci + di;
-      const next = current + dj * GRID + di;
-      if (ni < 0 || ni >= GRID || next < 0 || next >= GRID * GRID || seen.has(next)) continue;
-      seen.add(next);
-      queue.push(next);
-    }
-  }
-  return cell;
-}
-
-// 8방향 A*(모서리 가로지르기 금지). 시작·도착 칸을 포함한 칸 번호 목록을 돌려준다.
-function aStar(start: number, goal: number): number[] {
-  const g = new Float64Array(GRID * GRID).fill(Infinity);
-  const came = new Int32Array(GRID * GRID).fill(-1);
-  const closed = new Uint8Array(GRID * GRID);
-  const gi = goal % GRID;
-  const gj = Math.floor(goal / GRID);
-  const h = (cell: number) => {
-    const dx = Math.abs((cell % GRID) - gi);
-    const dy = Math.abs(Math.floor(cell / GRID) - gj);
-    return Math.max(dx, dy) + (Math.SQRT2 - 1) * Math.min(dx, dy);
-  };
-  const open = [start];
-  g[start] = 0;
-  while (open.length > 0) {
-    let best = 0;
-    for (let k = 1; k < open.length; k++) if (g[open[k]] + h(open[k]) < g[open[best]] + h(open[best])) best = k;
-    const current = open.splice(best, 1)[0];
-    if (current === goal) break;
-    closed[current] = 1;
-    const ci = current % GRID;
-    const cj = Math.floor(current / GRID);
-    for (let dj = -1; dj <= 1; dj++) {
-      for (let di = -1; di <= 1; di++) {
-        if (di === 0 && dj === 0) continue;
-        const ni = ci + di;
-        const nj = cj + dj;
-        if (ni < 0 || nj < 0 || ni >= GRID || nj >= GRID) continue;
-        const next = nj * GRID + ni;
-        if (closed[next] || !free(next)) continue;
-        if (di !== 0 && dj !== 0 && (!free(cj * GRID + ni) || !free(nj * GRID + ci))) continue;
-        const cost = g[current] + (di !== 0 && dj !== 0 ? Math.SQRT2 : 1);
-        if (cost >= g[next]) continue;
-        g[next] = cost;
-        came[next] = current;
-        if (!open.includes(next)) open.push(next);
-      }
-    }
-  }
-  if (start !== goal && came[goal] === -1) return [start, goal];
-  const cells = [goal];
-  while (cells[0] !== start) cells.unshift(came[cells[0]]);
-  return cells;
-}
-
-function lineOfSight(a: Point3, b: Point3): boolean {
-  const steps = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / (CELL / 4));
-  for (let k = 1; k < steps; k++) {
-    if (!free(cellOf({ x: a.x + ((b.x - a.x) * k) / steps, y: a.y + ((b.y - a.y) * k) / steps }))) return false;
-  }
-  return true;
-}
-
-// 1층 두 지점 사이 경로(시작점 제외, 도착점 포함). 직선으로 보이는 경유지는 건너뛰어 자연스러운 대각선으로 걷는다.
-function groundPath(from: Point3, to: Point3): Point3[] {
-  const startCell = nearestFree(cellOf(from));
-  const goalCell = nearestFree(cellOf(to));
-  const corners = aStar(startCell, goalCell).map(centerOf);
-  const points = [from, ...corners.slice(1, -1), to];
-  const smooth: Point3[] = [];
-  let anchor = points[0];
-  for (let k = 1; k < points.length; k++) {
-    const next = points[k + 1];
-    if (next && lineOfSight(anchor, next)) continue;
-    smooth.push(points[k]);
-    anchor = points[k];
-  }
-  return smooth;
-}
+// 누른 바닥에서 가장 가까운, 걸어갈 수 있는 지점
+export const nearestOpenPoint = (point: { x: number; y: number }) => grid.nearestOpen(point);
 
 // 덱(2층)이 끼면 계단 위·아래를 경유한다.
 function plan(from: Point3, to: Point3): Point3[] {
@@ -192,10 +70,25 @@ let snapshot = INITIAL_SNAPSHOT;
 export function setMotionAgents(agents: Agent[], floor: FloorId) {
   if (floor !== currentFloor) {
     currentFloor = floor;
-    blocked = blockedCells(floor);
+    grid = gridOf(floor);
     runtimes = [];
   }
   runtimes = agents.map((agent) => runtimes.find((runtime) => runtime.agent.id === agent.id) ?? createRuntime(agent));
+  mergeSnapshot();
+}
+
+// 이용자가 옮긴 직원의 자리(직원 id별). 빠진 직원은 자기 자리로 걸어 돌아간다.
+let posts: Record<string, Point3> = {};
+export function setMotionPosts(next: Record<string, Point3>) {
+  posts = next;
+}
+
+export const isPosted = (agentId: string) => posts[agentId] !== undefined;
+
+// 사무실을 나갈 때 부른다. 다시 들어왔을 때 옮겼던 직원이 처음부터 자기 자리에 있게 한다.
+export function resetMotionPosts() {
+  runtimes = runtimes.map((runtime) => (posts[runtime.agent.id] ? createRuntime(runtime.agent) : runtime));
+  posts = {};
   mergeSnapshot();
 }
 
@@ -210,13 +103,13 @@ function pickWanderSpot(self: Runtime): Point3 {
     y: agent.home.y + COWORKER_OFFSET.y,
     z: 0,
   }));
-  const taken = runtimes.filter((other) => other !== self && (other.mode === "wander" || other.mode === "dwell")).map((other) => cellOf(other.goal));
+  const taken = runtimes.filter((other) => other !== self && (other.mode === "wander" || other.mode === "dwell")).map((other) => grid.cellOf(other.goal));
   const candidates = [...FLOORS[currentFloor].wanderSpots, ...coworkers].filter(
-    (point) => !taken.includes(cellOf(point)) && Math.hypot(point.x - self.pose.position.x, point.y - self.pose.position.y) > 2,
+    (point) => !taken.includes(grid.cellOf(point)) && Math.hypot(point.x - self.pose.position.x, point.y - self.pose.position.y) > 2,
   );
   const choice = candidates[Math.floor(Math.random() * candidates.length)] ?? FLOORS[currentFloor].wanderSpots[0];
   const jittered = { x: choice.x + (Math.random() - 0.5) * 0.6, y: choice.y + (Math.random() - 0.5) * 0.6 };
-  return centerOf(nearestFree(cellOf(jittered)));
+  return { ...grid.nearestOpen(jittered), z: 0 };
 }
 
 // errand: 산책(가는 길·돌아오는 길)이면 true. 업무 상태 때문에 움직일 때만 화면에 경로를 그린다.
@@ -227,6 +120,11 @@ function setGoal(runtime: Runtime, goal: Point3, mode: Mode, errand: boolean) {
 }
 
 function decide(runtime: Runtime, state: OfficeAgentState | undefined, now: number) {
+  const post = posts[runtime.agent.id];
+  if (post) {
+    if (!samePoint(runtime.goal, post)) setGoal(runtime, post, "anchor", false);
+    return;
+  }
   const status = state?.status;
   const anchor = agentSpot(runtime.agent, status);
   const arrived = runtime.pose.path.length === 0;

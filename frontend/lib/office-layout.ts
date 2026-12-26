@@ -1,11 +1,13 @@
 import type { OfficeAgentStatus, OfficeRoomId, OfficeStaff } from "@/lib/office";
 import type { SpriteRole } from "@/lib/office-sprites";
+import { isSamePoint } from "@/lib/path-grid";
 
 // 관리자 사무실의 직원과 자리. 사무실 두 층의 모양은 public/office의 3D 파일이고, 층별 이름표·문·통로는 office-floors.ts에 있다.
 // 좌표: x는 오른쪽 벽(창문 벽)을 따라, y는 왼쪽 벽(배너 벽)을 따라, z는 높이. 바닥은 FLOOR_SIZE x FLOOR_SIZE칸이다.
 
 export type TeamId = "ops" | "ml" | "content" | "llm" | "manager";
 export type FloorId = "1f" | "2f";
+export type OfficeSeat = Seat;
 type Seat = { home: Point3; facing: "+x" | "-x" | "+y" | "-y" };
 export type Team = { id: TeamId; title: string; color: string };
 export type Point3 = { x: number; y: number; z: number };
@@ -103,7 +105,7 @@ export const FLOOR_SEATS: Record<FloorId, Seat[]> = {
     seat(2.55, 14.3, "-y"),
   ],
 };
-const FLOOR_ROOMS: Record<FloorId, OfficeRoomId> = { "1f": "office_1f", "2f": "office_2f" };
+export const FLOOR_ROOMS: Record<FloorId, OfficeRoomId> = { "1f": "office_1f", "2f": "office_2f" };
 
 // 사무실 층의 자리와 층. 회의실이거나 자리 번호가 없으면 undefined다.
 function floorSeat(room: OfficeRoomId, seatIndex: number | null): (Seat & { floor: FloorId }) | undefined {
@@ -147,6 +149,15 @@ export const agentsOnFloor = (agents: Agent[], floor: FloorId): Agent[] =>
   agents
     .filter((agent) => isInOffice(agent) && (agent.seats !== undefined || (agent.floor ?? "1f") === floor))
     .map((agent) => (agent.seats ? { ...agent, ...agent.seats[floor], floor } : agent));
+
+// 이 층의 모든 의자(기본 직원의 책상과 빈자리). 의자 가운데는 home에서 SEAT_BACK만큼 뒤에 있다.
+export const SEAT_BACK = 0.35;
+const FLOOR_CHAIRS: Record<FloorId, Seat[]> = {
+  "1f": [...agentsOnFloor(AGENTS, "1f"), ...FLOOR_SEATS["1f"]].map(({ home, facing }) => ({ home, facing })),
+  "2f": [...agentsOnFloor(AGENTS, "2f"), ...FLOOR_SEATS["2f"]].map(({ home, facing }) => ({ home, facing })),
+};
+export const chairsOnFloor = (floor: FloorId) => FLOOR_CHAIRS[floor];
+export const chairAt = (floor: FloorId, point: { x: number; y: number }) => FLOOR_CHAIRS[floor].find(({ home }) => isSamePoint(home, point));
 
 // 이름표에 굵게 쓰는 글자와 그 옆 설명. 추가한 직원은 이름·역할, 기본 직원은 역할·담당 업무다.
 export const agentTitle = (agent: Agent) => agent.name ?? agent.role;

@@ -81,6 +81,7 @@ export function SeoulFoliumMap({ allocations }: SeoulFoliumMapProps) {
             ref={iframeRef}
             src={MAP_SRC}
             title="서울시 자치구별 지표 지도"
+            loading="lazy"
             onLoad={() => {
               sendToMap({ type: "seoul-map-allocation", counts: toCounts(allocations) });
               sendToMap({ type: "seoul-map-request" });

@@ -1,11 +1,11 @@
 "use client";
 
-import { useMemo } from "react";
-import type { BakedRoomFiles } from "@/components/baked-room";
+import { ChairTarget, type BakedRoomFiles } from "@/components/baked-room";
 import { MeetingAgent } from "@/components/office-3d";
 import { NameTag, RoomCanvas } from "@/components/room-canvas";
 import { occupantTitle, type Occupant } from "@/lib/agent-room-layout";
-import type { MeetingPose } from "@/lib/meeting-motion";
+import type { Point, Seat } from "@/lib/meeting-layout";
+import { getMeetingPoses } from "@/lib/meeting-motion";
 
 const ROOM_FILES: BakedRoomFiles = {
   model: "/office/room-2.glb",
@@ -16,22 +16,17 @@ const ROOM_FILES: BakedRoomFiles = {
   ],
 };
 
-// 자기 자리에 앉아 있는 직원. 제1회의실 직원과 같은 캐릭터와 앉는 자세를 쓴다.
-function SeatedAgent({ occupant }: { occupant: Occupant }) {
-  const { agent, seat, member } = occupant;
-  const pose = useMemo<MeetingPose>(() => ({ position: { x: seat.x, y: seat.y }, heading: seat.facing, moving: false, seated: true }), [seat]);
+export function AgentRoom3D({ flat, occupants, freeSeats, onSit, onMove }: { flat: boolean; occupants: Occupant[]; freeSeats: Seat[]; onSit: (seat: Seat) => void; onMove: (point: Point) => void }) {
   return (
-    <MeetingAgent agent={agent} getPose={() => pose}>
-      <NameTag text={occupantTitle(occupant)} highlighted={member?.is_me ?? false} />
-    </MeetingAgent>
-  );
-}
-
-export function AgentRoom3D({ flat, occupants }: { flat: boolean; occupants: Occupant[] }) {
-  return (
-    <RoomCanvas flat={flat} room={ROOM_FILES}>
+    <RoomCanvas flat={flat} room={ROOM_FILES} onMove={onMove}>
+      {freeSeats.map((seat) => (
+        <ChairTarget key={seat.id} x={seat.x} y={seat.y} onSelect={() => onSit(seat)} onSit={() => onSit(seat)} />
+      ))}
+      {/* 제1회의실 직원과 같은 캐릭터와 움직임을 쓴다. */}
       {occupants.map((occupant) => (
-        <SeatedAgent key={occupant.agent.id} occupant={occupant} />
+        <MeetingAgent key={occupant.agent.id} agent={occupant.agent} getPose={() => getMeetingPoses()[occupant.agent.id] ?? null}>
+          <NameTag text={occupantTitle(occupant)} highlighted={occupant.member?.is_me ?? false} />
+        </MeetingAgent>
       ))}
     </RoomCanvas>
   );

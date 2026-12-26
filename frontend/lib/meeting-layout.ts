@@ -1,6 +1,8 @@
 // 제1회의실 정보. 방 모양은 public/office/room-1의 3D 파일이고, 여기에는 자리·스크린·걷는 길이 있다.
 // 좌표는 사무실과 같다: x는 오른쪽, y는 앞쪽(3D의 z). 높이는 3D 월드 단위다.
 
+import { createPathGrid } from "@/lib/path-grid";
+
 export type Point = { x: number; y: number };
 export type Seat = { id: string; label: string; x: number; y: number; facing: Point };
 
@@ -22,7 +24,7 @@ export const SCREEN_X = 0.07; // 스크린 면(테두리보다 살짝 앞)
 export const REFLECTION_DEPTH = 2.4; // 바닥에 비치는 길이
 export const LENS = { x: 6.02, y: 4.7, z: 3.17 };
 
-// 서는 자리. 사무실 직원은 최대 22명(기본 15명 + 추가 7명)이다. 모두 통로(AISLE) 바깥이라 가구와 겹치지 않는다.
+// 서는 자리. 직원이 더 많으면 앞에서부터 다시 쓴다. 가구와 겹치지 않는다.
 export const SPOTS: Point[] = [
   ...[6, 4.6, 7.4, 3.2, 8.8].map((x) => ({ x, y: 1.4 })),
   ...[3.4, 4.8, 6.2, 7.6].map((y) => ({ x: 11.2, y })),
@@ -34,50 +36,23 @@ export const SPOTS: Point[] = [
 
 // ---- 걷는 길 ----
 
-// 테이블과 의자를 한 바퀴 도는 통로
-const AISLE = { left: 2.3, top: 2.15, right: 10.4, bottom: 7.3 };
-const AISLE_W = AISLE.right - AISLE.left;
-const AISLE_H = AISLE.bottom - AISLE.top;
-const AISLE_LENGTH = 2 * (AISLE_W + AISLE_H);
-// 왼쪽 위에서 시계 방향으로 잰 모서리 위치
-const CORNERS: { at: number; point: Point }[] = [
-  { at: 0, point: { x: AISLE.left, y: AISLE.top } },
-  { at: AISLE_W, point: { x: AISLE.right, y: AISLE.top } },
-  { at: AISLE_W + AISLE_H, point: { x: AISLE.right, y: AISLE.bottom } },
-  { at: 2 * AISLE_W + AISLE_H, point: { x: AISLE.left, y: AISLE.bottom } },
-];
+// 의자가 차지하는 자리. 더 넓히면 제2회의실의 두 책상 섬 사이 통로가 막힌다.
+export const chairCollider = ({ x, y }: Seat) => [x - 0.24, y - 0.24, 0.48, 0.48];
+// 두 회의실의 왼쪽 벽과 안쪽 벽. 벽에 몸이 묻히지 않게 한 칸 띄운다.
+export const WALL_COLLIDERS = [[0, 0, 0.1, ROOM.d], [0, 0, ROOM.w, 0.1]];
 
-// 통로에서 가장 가까운 지점과 그 위치(시계 방향 거리)
-function onAisle({ x, y }: Point): { at: number; point: Point } {
-  const cx = Math.min(AISLE.right, Math.max(AISLE.left, x));
-  const cy = Math.min(AISLE.bottom, Math.max(AISLE.top, y));
-  const sides = [
-    { gap: Math.abs(y - AISLE.top), at: cx - AISLE.left, point: { x: cx, y: AISLE.top } },
-    { gap: Math.abs(x - AISLE.right), at: AISLE_W + cy - AISLE.top, point: { x: AISLE.right, y: cy } },
-    { gap: Math.abs(y - AISLE.bottom), at: AISLE_W + AISLE_H + AISLE.right - cx, point: { x: cx, y: AISLE.bottom } },
-    { gap: Math.abs(x - AISLE.left), at: 2 * AISLE_W + AISLE_H + AISLE.bottom - cy, point: { x: AISLE.left, y: cy } },
-  ];
-  return sides.reduce((best, side) => (side.gap < best.gap ? side : best));
-}
-
-// 의자 등받이를 뚫지 않도록 의자 옆으로 드나든다.
-const STEP_ASIDE = 0.75;
-const besideSeat = ({ x, y, facing }: Seat): Point => ({ x: x + Math.abs(facing.y) * STEP_ASIDE, y: y + Math.abs(facing.x) * STEP_ASIDE });
-
-// from에서 to(자리 또는 서는 곳)까지의 경유지. 통로를 짧은 쪽으로 돌아간다. 자리로 갈 때 마지막 경유지는 의자다.
-export function walkPath(from: Point, to: Seat | Point): Point[] {
-  const leaving = SEATS.find((seat) => Math.hypot(seat.x - from.x, seat.y - from.y) < STEP_ASIDE);
-  const arrival = "facing" in to ? besideSeat(to) : to;
-  const departure = leaving ? besideSeat(leaving) : from;
-  const start = onAisle(departure);
-  const end = onAisle(arrival);
-  const clockwise = (end.at - start.at + AISLE_LENGTH) % AISLE_LENGTH;
-  const forward = clockwise <= AISLE_LENGTH / 2;
-  const reach = forward ? clockwise : AISLE_LENGTH - clockwise;
-  const corners = CORNERS.map(({ at, point }) => ({ point, gap: ((forward ? at - start.at : start.at - at) + AISLE_LENGTH) % AISLE_LENGTH }))
-    .filter(({ gap }) => gap > 0 && gap < reach)
-    .sort((a, b) => a.gap - b.gap)
-    .map(({ point }) => point);
-  const path = [...(leaving ? [departure] : []), start.point, ...corners, end.point, arrival];
-  return "facing" in to ? [...path, { x: to.x, y: to.y }] : path;
-}
+// 지나갈 수 없는 가구 자리. tools/office-3d/rooms.py의 제1회의실과 같아야 한다.
+export const MEETING_GRID = createPathGrid(
+  ROOM.w,
+  ROOM.d,
+  [
+    ...WALL_COLLIDERS,
+    [3.2, 3.6, 5.6, 2.2], // 회의 탁자
+    [4.57, 0, 2.86, 0.65], // 안쪽 벽 수납장
+    [0.35, 0.35, 0.55, 0.6], // 화분
+    [11.1, 0.3, 0.6, 0.6],
+    [0.25, 8.75, 0.6, 0.6],
+    ...SEATS.map(chairCollider),
+  ],
+  SPOTS[0],
+);

@@ -1,14 +1,16 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { AgentsPanel, ConsolePanel, Dock, FloorSwitch, SkillTreePanel, TopLeftHud, TopRightHud } from "@/components/office-hud";
 import { enterMeeting, enterOffice, fetchOfficeSnapshot, fetchPersonalAgent, leaveOffice, subscribeOfficeEvents } from "@/lib/office";
 import type { DoorId } from "@/lib/office-floors";
-import { agentById } from "@/lib/office-layout";
+import { FLOOR_ROOMS, ROOM_NAMES, agentById, chairsOnFloor, roomOf } from "@/lib/office-layout";
 import { useOfficeStore } from "@/lib/office-store";
-import { setMotionStatusSource, subscribeMotion } from "@/lib/office-motion";
+import { nearestOpenPoint, resetMotionPosts, setMotionPosts, setMotionStatusSource, subscribeMotion } from "@/lib/office-motion";
+import { isSamePoint } from "@/lib/path-grid";
+import { useRoomPositions } from "@/lib/use-room-positions";
 
 // three.js는 브라우저에서만 동작하고 용량이 커서, 3D 뷰를 고를 때만 불러온다.
 const Office3D = dynamic(() => import("@/components/office-3d").then((module) => module.Office3D), {
@@ -108,9 +110,9 @@ export function AdminOffice() {
   const router = useRouter();
   // 회의실은 주소(URL)를 따로 두지 않아 관리자 페이지의 문으로만 들어갈 수 있다.
   // 제1회의실은 문이나 말풍선 버튼 어느 쪽으로 들어가도 내가 고른 직원으로 들어간다. 고르지 않았으면 직원 선택 창을 연다.
-  // 제2회의실은 둘러보기만 하므로 직원을 고르지 않아도 들어갈 수 있다.
+  // 제2회의실은 직원을 고르지 않아도 들어가 둘러보고 채팅할 수 있다.
   const [room, setRoom] = useState<"office" | "meeting" | "agent">("office");
-  const [notice, setNotice] = useState<string | null>(null); // 제1회의실에 들어가지 못한 이유
+  const [notice, setNotice] = useState<string | null>(null); // 제1회의실에 들어가거나 직원을 옮기지 못한 이유
   const enterMeetingRoom = async () => {
     const { agents, members, setMemberDialogOpen } = useOfficeStore.getState();
     if (!members.some((member) => member.is_me && agentById(agents, member.agent_id))) {
@@ -139,6 +141,44 @@ export function AdminOffice() {
     return subscribeMotion(() => {});
   }, []);
   useOfficePresence();
+  // 바닥을 오른쪽 클릭하면 내 직원이 그 자리로 걸어간다. 다른 이용자가 옮긴 직원도 그 자리로 간다.
+  const floorRoom = useOfficeStore((state) => FLOOR_ROOMS[state.floor]);
+  const myAgentId = useOfficeStore((state) => state.members.find((member) => member.is_me)?.agent_id);
+  const { others, mine, moveTo } = useRoomPositions(room === "office" ? floorRoom : null);
+  useEffect(() => {
+    const posts = others.flatMap(({ agent_id, x, y }) => (x === null || y === null ? [] : [[agent_id, { x, y, z: 0 }] as const]));
+    setMotionPosts(Object.fromEntries(mine && myAgentId ? [...posts, [myAgentId, { ...mine, z: 0 }] as const] : posts));
+  }, [others, mine, myAgentId]);
+  // 회의실로 가거나 사무실을 나가면 원래 자리로 되돌려 둔다.
+  useEffect(() => {
+    if (room === "office") return resetMotionPosts;
+  }, [room]);
+  // 내 직원이 앉을 수 있는 의자: 이 층에 있는 다른 직원의 책상과 다른 이용자가 앉은 의자는 뺀다.
+  const floor = useOfficeStore((state) => state.floor);
+  const officeAgents = useOfficeStore((state) => state.officeAgents);
+  const freeSeats = useMemo(() => {
+    if (!officeAgents.some((agent) => agent.id === myAgentId)) return [];
+    const taken = [
+      ...officeAgents.filter((agent) => agent.id !== myAgentId).map((agent) => agent.home),
+      ...others.flatMap(({ x, y }) => (x === null || y === null ? [] : [{ x, y }])),
+    ];
+    return chairsOnFloor(floor).filter(({ home }) => !taken.some((point) => isSamePoint(point, home)));
+  }, [floor, officeAgents, others, myAgentId]);
+  const moveMyAgent = async (point: { x: number; y: number }, isSeated = false) => {
+    const { agents, officeAgents, members, setMemberDialogOpen } = useOfficeStore.getState();
+    const me = members.find((member) => member.is_me);
+    const agent = me && agentById(agents, me.agent_id);
+    if (!agent) {
+      setMemberDialogOpen(true);
+      return;
+    }
+    if (!agentById(officeAgents, agent.id)) {
+      setNotice(`내 직원은 ${ROOM_NAMES[roomOf(agent)]}에 있습니다. 그곳으로 가면 움직일 수 있습니다.`);
+      return;
+    }
+    setNotice(null);
+    setNotice(await moveTo(isSeated ? { x: point.x, y: point.y } : nearestOpenPoint(point), isSeated));
+  };
   if (room === "meeting") {
     return (
       <div className="h-svh pt-[76px]">
@@ -159,7 +199,7 @@ export function AdminOffice() {
     <div className="h-svh overflow-x-auto pt-[76px]">
       <div className="relative h-full min-w-[1024px] overflow-hidden bg-linear-to-b from-[#b9d3ff] via-brand-ice to-white">
         {/* 2D는 같은 방을 원근 없이 고정된 각도로 본다. key로 바꿔 끼워 카메라를 새로 만든다. */}
-        <Office3D key={viewMode} flat={viewMode === "2d"} onEnter={enter} />
+        <Office3D key={viewMode} flat={viewMode === "2d"} onEnter={enter} onMove={(point) => void moveMyAgent(point)} freeSeats={freeSeats} onSit={(seat) => void moveMyAgent(seat.home, true)} />
         {notice && (
           <div role="alert" className="absolute top-24 left-1/2 z-[1050] flex -translate-x-1/2 items-center gap-3 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-800 shadow-lg">
             {notice}

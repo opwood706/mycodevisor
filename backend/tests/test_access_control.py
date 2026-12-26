@@ -22,6 +22,10 @@ MEMBER_APIS = [
     ("DELETE", "/office/meeting", None),
     ("PUT", "/office/meeting/seat", {"meeting_seat_id": "head"}),
     ("DELETE", "/office/meeting/seat", None),
+    ("GET", "/office/rooms/agent_room/positions", None),
+    ("PUT", "/office/rooms/agent_room/positions/me", {"x": 1, "y": 2}),
+    ("GET", "/office/rooms/agent_room/messages", None),
+    ("POST", "/office/rooms/agent_room/messages", {"content": "안녕하세요"}),
     ("GET", "/office/staff", None),
     ("GET", "/office/events", None),
 ]
@@ -78,7 +82,7 @@ def test_public_api_stays_public(client, path):
 def test_api_paths_are_unchanged(client):
     """화면이 쓰는 API 주소가 사라지지 않았는지 확인한다."""
     paths = client.get("/openapi.json").json()["paths"]
-    assert len(paths) == 47
+    assert len(paths) == 50
     assert {
         "/login", "/logout", "/session", "/login/google/start", "/login/google", "/auth/google/callback",
         "/signup/code", "/signup/verify", "/signup/password", "/shortcuts", "/shortcuts/{shortcut_id}",

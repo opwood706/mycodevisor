@@ -81,6 +81,22 @@ class OfficeRepositoryPort(ABC):
         """The account left the office."""
 
     @abstractmethod
+    def list_positions(self, room_id: str) -> list[dict]:
+        """Accounts whose last opened room is this one: user_id, x, y (None: the default spot)."""
+
+    @abstractmethod
+    def save_position(self, values: dict) -> None:
+        """Save the account's room and spot (user_id, room_id, x, y), replacing its previous one."""
+
+    @abstractmethod
+    def list_messages(self, room_id: str, limit: int) -> list[dict]:
+        """The room's latest chat messages, newest first: message_id, user_id, display_name, content, created_at."""
+
+    @abstractmethod
+    def insert_message(self, values: dict) -> None:
+        """Save one chat message: room_id, user_id, display_name, content."""
+
+    @abstractmethod
     def save_member(self, values: dict) -> bool:
         """Save the account's choice, replacing its previous one. False if another account has that staff member."""
 

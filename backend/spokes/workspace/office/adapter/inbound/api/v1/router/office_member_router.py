@@ -5,9 +5,15 @@ from fastapi import APIRouter, Cookie, Depends, HTTPException
 from backend.shared.auth.domain.constants.auth_constants import SESSION_COOKIE
 from backend.spokes.workspace.office.adapter.inbound.api.v1.schema.office_schema import (
     MeetingSeatInput,
+    OfficeChatRoomId,
     OfficeMemberInput,
     OfficeMembersSchema,
+    OfficeMessageInput,
+    OfficeMessagesSchema,
     OfficePersonalAgentSchema,
+    OfficePositionInput,
+    OfficePositionsSchema,
+    OfficeRoomId,
     OfficeStaffInput,
 )
 from backend.spokes.workspace.office.adapter.outbound.repositories.supabase_office_repository import SupabaseOfficeRepository
@@ -105,6 +111,34 @@ def create_office_member_router(require_member: Callable[..., dict]) -> APIRoute
     def leave_meeting(members: OfficeMemberInteractors = Depends(member_interactors)):
         try:
             members.leave_meeting()
+        except OfficeStaffError as error:
+            raise HTTPException(status_code=error.status_code, detail=error.detail)
+
+    @router.get("/rooms/{room_id}/positions", response_model=OfficePositionsSchema)  # 이 공간을 보고 있는 계정과 그 직원의 위치
+    def list_positions(room_id: OfficeRoomId, members: OfficeMemberInteractors = Depends(member_interactors)):
+        try:
+            return members.list_positions(room_id)
+        except OfficeStaffError as error:
+            raise HTTPException(status_code=error.status_code, detail=error.detail)
+
+    @router.put("/rooms/{room_id}/positions/me", response_model=OfficePositionsSchema)  # 공간에 들어오거나(위치 없음) 내 직원을 걸어가게 함
+    def save_position(room_id: OfficeRoomId, data: OfficePositionInput, members: OfficeMemberInteractors = Depends(member_interactors)):
+        try:
+            return members.save_position(room_id, data.x, data.y, data.is_seated)
+        except OfficeStaffError as error:
+            raise HTTPException(status_code=error.status_code, detail=error.detail)
+
+    @router.get("/rooms/{room_id}/messages", response_model=OfficeMessagesSchema)  # 회의실의 최근 채팅
+    def list_messages(room_id: OfficeChatRoomId, members: OfficeMemberInteractors = Depends(member_interactors)):
+        try:
+            return members.list_messages(room_id)
+        except OfficeStaffError as error:
+            raise HTTPException(status_code=error.status_code, detail=error.detail)
+
+    @router.post("/rooms/{room_id}/messages", response_model=OfficeMessagesSchema, status_code=201)  # 회의실에 채팅을 보냄
+    def send_message(room_id: OfficeChatRoomId, data: OfficeMessageInput, members: OfficeMemberInteractors = Depends(member_interactors)):
+        try:
+            return members.send_message(room_id, data.content)
         except OfficeStaffError as error:
             raise HTTPException(status_code=error.status_code, detail=error.detail)
 

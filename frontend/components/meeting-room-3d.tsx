@@ -1,14 +1,14 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Sparkles } from "@react-three/drei";
 import * as THREE from "three";
-import { CLICK_SLOP, usePointerCursor, type BakedRoomFiles } from "@/components/baked-room";
+import { ChairTarget, type BakedRoomFiles } from "@/components/baked-room";
 import { MeetingAgent } from "@/components/office-3d";
 import { NameTag, RoomCanvas } from "@/components/room-canvas";
 import { agentDuty, agentTitle } from "@/lib/office-layout";
-import { LENS, REFLECTION_DEPTH, SCREEN, SCREEN_X, SEATS, type Seat } from "@/lib/meeting-layout";
+import { LENS, REFLECTION_DEPTH, SCREEN, SCREEN_X, SEATS } from "@/lib/meeting-layout";
 import { getMeetingPoses } from "@/lib/meeting-motion";
 import type { MeetingViewProps, Participant } from "@/components/meeting-room";
 
@@ -26,37 +26,6 @@ const SCREEN_CORNERS: [number, number, number][] = [
   [SCREEN_X, SCREEN.z1, SCREEN.to],
 ];
 const LENS_POINT: [number, number, number] = [LENS.x, LENS.z, LENS.y];
-
-// 의자 모양은 방에 들어 있고, 여기서는 보이지 않는 상자로 클릭만 받는다.
-function Chair({ seat, selected, onSelect }: { seat: Seat; selected: boolean; onSelect: () => void }) {
-  const [hovered, setHovered] = useState(false);
-  usePointerCursor(hovered);
-  return (
-    <group position={[seat.x, 0, seat.y]}>
-      <mesh
-        position={[0, 0.55, 0]}
-        onClick={(event) => {
-          event.stopPropagation();
-          if (event.delta <= CLICK_SLOP) onSelect();
-        }}
-        onPointerOver={(event) => {
-          event.stopPropagation();
-          setHovered(true);
-        }}
-        onPointerOut={() => setHovered(false)}
-      >
-        <boxGeometry args={[0.8, 1.1, 0.8]} />
-        <meshBasicMaterial colorWrite={false} depthWrite={false} />
-      </mesh>
-      {(selected || hovered) && (
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, 0]}>
-          <ringGeometry args={[0.48, 0.58, 40]} />
-          <meshBasicMaterial color={selected ? "#4267f5" : "#fbbf24"} />
-        </mesh>
-      )}
-    </group>
-  );
-}
 
 function Attendee({ participant: { agent, member } }: { participant: Participant }) {
   const title = member ? `${member.display_name} · ${agentTitle(agent)}` : `${agentTitle(agent)} · ${agentDuty(agent)}`;
@@ -140,12 +109,12 @@ function Projection({ slide }: { slide: HTMLCanvasElement }) {
   );
 }
 
-export function MeetingRoom3D({ flat, participants, slide, selectedSeatId, onSelectSeat }: MeetingViewProps) {
+export function MeetingRoom3D({ flat, participants, slide, selectedSeatId, onSelectSeat, onSit, onMove }: MeetingViewProps) {
   return (
-    <RoomCanvas flat={flat} room={ROOM_FILES} onPointerMissed={() => onSelectSeat(null)}>
+    <RoomCanvas flat={flat} room={ROOM_FILES} onMove={onMove} onPointerMissed={() => onSelectSeat(null)}>
       <Projection slide={slide} />
       {SEATS.map((seat) => (
-        <Chair key={seat.id} seat={seat} selected={seat.id === selectedSeatId} onSelect={() => onSelectSeat(seat.id)} />
+        <ChairTarget key={seat.id} x={seat.x} y={seat.y} selected={seat.id === selectedSeatId} onSelect={() => onSelectSeat(seat.id)} onSit={() => onSit(seat.id)} />
       ))}
       {participants.map((participant) => (
         <Attendee key={participant.agent.id} participant={participant} />

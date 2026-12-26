@@ -25,6 +25,7 @@ SECOND_FLOOR = ["claude_code", "claude_duet", "codex", "gemini", "muse", "pickle
 class FakeOfficeRepository(OfficeRepositoryPort):
     def __init__(self):
         self.rows, self.rooms, self.members, self.approved, self.member_agents, self.presence = [], [], {}, set(), [], {}
+        self.positions, self.messages = {}, []
 
     def list_rows(self):
         return self.rows
@@ -91,6 +92,18 @@ class FakeOfficeRepository(OfficeRepositoryPort):
 
     def delete_presence(self, user_id):
         self.presence.pop(user_id, None)
+
+    def list_positions(self, room_id):
+        return [row for row in self.positions.values() if row["room_id"] == room_id]
+
+    def save_position(self, values):
+        self.positions[values["user_id"]] = values
+
+    def list_messages(self, room_id, limit):
+        return [row for row in reversed(self.messages) if row["room_id"] == room_id][:limit]
+
+    def insert_message(self, values):
+        self.messages.append({"message_id": len(self.messages) + 1, "created_at": "2026-12-26T00:00:00+00:00", **values})
 
     def save_member(self, values):
         self.members[values["user_id"]] = {"meeting_seen_at": None, "meeting_seat_id": None, **values}
@@ -287,3 +300,67 @@ def test_approving_an_unused_agent_is_404(repository):
 
 def test_member_without_approval_gets_403_from_the_api(login):
     assert login(MEMBER).post("/office/meeting").status_code == 403
+
+
+def test_position_is_shared_and_reset_on_entering(repository):
+    me, other = (OfficeMemberInteractors(repository, user_id, MEMBER, False) for user_id in ("user-1", "user-2"))
+    agent_id = me.create_personal_agent("나비", "디자인", "hr")["personal_agent_id"]
+    me.enter_office()
+    moved = me.save_position("agent_room", 3.5, 4.5)
+    assert moved == {"positions": [{"agent_id": agent_id, "is_me": True, "x": 3.5, "y": 4.5}]}
+    assert other.list_positions("agent_room") == {"positions": [{"agent_id": agent_id, "is_me": False, "x": 3.5, "y": 4.5}]}
+    assert me.save_position("agent_room", None, None)["positions"][0]["x"] is None # 다시 들어오면 원래 자리다.
+    me.save_position("office_1f", None, None)
+    assert other.list_positions("agent_room") == {"positions": []}
+    me.leave_office()
+    assert other.list_positions("office_1f") == {"positions": []}
+
+
+def test_chat_is_separate_for_each_room(repository):
+    approvals = OfficeMeetingApprovalInteractors(repository)
+    me = member(repository)
+    other = OfficeMemberInteractors(repository, "user-2", MEMBER, False)
+    approvals.set_approval("codex", True)
+    me.send_message("meeting_room", "비밀 회의")
+    me.send_message("agent_room", "첫째")
+    listed = other.send_message("agent_room", "둘째")
+    assert [(row["content"], row["is_me"]) for row in listed["messages"]] == [("첫째", False), ("둘째", True)]
+    assert "user-1" not in json.dumps(listed)
+
+
+@pytest.mark.parametrize("action", [
+    lambda m: m.list_positions("meeting_room"),
+    lambda m: m.save_position("meeting_room", 1, 1),
+    lambda m: m.list_messages("meeting_room"),
+    lambda m: m.send_message("meeting_room", "안녕"),
+])
+def test_unapproved_member_cannot_move_or_chat_in_the_first_meeting_room(repository, action):
+    with pytest.raises(OfficeStaffError) as error:
+        action(member(repository))
+    assert error.value.status_code == 403 and repository.positions == {} and repository.messages == []
+
+
+@pytest.mark.parametrize(("method", "path", "body"), [
+    ("PUT", "/office/rooms/agent_room/positions/me", {"x": 1}),
+    ("PUT", "/office/rooms/agent_room/positions/me", {"x": 17, "y": 1}),
+    ("PUT", "/office/rooms/lobby/positions/me", {"x": 1, "y": 1}),
+    ("POST", "/office/rooms/agent_room/messages", {"content": "   "}),
+    ("POST", "/office/rooms/agent_room/messages", {"content": "가" * 501}),
+    ("POST", "/office/rooms/office_1f/messages", {"content": "안녕"}),
+])
+def test_invalid_moves_and_messages_are_422(login, method, path, body):
+    assert login(MEMBER).request(method, path, json=body).status_code == 422
+
+
+def test_a_chair_is_for_one_account_until_they_stand_up(repository):
+    me, other = (OfficeMemberInteractors(repository, user_id, MEMBER, False) for user_id in ("user-1", "user-2"))
+    for account in (me, other):
+        account.create_personal_agent("나비", "디자인", "hr")
+        account.enter_office()
+    me.save_position("office_1f", 4.95, 12.98, True)
+    me.save_position("office_1f", 4.95, 12.98, True) # 이미 내가 앉은 의자는 다시 눌러도 된다.
+    with pytest.raises(OfficeStaffError) as error:
+        other.save_position("office_1f", 4.95, 12.98, True)
+    assert error.value.status_code == 409 and "user-2" not in repository.positions
+    me.save_position("office_1f", 3.125, 8.125) # 일어나 이동하면 빈 의자다.
+    assert len(other.save_position("office_1f", 4.95, 12.98, True)["positions"]) == 2

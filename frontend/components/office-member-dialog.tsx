@@ -24,7 +24,7 @@ export function OfficeMemberDialog({ open, onClose }: { open: boolean; onClose: 
             </Button>
           </DialogClose>
         </div>
-        <DialogDescription className="mt-2 text-xs">한 명을 고르면 그 직원 이름표에 내 이름이 보이고, 그 직원으로 제1회의실에 들어갑니다. 제1회의실은 관리자가 인증한 팀원만 들어갈 수 있습니다.</DialogDescription>
+        <DialogDescription className="mt-2 text-xs">한 명을 고르면 그 직원 이름표에 내 이름이 보이고, 그 직원으로 회의실에 들어갑니다. 바닥을 마우스 오른쪽 버튼으로 누르면 그 자리로 걸어가고, 빈 의자를 누르면 앉습니다. 제1회의실은 관리자가 인증한 팀원만 들어갈 수 있습니다.</DialogDescription>
         <MemberPicker />
       </DialogContent>
     </Dialog>
