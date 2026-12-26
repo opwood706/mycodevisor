@@ -9,6 +9,7 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Line, OrbitControls } from "@react-three/drei";
 import * as THREE from "three";
 import { BakedRoom, BlobShadow, CLICK_SLOP, ChairTarget, CharacterLights, WalkFloor, usePointerCursor } from "@/components/baked-room";
+import { FoxCharacter } from "@/components/fox-character";
 import { CharacterModel, HIP_Y, lookOf, type Rig, type SetPart } from "@/components/office-character";
 import { FLOORS, type DoorId, type FloorLabel, type OfficeDoor, type WallSign } from "@/lib/office-floors";
 import {
@@ -24,6 +25,7 @@ import {
   agentSpot,
   agentTitle,
   chairAt,
+  foxRoleOf,
   teamOf,
   type Agent,
   type OfficeSeat,
@@ -134,6 +136,17 @@ const SIT_LIFT = SEAT_TOP + 0.065 - HIP_Y * CHARACTER_SCALE;
 function angleLerp(from: number, to: number, t: number) {
   const delta = Math.atan2(Math.sin(to - from), Math.cos(to - from));
   return from + delta * t;
+}
+
+// 기본 직원은 여우 마스코트이고, 추가한 직원은 도형으로 만든 캐릭터다. 여우 파일을 읽는 동안에는 여우만 비워 둔다.
+function AgentModel({ agent, setPart }: { agent: Agent; setPart: SetPart }) {
+  const role = foxRoleOf(agent);
+  if (!role) return <CharacterModel look={lookOf(agent)} setPart={setPart} />;
+  return (
+    <Suspense fallback={null}>
+      <FoxCharacter agentId={agent.id} role={role} setPart={setPart} />
+    </Suspense>
+  );
 }
 
 function Agent3D({
@@ -271,7 +284,7 @@ function Agent3D({
         </mesh>
       )}
       <group ref={modelRef} scale={CHARACTER_SCALE}>
-        <CharacterModel look={lookOf(agent)} setPart={setPart} />
+        <AgentModel agent={agent} setPart={setPart} />
         {state && (
           <mesh position={[0, 1.42, 0]}>
             <octahedronGeometry args={[0.07]} />
@@ -323,7 +336,7 @@ export function MeetingAgent({ agent, getPose, children }: { agent: Agent; getPo
     <group ref={groupRef}>
       <BlobShadow radius={0.55} />
       <group ref={modelRef} scale={CHARACTER_SCALE}>
-        <CharacterModel look={lookOf(agent)} setPart={setPart} />
+        <AgentModel agent={agent} setPart={setPart} />
       </group>
       {children}
     </group>

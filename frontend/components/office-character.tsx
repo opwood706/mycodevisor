@@ -42,7 +42,7 @@ const suit = (hair: string, hairStyle: HairStyle, color: string, lapel: string, 
   tie,
 });
 
-// 역할별 기본 차림(추가한 직원과 고객)
+// 역할별 차림(추가한 직원). 기본 직원은 fox-character.tsx의 여우다.
 export const LOOKS: Record<SpriteRole, Look> = {
   secretary: { ...suit("#3a2a26", "bob", "#33466f", "#24345a", "#7fb8f2"), clip: "#d9b44a" },
   marketing: { hair: "#ee8f80", hairStyle: "wavy", torso: "#e2b45c", sleeve: "#e2b45c", collar: "#b8d6ee", bottom: "#4d9a80", skirt: true, socks: "#f8f8f6", shoes: "#c98d52", headband: "#9adac8" },
@@ -50,25 +50,7 @@ export const LOOKS: Record<SpriteRole, Look> = {
   hr: { hair: "#5a4034", hairStyle: "short", torso: "#5b7ea6", sleeve: "#5b7ea6", collar: "#f3f5fa", bottom: "#39435c", skirt: false, socks: "#39435c", shoes: "#2c2f3a", lanyard: "#7fb8f2" },
 };
 
-// 기본 직원마다 다른 차림
-const AGENT_LOOKS: Record<string, Look> = {
-  mail: { ...LOOKS.eng_qa, hair: "#3f69bd", torso: "#7e9cc6", sleeve: "#7e9cc6" },
-  seoul_manager: { ...suit("#2f3550", "short", "#4f78b8", "#345a94", "#ffffff"), headset: true },
-  engineer: LOOKS.eng_qa,
-  modeler: { ...LOOKS.marketing, hair: "#f0a095", torso: "#efe3cc", sleeve: "#efe3cc", headband: "#ffffff" },
-  persona: { ...LOOKS.marketing, hair: "#d98d58", hairStyle: "long", torso: "#f0a9b8", sleeve: "#f0a9b8", collar: "#ffffff", bottom: "#5d6b8f", headband: undefined },
-  fortune: { hair: "#a78acb", hairStyle: "bun", torso: "#8fbf9f", sleeve: "#8fbf9f", collar: "#f3ecdf", bottom: "#d8c3a0", skirt: false, socks: "#d8c3a0", shoes: "#8a5a35", lanyard: "#5b8fd8" },
-  claude_code: { ...suit("#8a5a3c", "short", "#c9774f", "#a95d3a", "#f7e3d6"), bottom: "#3d3a40", socks: "#3d3a40", glasses: true },
-  claude_duet: { ...suit("#b9bec8", "curly", "#626b7c", "#4d5565", "#e8ecf4"), brow: "#8b909c" },
-  codex: { ...suit("#5a4034", "messy", "#2f3f68", "#22305a", "#9db7e8"), headset: true },
-  gemini: { ...suit("#4a352d", "bob", "#34507f", "#263c66", "#b9a4f4"), headband: "#8aa9ff" },
-  muse: { ...suit("#6b4a3b", "long", "#a7adba", "#868d9c", "#f2a7c3"), clip: "#f2a7c3" },
-  pickle_adotall: { hair: "#7cc653", hairStyle: "hood", torso: "#7cc653", sleeve: "#7cc653", collar: "#e3f7d2", bottom: "#5da33a", skirt: false, socks: "#5da33a", shoes: "#4c8a2f", brow: "#4c8a2f" },
-  titanic_manager: { ...suit("#a98bd0", "bob", "#e7a9c4", "#cf86a8", "#ffffff"), bottom: "#4a4f6b", socks: "#4a4f6b" },
-  persona_manager: suit("#5d3f33", "short", "#33466f", "#24345a", "#c04a5a"),
-};
-
-export const lookOf = (agent: Agent): Look => AGENT_LOOKS[agent.id] ?? LOOKS[agent.sprite];
+export const lookOf = (agent: Agent): Look => LOOKS[agent.sprite];
 
 const SKIN = "#fbe0cf";
 export const HIP_Y = 0.3;

@@ -75,6 +75,15 @@ export const AGENTS: Agent[] = [
   { id: "persona_manager", role: "페르소나", desk: "페르소나 매니저", greeting: "페르소나 업무를 총괄합니다.", team: "manager", sprite: "marketing", floor: "2f", ...seat(13.65, 14.55, "-y"), href: "/persona", hair: "#f59e4b" },
 ];
 
+// 기본 직원은 모두 여우다: 총괄 매니저, 매니저(2층 직원과 서울 CCTV), 1층 직원. 다른 공간으로 옮겨도 같다.
+// 관리자나 사용자가 추가한 직원은 직접 고른 캐릭터를 쓰므로 undefined다.
+export type FoxRole = "general_manager" | "manager" | "staff";
+export function foxRoleOf(agent: Agent): FoxRole | undefined {
+  if (agent.id === "manager") return "general_manager";
+  if (agent.team === "llm" || agent.team === "manager") return "manager";
+  return AGENTS.some(({ id }) => id === agent.id) ? "staff" : undefined;
+}
+
 // 추가한 직원이 앉는 1층 빈자리. 개수는 백엔드 office_staff_interactors.py의 SPARE_SEAT_COUNT와 같아야 한다.
 export const SPARE_SEATS: Seat[] = [
   seat(10.75, GUEST_Y, "+y"),
